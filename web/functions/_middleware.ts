@@ -13,10 +13,10 @@ import { hospitableRedirect } from '../src/lib/elite-cutover';
 const OWNER_PAGE = /^\/api\/owner\/[a-f0-9]{32}\/?$/;
 
 /**
- * A cleaner page. The named routes under this prefix — `links`, `photos`, `photo`, `progress` — are
- * host routes; a cleaner's token is a random string that is none of those words.
+ * A cleaner page. The named routes under this prefix — `links`, `photos`, `photo`, `progress`,
+ * `connect` — are host routes; a cleaner's token is a random string that is none of those words.
  */
-const CLEAN_PAGE = /^\/api\/clean\/(?!links\/?$|photos\/?$|photo\/?$|progress\/?$)[A-Za-z0-9_-]{6,}\/?$/;
+const CLEAN_PAGE = /^\/api\/clean\/(?!links\/?$|photos\/?$|photo\/?$|progress\/?$|connect\/?$)[A-Za-z0-9_-]{6,}\/?$/;
 
 /**
  * The public booking routes, named one by one.

@@ -88,6 +88,8 @@ const NOT_CONFIGURED: Record<string, string> = {
     'the number the morning text goes to. Unset means the run composes the text and sends nothing, which is the intended state until the owner names a number.',
   CANYON_CLUB_CREDIT_CENTS:
     'the referral credit, in cents, only when the host sets an integer from 100 to 50000. Unset means the club names no dollar credit and invents no member rate.',
+  CLEANER_PAYOUT:
+    'the cleaner bank transfer. Unset, or any value other than 1, means a finished confirmed clean is owed and nothing is sent. It is not one of the three host switches. A live transfer also needs a Stripe secret, her Express account, and enough Stripe balance. A test key is not a bank deposit and writes no Cleaning expense.',
 };
 
 /** Every `env.X` the runtime actually reads. */

@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { inspectTurnPhotos } from '../lib/platform/guest-ops';
 import type { CleanJobView } from '../lib/clean-link';
+import { CLEAN_CALENDAR_DAYS, type CalendarCheckout } from '../lib/cleaner-calendar';
+import { cleanerStatusLine, confirmButtonLabel, type CleanerPayReason, type CleanerPayState } from '../lib/cleaner-pay';
+import type { HouseId } from '../lib/market/types';
+import { CleanerCalendar } from './CleanerCalendar';
 import {
   clearSent,
   loadCachedJobs,
@@ -11,12 +15,20 @@ import {
   saveCachedJobs,
 } from '../lib/platform/clean-offline';
 
+type PayView = { house: string; checkout: string; state: CleanerPayState; reason: CleanerPayReason };
+
 type Loaded = {
   jobs: CleanJobView[];
   progress: Array<{ house: string; checkout: string; done: string[] }>;
   note: string;
   lang: 'en' | 'es';
   storageReads: string;
+  /** Null when the bookings could not be read. An empty list would look like a month with no checkouts. */
+  calendar?: { from: string; until: string; checkouts: CalendarCheckout[] } | null;
+  /** Null when confirmations could not be read. */
+  confirmed?: Array<{ house: string; checkout: string }> | null;
+  /** Null when pay status could not be read. Absent on a cached page from before this existed. */
+  pays?: PayView[] | null;
 };
 
 type PhotoRow = { path: string; label: string; uploadedAt: string; url: string };
@@ -37,6 +49,7 @@ export function CleanLink({ token }: { token: string }) {
   const [photosAvailable, setPhotosAvailable] = useState(true);
   const [photoBusy, setPhotoBusy] = useState<string | null>(null);
   const [photoNote, setPhotoNote] = useState<string | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState<string | null>(null);
   /*
    * Offline ticks. A canyon house has no signal, and a tick that vanished with the request was work a cleaner could not prove
    * they did. `unsent` drives the one line that must never lie about whether a tick reached the server.
@@ -137,18 +150,62 @@ export function CleanLink({ token }: { token: string }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ house: job.house, checkout: job.checkout, done: next }),
       });
-      const body = (await res.json()) as { progress?: Array<{ house: string; checkout: string; done: string[] }> };
+      const body = (await res.json()) as {
+        progress?: Array<{ house: string; checkout: string; done: string[] }>;
+        pay?: PayView | null;
+      };
       if (res.ok && body.progress) {
         // Confirmed, so this turn leaves the queue.
         clearSent(storage, token, job.house, job.checkout);
         setUnsent(loadQueue(storage, token).length);
-        setData({ ...data, progress: body.progress });
+        setData((current) =>
+          current ? { ...current, progress: body.progress!, pays: mergePay(current.pays, body.pay) } : current,
+        );
       }
     } catch {
       // Offline. The tick stays queued and the page says it is not sent yet.
     } finally {
       setSaving(null);
     }
+  }
+
+  function mergePay(current: PayView[] | null | undefined, next: PayView | null | undefined): PayView[] | null {
+    if (current == null) return next ? [next] : null;
+    if (!next) return current;
+    return [...current.filter((row) => !(row.house === next.house && row.checkout === next.checkout)), next];
+  }
+
+  /** Confirming a date does not tick a step and does not mark the clean done. */
+  async function confirmDate(house: HouseId, checkout: string) {
+    const key = `${house}:${checkout}`;
+    setConfirmBusy(key);
+    try {
+      const res = await fetch(`/api/clean/${encodeURIComponent(token)}?lang=${lang}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'confirm', house, checkout }),
+      });
+      const body = (await res.json()) as { confirmed?: boolean; pay?: PayView | null; error?: string };
+      if (!res.ok || !body.confirmed) return;
+      setData((current) => {
+        if (!current) return current;
+        const confirmed = current.confirmed ?? [];
+        const already = confirmed.some((row) => row.house === house && row.checkout === checkout);
+        return {
+          ...current,
+          confirmed: already ? confirmed : [...confirmed, { house, checkout }],
+          pays: mergePay(current.pays, body.pay),
+        };
+      });
+    } finally {
+      setConfirmBusy(null);
+    }
+  }
+
+  function statusLine(house: string, checkout: string): string | null {
+    const row = data?.pays?.find((item) => item.house === house && item.checkout === checkout);
+    if (!row) return null;
+    return cleanerStatusLine(row.state, row.reason, lang);
   }
 
   function doneFor(job: CleanJobView): string[] {
@@ -357,6 +414,32 @@ export function CleanLink({ token }: { token: string }) {
               {photoNote}
             </p>
           )}
+          {data.calendar == null ? (
+            <p className="mt-6 text-sm text-[#5d564b]" data-bot="clean-calendar-unread">
+              {lang === 'es'
+                ? 'El calendario no se pudo leer. No está vacío. No se escribió nada.'
+                : 'The calendar could not be read. It is not empty. Nothing was written.'}
+            </p>
+          ) : (
+            <CleanerCalendar
+              from={data.calendar.from}
+              days={CLEAN_CALENDAR_DAYS}
+              checkouts={data.calendar.checkouts}
+              confirmed={data.confirmed ?? []}
+              confirmsKnown={data.confirmed != null}
+              payLine={statusLine}
+              lang={lang}
+              busy={confirmBusy}
+              onConfirm={(house, checkout) => void confirmDate(house, checkout)}
+            />
+          )}
+          {data.calendar != null && data.pays == null && (
+            <p className="mt-3 text-sm text-[#5d564b]" data-bot="clean-pay-unread">
+              {lang === 'es'
+                ? 'No se pudo leer si se envió algo. Esta línea no es un no.'
+                : 'Whether anything was sent could not be read. This line is not a no.'}
+            </p>
+          )}
           {data.jobs.length === 0 ? (
             <p className="mt-6 text-sm text-[#5d564b]" data-bot="clean-link-empty">
               {t.empty}
@@ -382,6 +465,26 @@ export function CleanLink({ token }: { token: string }) {
                       timeZone: 'UTC',
                     })}
                   </p>
+                  <button
+                    type="button"
+                    disabled={data.confirmed == null || data.confirmed.some((row) => row.house === job.house && row.checkout === job.checkout) || confirmBusy === `${job.house}:${job.checkout}`}
+                    data-bot="clean-job-confirm"
+                    data-house={job.house}
+                    data-checkout={job.checkout}
+                    data-confirmed={data.confirmed?.some((row) => row.house === job.house && row.checkout === job.checkout) ? 'yes' : 'no'}
+                    onClick={() => void confirmDate(job.house, job.checkout)}
+                    className="mt-2 min-h-11 rounded-xl border border-[#cfc6b6] px-3 py-2 text-left text-sm text-[#1d1a15]"
+                  >
+                    {confirmButtonLabel(
+                      Boolean(data.confirmed?.some((row) => row.house === job.house && row.checkout === job.checkout)),
+                      lang,
+                    )}
+                  </button>
+                  {statusLine(job.house, job.checkout) && (
+                    <p className="mt-2 text-sm text-[#5d564b]" data-bot="clean-job-pay" data-state={data.pays?.find((row) => row.house === job.house && row.checkout === job.checkout)?.state}>
+                      {statusLine(job.house, job.checkout)}
+                    </p>
+                  )}
                   {/*
                     Whether this turn is same-day, in words.
 

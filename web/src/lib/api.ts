@@ -1298,7 +1298,26 @@ export const api = {
       storageReads?: 'ok' | 'paused';
       /** False when this site cannot store a room photo, so the photo step must not demand one. */
       photosAvailable?: boolean;
+      /** Null when confirmations could not be read. An empty list means none are confirmed. */
+      confirms?: Array<{ house: string; checkout: string }> | null;
+      /** Null when pay status could not be read. */
+      pays?: Array<{ house: string; checkout: string; state: 'waiting' | 'owed' | 'test' | 'sent'; reason: string }> | null;
     }>('/api/clean/progress'),
+  /** Whether her bank is connected. Host only. This does not send a transfer. */
+  getCleanConnect: () =>
+    request<{
+      payoutOn: boolean;
+      keyMode: 'unset' | 'test' | 'live' | 'bad';
+      accountId: string | null;
+      line: string;
+      storageReads?: 'ok' | 'paused';
+    }>('/api/clean/connect'),
+  /** Ask Stripe for her Express onboarding link. The account id comes back from Stripe, not from this form. */
+  startCleanerBank: () =>
+    request<{ url: string; accountId: string }>('/api/clean/connect', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'onboard' }),
+    }),
   /**
    * Tick a step from the host's desk, into the **same** store the cleaner writes to.
    *

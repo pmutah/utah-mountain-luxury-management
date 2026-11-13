@@ -86,6 +86,7 @@ const HOST_ROUTES = [
   'clean/progress.ts',
   'clean/photos.ts',
   'clean/photo.ts',
+  'clean/connect.ts',
   'book/accept.ts',
   'book/decline.ts',
   'book/discard.ts',

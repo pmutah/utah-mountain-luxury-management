@@ -10,8 +10,24 @@ import type { FirebaseStorageEnv } from '../../_lib/gcs';
 import { denverToday } from '../../../src/lib/market/dates';
 import type { HouseId } from '../../../src/lib/market/types';
 import type { SettingsEnv } from '../../_lib/kv';
+import { cleanerStatusLine, type CleanerPayReason, type CleanerPayState } from '../../../src/lib/cleaner-pay';
+import { loadConfirms, loadPays } from '../../_lib/cleaner-pay-store';
+import { settleCleanerTurns, type CleanerTurn, type PayEnv } from '../../_lib/cleaner-pay-run';
 
-type Env = SettingsEnv & { DASHBOARD_PASSWORD?: string } & FirebaseStorageEnv;
+type Env = PayEnv & SettingsEnv & { DASHBOARD_PASSWORD?: string } & FirebaseStorageEnv;
+
+type PublicPay = { house: HouseId; checkout: string; state: CleanerPayState; reason: CleanerPayReason };
+
+function visiblePays(
+  rows: Array<{ house: HouseId; checkout: string; state: CleanerPayState; reason: CleanerPayReason }> | null,
+): PublicPay[] | null {
+  if (!rows) return null;
+  return rows.flatMap((row) =>
+    cleanerStatusLine(row.state, row.reason, 'en')
+      ? [{ house: row.house, checkout: row.checkout, state: row.state, reason: row.reason }]
+      : [],
+  );
+}
 
 const HOUSES: string[] = ['river', 'ranch', 'lindon'];
 
@@ -34,29 +50,43 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     const message = err instanceof Error ? err.message : 'Clean progress failed';
     return corsJson(request, { error: message }, 500);
   }
+  let work: CleanerTurn[] | null = null;
   try {
     const stays = await getAllReservations(env);
     turns = buildTurnovers(stays as never, today, 14)
       .filter((turn) => isHouse(String(turn.house)))
       .map((turn) => ({ house: turn.house as HouseId, checkout: turn.checkout, sameDay: turn.gapNights === 0 }));
+    work = turns;
   } catch (err) {
     if (!storageReadPaused(err)) {
       const message = err instanceof Error ? err.message : 'Clean turns failed';
       return corsJson(request, { error: message }, 500);
     }
     // The ticks are still real even when the turn list could not be read.
+    let confirms: Array<{ house: HouseId; checkout: string }> | null = null;
+    let pays: PublicPay[] | null = null;
+    try {
+      confirms = (await loadConfirms(env)).map((row) => ({ house: row.house, checkout: row.checkout }));
+      pays = visiblePays(await loadPays(env));
+    } catch {
+      confirms = null;
+      pays = null;
+    }
     return corsJson(
       request,
-      { progress, summary: null, storageReads: 'paused' },
+      { progress, summary: null, confirms, pays, storageReads: 'paused' },
       200,
       { 'Cache-Control': 'no-store' },
     );
   }
+  const settled = await settleCleanerTurns(env, work, progress, 'en');
   return corsJson(
     request,
     {
       progress,
       summary: progressSummary(turns, progress),
+      confirms: settled.confirms?.map((row) => ({ house: row.house, checkout: row.checkout })) ?? null,
+      pays: visiblePays(settled.rows),
       storageReads: 'ok',
       /*
        * Whether this site can accept a room photo at all. The desk needs it to count the photo step honestly: with
@@ -116,6 +146,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const next = keepDone(house, checkout, sameDay, body.done);
   if (!next) return corsJson(request, { error: 'That turnover is not on the list.' }, 404);
   const rows = await putProgress(env, next);
+  await settleCleanerTurns(env, [{ house, checkout, sameDay }], rows, 'en');
   return corsJson(request, { ok: true, progress: rows }, 200, { 'Cache-Control': 'no-store' });
 };
 

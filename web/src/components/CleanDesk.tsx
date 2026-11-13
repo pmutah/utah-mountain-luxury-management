@@ -7,6 +7,8 @@ import { canyonDesk, canyonFromTurns, turnLoad } from '../lib/turn-load';
 import { CleanLinkPanel } from './CleanLinkPanel';
 import { cleanDeskNote } from '../lib/clean-desk-copy';
 import { openSteps, turnState, turnStateLine, type CleanProgress, type TurnState } from '../lib/clean-progress';
+import { cleanerPay } from '../lib/platform/guest-ops';
+import { deskPayLine, deskPayWord, type CleanerPayReason, type CleanerPayState, type DeskPayWord } from '../lib/cleaner-pay';
 import { api } from '../lib/api';
 import { earlyStayOpen } from '../lib/house-stay';
 import { loadBookedNights, loadQuoteCalendar, type QuoteTurn } from '../lib/booked-nights';
@@ -77,17 +79,48 @@ export function CleanDesk({ reservations }: { reservations: Reservation[] }) {
    * demand one — otherwise it can never be ticked and no turnover reaches done.
    */
   const [photosAvailable, setPhotosAvailable] = useState(true);
+  const [confirms, setConfirms] = useState<Array<{ house: string; checkout: string }> | null>(null);
+  const [pays, setPays] = useState<Array<{ house: string; checkout: string; state: CleanerPayState; reason: string }> | null>(null);
+  const [connectLine, setConnectLine] = useState<string | null>(null);
+  const [connectReady, setConnectReady] = useState(false);
+  const [bankUrl, setBankUrl] = useState<string | null>(null);
+  const [bankNote, setBankNote] = useState<string | null>(null);
+  const [bankBusy, setBankBusy] = useState(false);
+  function applyProgress(result: {
+    storageReads?: 'ok' | 'paused';
+    progress: CleanProgress[] | null;
+    photosAvailable?: boolean;
+    confirms?: Array<{ house: string; checkout: string }> | null;
+    pays?: Array<{ house: string; checkout: string; state: CleanerPayState; reason: string }> | null;
+  }) {
+    setCleanProgress(result.storageReads === 'paused' ? null : result.progress);
+    setPhotosAvailable(result.photosAvailable !== false);
+    setConfirms(result.confirms === undefined ? null : result.confirms);
+    setPays(result.pays === undefined ? null : result.pays);
+  }
   useEffect(() => {
     let cancel = false;
     void api
       .getCleanProgress()
       .then((result) => {
-        if (cancel) return;
-        setCleanProgress(result.storageReads === 'paused' ? null : result.progress);
-        setPhotosAvailable(result.photosAvailable !== false);
+        if (!cancel) applyProgress(result);
       })
       .catch(() => {
-        if (!cancel) setCleanProgress(null);
+        if (!cancel) {
+          setCleanProgress(null);
+          setConfirms(null);
+          setPays(null);
+        }
+      });
+    void api
+      .getCleanConnect()
+      .then((result) => {
+        if (cancel) return;
+        setConnectLine(result.line);
+        setConnectReady(result.keyMode === 'test' || result.keyMode === 'live');
+      })
+      .catch(() => {
+        if (!cancel) setConnectLine(null);
       });
     return () => {
       cancel = true;
@@ -118,6 +151,18 @@ export function CleanDesk({ reservations }: { reservations: Reservation[] }) {
   function hostProgressLine(job: CleanJob): string {
     if (cleanProgress === null) return 'The cleaner ticks could not be read. This line is not a zero.';
     return turnStateLine(job.house, job.checkout, job.priority, progressRows);
+  }
+  function payFor(job: CleanJob): { state: CleanerPayState; reason: string } | null {
+    return pays?.find((row) => row.house === job.house && row.checkout === job.checkout) ?? null;
+  }
+  function payWord(job: CleanJob): DeskPayWord {
+    const pay = payFor(job);
+    return deskPayWord({
+      confirmsKnown: confirms !== null,
+      confirmed: confirms?.some((row) => row.house === job.house && row.checkout === job.checkout) ?? false,
+      turn: cleanProgress === null ? 'none' : hostTurnState(job),
+      pay: pay?.state ?? null,
+    });
   }
   /**
    * How many of this turn's steps the **cleaner** has ticked, from the server row.
@@ -264,6 +309,12 @@ export function CleanDesk({ reservations }: { reservations: Reservation[] }) {
       .saveCleanProgress({ house: job.house, checkout: job.checkout, done: [...current] })
       .then((result) => {
         if (result?.progress) setCleanProgress(result.progress);
+        return api
+          .getCleanProgress()
+          .then((fresh) => {
+            if (fresh) applyProgress(fresh);
+          })
+          .catch(() => undefined);
       })
       .catch(() => {
         // The tick did not reach the server, so it must not keep looking done on this screen.
@@ -283,6 +334,61 @@ export function CleanDesk({ reservations }: { reservations: Reservation[] }) {
         <p className="mt-2 max-w-2xl text-sm text-[var(--uml-muted)]" data-bot="clean-desk-note">
           {cleanDeskNote(lang)}
         </p>
+        <div className="uml-panel mt-4 rounded-3xl p-6" data-bot="clean-connect">
+          <p className="uml-kicker">{lang === 'es' ? 'Banco' : 'Bank'}</p>
+          <p className="mt-2 text-sm" data-bot="clean-connect-line">
+            {connectLine ??
+              (lang === 'es'
+                ? 'No se pudo leer la cuenta. No se envió nada.'
+                : 'Her bank setup could not be read. Nothing was sent.')}
+          </p>
+          <button
+            type="button"
+            className="uml-gold-btn mt-3"
+            data-bot="clean-connect-start"
+            disabled={bankBusy || !connectReady}
+            onClick={() => {
+              setBankBusy(true);
+              setBankNote(null);
+              void api
+                .startCleanerBank()
+                .then((result) => {
+                  setBankUrl(result.url);
+                  return api.getCleanConnect();
+                })
+                .then((result) => {
+                  if (!result) return;
+                  setConnectLine(result.line);
+                  setConnectReady(result.keyMode === 'test' || result.keyMode === 'live');
+                })
+                .catch((err: unknown) => {
+                  const message = err instanceof Error ? err.message : '';
+                  setBankNote(
+                    message && !message.includes('<!doctype')
+                      ? message
+                      : lang === 'es'
+                        ? 'No se pudo abrir la configuración. No se envió nada.'
+                        : 'The bank setup could not be opened. Nothing was sent.',
+                  );
+                })
+                .finally(() => setBankBusy(false));
+            }}
+          >
+            {lang === 'es' ? 'Abrir la configuración del banco' : 'Set up her bank'}
+          </button>
+          {bankUrl && (
+            <p className="mt-3 text-sm">
+              <a href={bankUrl} data-bot="clean-connect-link" className="underline">
+                {lang === 'es' ? 'Abrir Stripe' : 'Open the Stripe setup'}
+              </a>
+            </p>
+          )}
+          {bankNote && (
+            <p className="mt-2 text-sm" data-bot="clean-connect-error">
+              {bankNote}
+            </p>
+          )}
+        </div>
         {cleanTurnsVisible(turns, jobs.length) && (
           <p className="mt-4 text-sm" data-bot="clean-turns">
             {cleanTurnsLine(turns ?? [], lang)}
@@ -399,6 +505,12 @@ export function CleanDesk({ reservations }: { reservations: Reservation[] }) {
                     </p>
                     <p className="mt-1 text-sm" data-bot="clean-progress" data-state={hostTurnState(job)}>
                       {hostProgressLine(job)}
+                    </p>
+                    <p className="mt-1 text-sm" data-bot="clean-pay" data-state={payWord(job)}>
+                      {deskPayLine(payWord(job), lang, payFor(job)?.reason as CleanerPayReason | undefined)}
+                    </p>
+                    <p className="mt-1 text-sm" data-bot="clean-pay-amount">
+                      {cleanerPay(job.house).reason}
                     </p>
                     <p className="mt-1 text-sm" data-bot="clean-checkout-party">
                       {workOrderCheckoutParty(job.checkoutGuests, lang, job.checkoutChildren)}

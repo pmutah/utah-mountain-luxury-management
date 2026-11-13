@@ -9,6 +9,9 @@ binding = "SETTINGS"
 id = "a211af7ec8bd4c2e973d6421cccd8beb"
 
 # Optional: set DASHBOARD_PASSWORD in Pages → Settings → Environment variables to enable auth
+# CLEANER_PAYOUT is separate from the host switches and defaults off. Set it to 1 only after
+# Stripe Connect is enabled, her Express account is onboarded, and the Stripe balance can cover a clean.
+# A test secret does not make that transfer a bank deposit. River has no published cleaner amount.
 # Muse (Meta) and Amanda (Grok bot) full API.
 # Set MUSE_BOT_SECRET and optionally AMANDA_BOT_SECRET.
 # Either bearer works on /api/muse/*, /api/amanda/*, and every other /api/* route.
