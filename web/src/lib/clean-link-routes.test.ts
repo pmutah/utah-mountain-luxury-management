@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { cleanerDoorWindowOpen } from './clean-link.ts';
 
 type Store = Map<string, string>;
 
@@ -23,6 +24,13 @@ type RouteHandler = (context: { request: Request; env: unknown; params: Record<s
 
 const PASSWORD = 'test-password';
 const cookie = `wpm_auth=${btoa(`wpm:${PASSWORD}`).replace(/=+$/, '')}`;
+
+function denverDay(offset: number): string {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver' }).format(new Date());
+  const day = new Date(`${today}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + offset);
+  return day.toISOString().slice(0, 10);
+}
 
 async function routes() {
   const links = (await import('../../functions/api/clean/links.ts')) as unknown as Record<string, RouteHandler>;
@@ -52,10 +60,15 @@ test('minting a clean link needs the host', async () => {
 test('a minted link opens the job list and never carries a door code or a guest name', async () => {
   const store: Store = new Map();
   // A stay with a name and a payout, plus a River guide that holds a code.
+  // Seven days out is inside the two-week list and outside the door-code window. A checkout of
+  // tomorrow is that window, so the code belongs on the page. The window itself is pinned in
+  // clean-door-code.test.ts.
+  const checkIn = denverDay(3);
+  const checkOut = denverDay(7);
   store.set(
     'reservations',
     JSON.stringify([
-      { id: 'res-1', guestName: 'Ada Lovelace', propertyId: 'river', checkIn: '2026-11-10', checkOut: '2026-11-14', payout: 4800, source: 'Airbnb', status: 'confirmed' },
+      { id: 'res-1', guestName: 'Ada Lovelace', propertyId: 'river', checkIn, checkOut, payout: 4800, source: 'Airbnb', status: 'confirmed' },
     ]),
   );
   store.set('guestGuides', JSON.stringify({ river: { doorCode: '4821', wifiPassword: 'fixture-wifi-secret-not-real' } }));
@@ -84,21 +97,27 @@ test('a minted link opens the job list and never carries a door code or a guest 
   assert.equal(opened.status, 200);
   const text = await opened.text();
   assert.equal(text.includes('Ada Lovelace'), false, 'a guest name reached the cleaner');
-  assert.equal(text.includes('4821'), false, 'a door code reached the cleaner');
   assert.equal(text.includes('fixture-wifi-secret-not-real'), false, 'a Wi-Fi password reached the cleaner');
   assert.equal(text.includes('4800'), false, 'a payout reached the cleaner');
   assert.equal(text.includes('Maria'), false, 'the host label reached the cleaner');
 
   const body = JSON.parse(text) as {
-    jobs: Array<{ house: string; houseName: string; checkout: string; steps: string[]; arrive: string }>;
+    jobs: Array<{ house: string; houseName: string; checkout: string; steps: string[]; arrive: string; door: unknown }>;
     note: string;
     storageReads: string;
     lang: string;
   };
   assert.equal(body.storageReads, 'ok');
   assert.equal(body.lang, 'en');
-  const job = body.jobs.find((row) => row.house === 'river' && row.checkout === '2026-11-14');
+  const today = denverDay(0);
+  for (const row of body.jobs) {
+    if (!cleanerDoorWindowOpen(today, row.checkout)) {
+      assert.equal(JSON.stringify(row).includes('4821'), false, 'a door code reached a turn outside its window');
+    }
+  }
+  const job = body.jobs.find((row) => row.house === 'river' && row.checkout === checkOut);
   assert.ok(job, 'the River turnover was not listed');
+  assert.equal(job.door, null);
   assert.equal(job.houseName, 'The River House');
   assert.ok(job.steps.length >= 6);
   assert.match(job.arrive, /Vivian Park/);

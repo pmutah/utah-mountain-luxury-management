@@ -4,6 +4,9 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { RESERVATIONS } from '../../functions/_lib/data.ts';
+import { bookingRequestHold } from './booking-request.ts';
+import { denverToday } from './market/dates.ts';
 
 type Store = Map<string, string>;
 
@@ -21,13 +24,27 @@ function fakeKv(store: Store) {
 type RouteHandler = (context: { request: Request; env: unknown; params: Record<string, string> }) => Promise<Response>;
 
 function futureStay() {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver' }).format(new Date());
-  const day = new Date(`${today}T00:00:00Z`);
-  day.setUTCDate(day.getUTCDate() + 40);
-  // The River House asks for at least 5 nights, so this stays clear of its published rule.
-  const out = new Date(day);
-  out.setUTCDate(out.getUTCDate() + 6);
-  return { checkIn: day.toISOString().slice(0, 10), checkOut: out.toISOString().slice(0, 10) };
+  // Forty days ahead used to be an empty week. On 2026-11-13 that landed on Dec 23, which overlaps
+  // the River stay that checks in Dec 28, so the route answered 409 and nothing was saved.
+  const asOf = denverToday();
+  const stays = RESERVATIONS.map((row) => ({
+    propertyId: row.propertyId,
+    checkIn: row.checkIn,
+    checkOut: row.checkOut,
+    status: 'confirmed' as const,
+  }));
+  const day = new Date(`${asOf}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + 14);
+  for (let i = 0; i < 400; i++) {
+    const checkIn = day.toISOString().slice(0, 10);
+    const out = new Date(day);
+    out.setUTCDate(out.getUTCDate() + 6);
+    const checkOut = out.toISOString().slice(0, 10);
+    const hold = bookingRequestHold({ propertyId: 'river', checkIn, checkOut, stays, asOf, guests: 4 });
+    if (!hold) return { checkIn, checkOut };
+    day.setUTCDate(day.getUTCDate() + 1);
+  }
+  throw new Error('no open six-night River stay in the next year');
 }
 
 async function route() {
