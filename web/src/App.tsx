@@ -618,7 +618,27 @@ function Dashboard() {
   );
 }
 
+/**
+ * Re-read the address when only the hash changes.
+ *
+ * The host desk is `/#/overview`. From the guest homepage that click stays on the same document, so React
+ * would keep showing the houses. This listens for that change and draws the desk.
+ */
+function useAddress(): void {
+  const [, setStamp] = useState(0);
+  useEffect(() => {
+    const refresh = () => setStamp((n) => n + 1);
+    window.addEventListener('hashchange', refresh);
+    window.addEventListener('popstate', refresh);
+    return () => {
+      window.removeEventListener('hashchange', refresh);
+      window.removeEventListener('popstate', refresh);
+    };
+  }, []);
+}
+
 export default function App() {
+  useAddress();
   /*
    * A quote link sent before the paths were fixed arrives here as `/?house=river` â€” the host's 308 kept
    * the query and dropped the path. Hand it to the booking page instead of showing a guest a login form.

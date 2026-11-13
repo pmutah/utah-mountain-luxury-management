@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { hospitableRedirect } from './elite-cutover.ts';
 import { checkoutCents, checkoutEligible, paymentMatchesQuote, stripeKeyMode, STRIPE_SESSION_MINUTES } from './elite-checkout.ts';
@@ -25,6 +26,9 @@ test('the front door is only the bare slash', () => {
   assert.equal(isGuestFrontDoor('/', ''), true);
   assert.equal(isGuestFrontDoor('/', '#/overview'), false);
   assert.equal(isGuestFrontDoor('/houses/', ''), false);
+  const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+  const routed = app.slice(app.indexOf('export default function App'));
+  assert.match(routed, /useAddress\(\)/, 'the guest page never re-reads a hash, so Host desk stays on the houses');
   assert.equal(cutoverReady(), false);
   assert.equal(hospitableRedirect('wilhite-portfolio.pages.dev', '/property/provo-riverhouse-6-king-beds-sleeps-24'), null);
   assert.equal(hospitableRedirect('utahmountainluxury.com', '/property/provo-riverhouse-6-king-beds-sleeps-24'), '/houses/river/');
