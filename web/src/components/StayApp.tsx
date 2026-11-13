@@ -31,7 +31,9 @@ import { GuestConcierge } from './GuestConcierge';
 import { StayGuideSearch } from './StayGuideSearch';
 import { GuestPreferenceForm } from './GuestPreferenceForm';
 import { StayPass } from './StayPass';
+import { CanyonConditionsBar } from './CanyonConditionsBar';
 import { CanyonPocketMap } from './CanyonPocketMap';
+import { UtahItineraryStudio } from './UtahItineraryStudio';
 import { HouseGallery } from './HouseGallery';
 import { HouseFloorLayout } from './HouseFloorLayout';
 import {
@@ -541,9 +543,9 @@ export function StayApp({ token }: { token: string }) {
   return (
     <div className="guest-survey min-h-screen pb-24 text-[#f6f1e8]" data-bot="stay-app">
       <header className="relative h-64 overflow-hidden">
-        <img src={`/houses/${data.propertyId}.jpg`} {...photoSrcSet(`/houses/${data.propertyId}.jpg`, '(min-width: 448px) 448px, 100vw')} alt={photoCaption || house} className="absolute inset-0 h-full w-full object-cover" />
+        <img src={`/houses/${data.propertyId}.jpg`} {...photoSrcSet(`/houses/${data.propertyId}.jpg`, '(min-width: 672px) 672px, 100vw')} alt={photoCaption || house} className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/30 to-[#07110f]" />
-        <div className="relative mx-auto flex h-full max-w-md flex-col justify-end px-5 pb-5">
+        <div className="relative mx-auto flex h-full max-w-md sm:max-w-2xl flex-col justify-end px-5 pb-5">
           <Kicker>Utah Mountain Luxury</Kicker>
           <h1 className="guest-display mt-2 text-4xl">Welcome, {first}</h1>
           <p className="mt-1 text-sm text-white/70">
@@ -567,7 +569,7 @@ export function StayApp({ token }: { token: string }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-md space-y-4 px-5 pt-4">
+      <main className="mx-auto max-w-md sm:max-w-2xl space-y-4 px-5 pt-4">
         {partLine && (
           <p
             className="rounded-2xl border border-[#d4b56a]/30 bg-[#d4b56a]/10 px-4 py-3 text-sm leading-relaxed text-[#f6f1e8]"
@@ -993,6 +995,9 @@ export function StayApp({ token }: { token: string }) {
                  */
                 <div className="mt-3 space-y-2">
                   <p className="text-[#d7cfc3]">Thank you for staying with us. We hope to see you again.</p>
+                  <a className="inline-block text-sm underline" href={`/review/?house=${data.propertyId ?? ''}`} data-bot="stay-review">
+                    Leave a review. It stays off the house page until we approve it.
+                  </a>
                   <p className="text-sm text-white/60" data-bot="stay-door-closed">
                     The door code closed at noon on your checkout day. If you are still at the house and need in, call us
                     and we will open it for you.
@@ -1296,7 +1301,9 @@ export function StayApp({ token }: { token: string }) {
 
         {tab === 'area' && (
           <>
+            {houseId ? <CanyonConditionsBar house={houseId} targetDate={data.checkIn} /> : null}
             {houseId ? <CanyonPocketMap house={houseId} /> : null}
+            {houseId ? <UtahItineraryStudio house={houseId} houseName={house} checkIn={data.checkIn} /> : null}
             <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
               {kinds.map((item) => (
                 <button
@@ -1377,7 +1384,7 @@ export function StayApp({ token }: { token: string }) {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 border-t border-white/10 bg-[#07110f]/95 backdrop-blur">
-        <div className="mx-auto grid max-w-md grid-cols-4">
+        <div className="mx-auto grid max-w-md sm:max-w-2xl grid-cols-4">
           {TABS.map((item) => (
             <button
               key={item.id}

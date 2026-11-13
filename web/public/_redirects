@@ -4,3 +4,9 @@
 /book/* /index.html 200
 /houses /houses/ 301
 /houses/* /index.html 200
+/stays /stays/ 301
+/stays/* /index.html 200
+/trip/* /index.html 200
+/review /review/ 301
+/review/* /index.html 200
+/login /index.html 200

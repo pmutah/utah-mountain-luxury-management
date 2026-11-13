@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { houseProfile, type HouseRoom } from '../lib/house-catalog';
 import type { HouseId } from '../lib/market/types';
 
@@ -65,6 +66,7 @@ function roomsOn(house: HouseId, names: string[]): HouseRoom[] {
 
 /** The level diagram for a house. River draws its own wing map, so this returns null for it. */
 export function HouseFloorLayout({ house }: { house: HouseId }) {
+  const [open, setOpen] = useState<string | null>(null);
   if (house === 'river') return null;
   const levels = LEVELS[house];
   if (!levels) return null;
@@ -89,9 +91,21 @@ export function HouseFloorLayout({ house }: { house: HouseId }) {
               <p className="mt-1 text-xs text-[var(--uml-muted)]">{level.note}</p>
               <ul className="mt-2 space-y-1 text-sm">
                 {rooms.map((room) => (
-                  <li key={room.name} className="flex items-baseline justify-between gap-3" data-bot="house-floor-room">
-                    <span>{room.name}</span>
-                    <span className="shrink-0 text-xs text-[var(--uml-muted)]">{room.beds}</span>
+                  <li key={room.name} data-bot="house-floor-room">
+                    <button
+                      type="button"
+                      className="flex w-full items-baseline justify-between gap-3 text-left"
+                      aria-expanded={open === room.name}
+                      onClick={() => setOpen(open === room.name ? null : room.name)}
+                    >
+                      <span>{room.name}</span>
+                      <span className="shrink-0 text-xs text-[var(--uml-muted)]">{room.beds}</span>
+                    </button>
+                    {open === room.name ? (
+                      <p className="mt-1 text-xs text-[var(--uml-muted)]" data-bot="house-floor-room-open">
+                        {room.beds}. {room.note ? `${room.note} ` : ''}Photos of this house are not labeled to this exact room.
+                      </p>
+                    ) : null}
                   </li>
                 ))}
               </ul>

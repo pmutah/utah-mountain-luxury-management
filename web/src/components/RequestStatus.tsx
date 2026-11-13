@@ -22,6 +22,39 @@ type View = {
   hold: string | null;
 };
 
+function PayQuoted({ token }: { token: string }) {
+  const [armed, setArmed] = useState(false);
+  const [line, setLine] = useState('');
+  useEffect(() => {
+    fetch('/api/book/checkout')
+      .then((response) => response.json())
+      .then((body: { armed?: boolean }) => setArmed(body.armed === true))
+      .catch(() => setArmed(false));
+  }, []);
+  if (!armed) return null;
+  async function pay() {
+    const response = await fetch('/api/book/checkout', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token }),
+    }).catch(() => null);
+    const body = (await response?.json().catch(() => null)) as { url?: string; error?: string } | null;
+    if (body?.url) window.location.assign(body.url);
+    else setLine(body?.error ?? 'Checkout could not be opened. Nothing was charged.');
+  }
+  return (
+    <div className="mt-6" data-bot="request-pay">
+      <button type="button" className="uml-gold-btn rounded-full px-5 py-3 text-xs uppercase tracking-[0.16em]" onClick={() => void pay()}>
+        Pay the quoted total
+      </button>
+      <p className="mt-2 text-xs text-[var(--uml-muted)]">
+        This charges the total already quoted. A party, a part of the River House, or two houses stays a request.
+      </p>
+      {line ? <p className="mt-2 text-sm">{line}</p> : null}
+    </div>
+  );
+}
+
 const KICKER: Record<View['status'], string> = {
   waiting: 'Request received',
   accepted: 'Confirmed',
@@ -197,6 +230,7 @@ export function RequestStatus({ token }: { token: string }) {
                 Check these dates
               </a>
             )}
+            {view.status === 'waiting' ? <PayQuoted token={token} /> : null}
             {view.status === 'accepted' && (
               <p className="mt-6 text-sm text-[var(--uml-muted)]" data-bot="request-next">
                 We will write again before you arrive with the house guide and the way in.

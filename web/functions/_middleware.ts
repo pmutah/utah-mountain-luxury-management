@@ -3,6 +3,8 @@ import { cronAuthorized, emailSessionValid, refuseReadOnly } from './_lib/roles'
 import { isMuseAuthorized, isPublicMusePath } from './_lib/muse/auth';
 import { SECURITY_HEADERS } from '../src/lib/platform/back-office';
 import { staticCacheControl } from './_lib/static-cache';
+import { rewritePublicPageSeo } from './_lib/seo-edge';
+import { hospitableRedirect } from '../src/lib/elite-cutover';
 
 /**
  * An owner portal page. `owner/links` is the host route that mints these, so it must not match: the
@@ -31,6 +33,7 @@ const PUBLIC_BOOK = new Set([
   '/api/book/quote',
   '/api/book/quote/',
   '/api/book/turnstile',
+  '/api/book/checkout',
 ]);
 
 /** A guest's own request page. The token is the credential. */
@@ -56,6 +59,7 @@ const PRIVATE_PAGES = [
   /^\/owner\//,
   /^\/request\//,
   /^\/esign\//,
+  /^\/trip\//,
 ];
 
 /** True when a path is one of the token-addressed pages. */
@@ -82,11 +86,13 @@ export const onRequest: PagesFunction<{
   MUSE_BOT_SECRET?: string;
 }> = async (context) => {
   const url = new URL(context.request.url);
+  const moved = url.pathname.startsWith('/api/') ? null : hospitableRedirect(url.hostname, url.pathname);
+  if (moved) return Response.redirect(new URL(moved, url.origin).toString(), 301);
   if (!url.pathname.startsWith('/api/')) {
     const response = withSecurity(await context.next(), isPrivatePage(url.pathname));
     const cache = response.status === 200 ? staticCacheControl(url.pathname) : null;
     if (cache) response.headers.set('Cache-Control', cache);
-    return response;
+    return isPrivatePage(url.pathname) ? response : rewritePublicPageSeo(response, url);
   }
   if (
     url.pathname.startsWith('/api/auth/') ||
@@ -109,6 +115,7 @@ export const onRequest: PagesFunction<{
      * weather for a town — no name, no dates. Without this the guest page would need a host sign-in to show a snow forecast.
      */
     STAY_CONDITIONS.test(url.pathname) ||
+    url.pathname.startsWith('/api/public/') ||
     url.pathname === '/api/public/conditions' ||
     // One road-camera frame. The key resolves to a fixed UDOT id in canyon-cams.ts and nothing else.
     url.pathname === '/api/public/cam' ||

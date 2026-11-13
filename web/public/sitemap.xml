@@ -1,13 +1,73 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://wilhite-portfolio.pages.dev/houses/</loc><priority>1.0</priority></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://wilhite-portfolio.pages.dev/houses/</loc>
+    <priority>1.0</priority>
+  </url>
   <!--
     The slashed forms. The app links `/houses/river/` (see `housePagePath`), and every sitemap entry should be the address a
     visitor is actually sent to, so a crawler indexes one URL per house instead of two.
   -->
-  <url><loc>https://wilhite-portfolio.pages.dev/houses/river/</loc><priority>0.9</priority></url>
-  <url><loc>https://wilhite-portfolio.pages.dev/houses/ranch/</loc><priority>0.9</priority></url>
-  <url><loc>https://wilhite-portfolio.pages.dev/houses/lindon/</loc><priority>0.9</priority></url>
+  <url>
+    <loc>https://wilhite-portfolio.pages.dev/houses/river/</loc>
+    <priority>0.95</priority>
+    <image:image>
+      <image:loc>https://wilhite-portfolio.pages.dev/houses/river/exterior-01.jpg</image:loc>
+      <image:caption>Architectural rendering of the front of The River House in Provo Canyon, Utah</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://wilhite-portfolio.pages.dev/houses/river/exterior-03.jpg</image:loc>
+      <image:caption>The River House from across the Provo River at Vivian Park</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://wilhite-portfolio.pages.dev/houses/river/outdoors-01.jpg</image:loc>
+      <image:caption>Barrel sauna and hot tub at The River House in Provo Canyon</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://wilhite-portfolio.pages.dev/houses/river/kitchen-01.jpg</image:loc>
+      <image:caption>Architectural rendering of the main chef kitchen and island at The River House</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://wilhite-portfolio.pages.dev/houses/river/amenities-01.jpg</image:loc>
+      <image:caption>Architectural rendering of the heated game garage at The River House</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://wilhite-portfolio.pages.dev/houses/ranch/</loc>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wilhite-portfolio.pages.dev/houses/ranch/outdoors-01.jpg</image:loc>
+      <image:caption>Hot tub under the pergola at night at The Ranch House in Lindon, Utah</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://wilhite-portfolio.pages.dev/houses/ranch/living-01.jpg</image:loc>
+      <image:caption>Living room with brick fireplace and leather seating at The Ranch House</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://wilhite-portfolio.pages.dev/houses/ranch/amenities-01.jpg</image:loc>
+      <image:caption>Pool table and game room at The Ranch House</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://wilhite-portfolio.pages.dev/houses/lindon/</loc>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://wilhite-portfolio.pages.dev/houses/lindon/living-01.jpg</image:loc>
+      <image:caption>Living room with floor-to-ceiling stone fireplace at The Lindon House</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://wilhite-portfolio.pages.dev/houses/lindon/exterior-01.jpg</image:loc>
+      <image:caption>Brick entry and covered front porch at The Lindon House</image:caption>
+    </image:image>
+  </url>
+  <url><loc>https://wilhite-portfolio.pages.dev/</loc><priority>1.0</priority></url>
+  <url><loc>https://wilhite-portfolio.pages.dev/stays/</loc><priority>0.7</priority></url>
+  <url><loc>https://wilhite-portfolio.pages.dev/stays/sundance-ski/</loc><priority>0.6</priority></url>
+  <url><loc>https://wilhite-portfolio.pages.dev/stays/family-reunion/</loc><priority>0.6</priority></url>
+  <url><loc>https://wilhite-portfolio.pages.dev/stays/wedding-weekend/</loc><priority>0.6</priority></url>
+  <url><loc>https://wilhite-portfolio.pages.dev/stays/byu-and-uvu/</loc><priority>0.6</priority></url>
+  <url><loc>https://wilhite-portfolio.pages.dev/stays/work-retreat/</loc><priority>0.6</priority></url>
+  <url><loc>https://wilhite-portfolio.pages.dev/stays/provo-river/</loc><priority>0.6</priority></url>
   <url><loc>https://wilhite-portfolio.pages.dev/book/</loc><priority>0.8</priority></url>
   <!--
     The policy pages are public and linked from every booking page footer, so a crawler that follows the footer should find them

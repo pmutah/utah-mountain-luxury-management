@@ -5,6 +5,7 @@ import { agentBrief } from '../lib/agent-brief';
 import { AGENT_ROSTER } from '../lib/agents';
 import { PLATFORM_AGENTS } from '../lib/platform/back-office';
 import { PlatformPanel } from './PlatformPanel';
+import { AutopilotDesk } from './AutopilotDesk';
 import { AgentPlaybooks } from './AgentPlaybooks';
 import { GuideDesk } from './GuideDesk';
 import { loadDateBlocks, loadQuoteCalendar } from '../lib/booked-nights';
@@ -252,6 +253,7 @@ export function AgentsHub({
         wired here, and each card says whether it could not be read rather than showing a zero.
       */}
       <PlatformPanel />
+      <AutopilotDesk />
       <AgentPlaybooks
         reservations={reservations}
         closed={closed}

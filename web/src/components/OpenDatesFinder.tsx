@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { CalendarSearch } from 'lucide-react';
 import { FINDER_LENGTHS, findOpenWindows, type FinderLength } from '../lib/open-dates-finder';
 import type { YearPace } from '../lib/market/fill';
 import type { HouseId } from '../lib/market/types';
@@ -40,12 +39,8 @@ export function OpenDatesFinder({
   );
 
   return (
-    <div className="uml-panel mt-4 rounded-3xl p-5" data-bot="open-dates-finder" data-house={house}>
-      <p className="uml-kicker flex items-center gap-1.5">
-        <CalendarSearch className="h-3.5 w-3.5" aria-hidden />
-        Find open dates
-      </p>
-      <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Length of stay">
+    <div className="mt-3" data-bot="open-dates-finder" data-house={house}>
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Length of stay">
         {FINDER_LENGTHS.map((length) => (
           <button
             key={length}

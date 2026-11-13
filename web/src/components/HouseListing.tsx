@@ -2,14 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BrandMark } from './BrandMark';
 import { HouseGallery } from './HouseGallery';
 import { HouseAmenities, HouseHighlights, HouseRooms } from './HouseStory';
-import { HouseFloorLayout } from './HouseFloorLayout';
-import { GroupRoomPlanner } from './GroupRoomPlanner';
 import { DirectReserveCard } from './DirectReserveCard';
 import { StayMonth } from './StayMonth';
 import { HouseReviews, HouseFaq } from './HouseSocialProof';
-import { CanyonPocketMap } from './CanyonPocketMap';
-import { CanyonConditionsBar } from './CanyonConditionsBar';
-import { UtahItineraryStudio } from './UtahItineraryStudio';
+import { CanyonNow } from './CanyonNow';
+import { ExperienceMenu } from './ExperienceMenu';
+import { HouseFloorLayout } from './HouseFloorLayout';
+import { LiveReviews } from './LiveReviews';
+import { QuoteCapture } from './QuoteCapture';
+import { TripMatchmaker } from './TripMatchmaker';
 import { RiverWingMap } from './RiverWingMap';
 import { OpenDatesFinder } from './OpenDatesFinder';
 import { loadQuoteCalendar, type PublicUnit } from '../lib/booked-nights';
@@ -23,6 +24,7 @@ import { houseRules } from '../lib/house-rules';
 import { partyFits } from '../lib/house-stay';
 import { bothHouseMonthNote, housePageCalendar } from '../lib/compound';
 import { openingStay } from '../lib/booking-open';
+import { captureCampaignAttribution } from '../lib/campaign-attribution';
 import { denverToday } from '../lib/market/dates';
 import type { RiverUnitId } from '../lib/river-units';
 import type { UpsellId } from '../lib/upsells';
@@ -137,6 +139,10 @@ export function HousePage({ house }: { house: PublicHouse }) {
     [closed, held, house.id],
   );
 
+  useEffect(() => {
+    captureCampaignAttribution();
+  }, []);
+
   useEffect(() => applyPublicShare(pageSearch ? { ...share, url: `${share.url}${pageSearch}` } : share), [share.title, share.description, share.url, pageSearch]);
   useEffect(() => {
     /*
@@ -170,7 +176,7 @@ export function HousePage({ house }: { house: PublicHouse }) {
   const [activeSection, setActiveSection] = useState<string>('photos');
 
   useEffect(() => {
-    const ids = ['photos', 'rooms', 'amenities', 'canyon', 'itinerary', 'faq', 'dates'];
+    const ids = ['photos', 'rooms', 'amenities', 'dates'];
     const onScroll = () => {
       const offset = window.scrollY + 140;
       let current = 'photos';
@@ -227,16 +233,13 @@ export function HousePage({ house }: { house: PublicHouse }) {
             ))}
           </nav>
           {/* On a phone the section links are dropped: a 390px header with four links plus two buttons clips. */}
-          <nav className="hidden items-center gap-3 text-xs uppercase tracking-[0.14em] text-[var(--uml-muted)] md:flex" aria-label="Listing sections">
+          <nav className="hidden items-center gap-4 text-xs uppercase tracking-[0.14em] text-[var(--uml-muted)] md:flex" aria-label="Listing sections">
             {(
               [
                 ['photos', 'Photos'],
-                ['rooms', 'Rooms'],
+                ['rooms', 'Sleeping'],
                 ['amenities', 'Amenities'],
-                ['canyon', 'Canyon & Map'],
-                ['itinerary', 'Itinerary'],
-                ['faq', 'FAQ'],
-                ['dates', 'Dates'],
+                ['dates', 'Dates & Price'],
               ] as const
             ).map(([id, label]) => (
               <a
@@ -284,6 +287,7 @@ export function HousePage({ house }: { house: PublicHouse }) {
         <div className="mb-4">
           <h1 className="font-display text-4xl leading-tight sm:text-5xl">{house.name}</h1>
           <p className="mt-1 text-sm text-[var(--uml-muted)]">{profile.tagline}</p>
+          <CanyonNow house={house.id} />
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--uml-muted)]">
             <span>{profile.scale}</span>
             <span aria-hidden="true">·</span>
@@ -301,12 +305,8 @@ export function HousePage({ house }: { house: PublicHouse }) {
           <HouseGallery house={house.id} />
         </div>
 
-        <div className="mt-5">
-          <CanyonConditionsBar house={house.id} targetDate={checkIn} />
-        </div>
-
         <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-          {/* The left column is the story. */}
+          {/* The left column is the house itself — clean and simple to scan while booking. */}
           <div className="min-w-0">
             <section data-bot="house-facts-row" className="flex flex-wrap gap-2">
               {facts.map((fact) => (
@@ -316,11 +316,11 @@ export function HousePage({ house }: { house: PublicHouse }) {
               ))}
             </section>
 
-            <section className="mt-8" data-bot="house-highlights-wrap">
+            <section className="mt-6" data-bot="house-highlights-wrap">
               <HouseHighlights house={house.id} />
             </section>
 
-            <section className="mt-8 border-t border-white/10 pt-6" data-bot="house-story">
+            <section className="mt-6 border-t border-white/10 pt-6" data-bot="house-story">
               <h2 className="font-display text-3xl">About this house</h2>
               {profile.story.map((paragraph) => (
                 <p key={paragraph.slice(0, 40)} className="mt-3 text-sm leading-relaxed text-[var(--uml-muted)]" data-bot="house-story-p">
@@ -330,98 +330,87 @@ export function HousePage({ house }: { house: PublicHouse }) {
               {house.opening ? <p className="mt-3 text-sm" data-bot="house-opening">{house.opening}</p> : null}
             </section>
 
-            <section id="rooms" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
+            <section id="rooms" className="mt-6 scroll-mt-20 border-t border-white/10 pt-6">
               <h2 className="font-display text-3xl">Where you&rsquo;ll sleep</h2>
               <p className="mt-1 text-sm text-[var(--uml-muted)]">
                 Sleeps {house.sleeps}. Every room below is a real bed, not an air mattress.
               </p>
               <HouseRooms house={house.id} />
-              {/*
-                The rooms say how many beds; the diagram says who is near whom. A group choosing a house for three
-                generations is asking the second question, and a list cannot answer it quickly.
-              */}
-              <div className="mt-5">
+              <div className="mt-4">
                 <HouseFloorLayout house={house.id} />
               </div>
-              <GroupRoomPlanner
-                house={house.id}
-                houseName={house.name}
-                checkIn={checkIn}
-                checkOut={checkOut}
-                units={house.id === 'river' && chosenParts.length > 0 ? chosenParts : undefined}
-              />
+              {houseGallery(house.id).some((photo) => /rendering/i.test(photo.caption)) ? (
+                <p className="mt-3 text-sm text-[var(--uml-muted)]" data-bot="rendering-note">
+                  Pictures captioned as architectural renderings are drawings, not photographs of the finished house.
+                </p>
+              ) : null}
+              {house.id === 'river' ? (
+                <details open={chosenParts.length > 0} className="uml-panel mt-5 rounded-2xl px-4 py-3">
+                  <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.14em] text-[var(--uml-gold)]">
+                    Need fewer bedrooms? See how the 3 suites split
+                  </summary>
+                  <div className="mt-4">
+                    <RiverWingMap
+                      checkIn={checkIn}
+                      checkOut={checkOut}
+                      selected={chosenParts}
+                      units={units === undefined ? undefined : units}
+                      onChange={setChosenParts}
+                    />
+                  </div>
+                </details>
+              ) : null}
             </section>
 
-            {house.id === 'river' ? (
-              <section className="mt-8 border-t border-white/10 pt-6">
-                <RiverWingMap
-                  checkIn={checkIn}
-                  checkOut={checkOut}
-                  selected={chosenParts}
-                  units={units === undefined ? undefined : units}
-                  onChange={setChosenParts}
-                />
-              </section>
-            ) : null}
-
-            <section id="amenities" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
+            <section id="amenities" className="mt-6 scroll-mt-20 border-t border-white/10 pt-6">
               <h2 className="font-display text-3xl">What this house has</h2>
               <div className="mt-4">
                 <HouseAmenities house={house.id} />
               </div>
             </section>
 
-            <section id="canyon" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
-              <h2 className="font-display text-3xl">The area</h2>
-              <p className="mt-2 text-sm text-[var(--uml-muted)]">{profile.setting}</p>
-              <div className="mt-4">
-                <CanyonPocketMap house={house.id} />
-              </div>
-              {house.nearby.map((group) => (
-                <div key={group.kind} className="mt-5" data-bot="house-nearby">
-                  <p className="uml-kicker">{group.label}</p>
-                  <ul className="mt-1.5 space-y-1.5 text-sm">
-                    {group.places.map((place) => (
-                      <li key={place.name}>
-                        <a href={place.href} className="underline">{place.name}</a>
-                        {place.site ? ` · ${place.site}` : ''} — {place.note}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </section>
-
-            <section id="itinerary" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
-              <UtahItineraryStudio house={house.id} houseName={house.name} checkIn={checkIn} />
-            </section>
-
-            <section className="mt-8 border-t border-white/10 pt-6" data-bot="house-rules">
-              <h2 className="font-display text-3xl">House rules</h2>
-              <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-                {rules.map((rule) => (
-                  <li key={rule.id} className="flex items-start gap-2">
-                    <span aria-hidden="true" className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[var(--uml-gold)]" />
-                    <span>{rule.text}</span>
-                  </li>
-                ))}
-              </ul>
-              <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2" data-bot="house-booking-rules">
-                {bookingRules(house.id).map((rule) => (
-                  <li key={rule} className="text-[var(--uml-muted)]">{rule}</li>
-                ))}
-              </ul>
-              {house.notes.map((note) => (
-                <p key={note.title} className="mt-3 text-sm">
-                  <span className="uml-kicker">{note.title}</span> {note.body}
-                </p>
-              ))}
-              {safety ? <p className="mt-3 text-sm" data-bot="house-safety">{safety}</p> : null}
-              {license ? <p className="mt-2 text-sm" data-bot="house-license">{license}</p> : null}
-              <p className="mt-3 text-sm">{house.emergency}</p>
+            <section className="uml-panel mt-6 rounded-2xl px-5 py-4" data-bot="house-stay-app-note">
+              <p className="uml-kicker text-[var(--uml-gold)]">Included once you&rsquo;re booked</p>
+              <p className="mt-1 text-sm text-[var(--uml-muted)]">
+                Confirmed guests receive our private Stay App before check-in — with your door code, Wi-Fi, bedroom
+                planner for your group, live Provo Canyon &amp; ski traffic cameras, the 16-resort Utah snow report,
+                local itinerary guide, and Nora concierge.
+              </p>
             </section>
 
             <HouseReviews house={house.id} />
+            <LiveReviews house={house.id} />
+            <ExperienceMenu house={house.id} />
+
+            <details className="uml-panel mt-6 rounded-2xl px-5 py-3.5" data-bot="house-rules">
+              <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.14em]">
+                House rules &amp; good to know
+              </summary>
+              <div className="mt-3">
+                <ul className="grid gap-2 text-sm sm:grid-cols-2">
+                  {rules.map((rule) => (
+                    <li key={rule.id} className="flex items-start gap-2">
+                      <span aria-hidden="true" className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[var(--uml-gold)]" />
+                      <span>{rule.text}</span>
+                    </li>
+                  ))}
+                </ul>
+                <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2" data-bot="house-booking-rules">
+                  {bookingRules(house.id).map((rule) => (
+                    <li key={rule} className="text-[var(--uml-muted)]">{rule}</li>
+                  ))}
+                </ul>
+                {house.notes.map((note) => (
+                  <p key={note.title} className="mt-3 text-sm">
+                    <span className="uml-kicker">{note.title}</span> {note.body}
+                  </p>
+                ))}
+                {safety ? <p className="mt-3 text-sm" data-bot="house-safety">{safety}</p> : null}
+                {license ? <p className="mt-2 text-sm" data-bot="house-license">{license}</p> : null}
+                <p className="mt-3 text-sm">{house.emergency}</p>
+              </div>
+            </details>
+
             <div id="faq" className="scroll-mt-20">
               <HouseFaq house={house.id} />
             </div>
@@ -459,23 +448,7 @@ export function HousePage({ house }: { house: PublicHouse }) {
               chosenParts={chosenParts}
               onChosenParts={(next) => setChosenParts(next as RiverUnitId[])}
             />
-            {/* The finder quotes the whole house, so it steps aside while a River guest is booking single parts. */}
-            {calendar === 'live' && chosenParts.length === 0 && (
-              <OpenDatesFinder
-                house={house.id}
-                asOf={today}
-                pace={paceMap[house.id] ?? 'unknown'}
-                taken={taken[house.id] ?? EMPTY_LIST}
-                blocked={finderBlocked}
-                guests={guestCount ?? undefined}
-                children={childCount ?? undefined}
-                checkIn={checkIn}
-                onPick={(stay) => {
-                  setCheckIn(stay.checkIn);
-                  setCheckOut(stay.checkOut);
-                }}
-              />
-            )}
+            <QuoteCapture house={house.id} checkIn={checkIn} checkOut={checkOut} guests={guests} />
             <div className="uml-panel mt-4 rounded-3xl p-5" data-bot="house-pick-dates">
               <p className="uml-kicker">Pick from the calendar</p>
               <p className="mt-1 text-xs text-[var(--uml-muted)]">
@@ -520,6 +493,27 @@ export function HousePage({ house }: { house: PublicHouse }) {
                           {bothHouseMonthNote()}
                         </p>
                       )}
+                      {chosenParts.length === 0 && (
+                        <details className="mt-3 border-t border-white/10 pt-3">
+                          <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.12em] text-[var(--uml-gold)]">
+                            Flexible on dates? Find open stays
+                          </summary>
+                          <OpenDatesFinder
+                            house={house.id}
+                            asOf={today}
+                            pace={paceMap[house.id] ?? 'unknown'}
+                            taken={taken[house.id] ?? EMPTY_LIST}
+                            blocked={finderBlocked}
+                            guests={guestCount ?? undefined}
+                            children={childCount ?? undefined}
+                            checkIn={checkIn}
+                            onPick={(stay) => {
+                              setCheckIn(stay.checkIn);
+                              setCheckOut(stay.checkOut);
+                            }}
+                          />
+                        </details>
+                      )}
                     </div>
                   );
                 })()
@@ -543,6 +537,7 @@ export function HousePage({ house }: { house: PublicHouse }) {
       <footer className="border-t border-white/10 px-4 pb-24 pt-6 sm:px-6 lg:pb-6">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-xs text-[var(--uml-muted)]">
           <nav aria-label="House policies" className="flex gap-3">
+            <TripMatchmaker />
             <a href="/terms" data-bot="house-terms" className="underline">Terms</a>
             <a href="/privacy" data-bot="house-privacy" className="underline">Privacy</a>
             <a href="/accessibility" data-bot="house-accessibility" className="underline">Accessibility</a>

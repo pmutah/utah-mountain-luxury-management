@@ -373,8 +373,22 @@ export function bookShare(
  * silent — the page looks like it set a canonical or an image and simply did not. Creating the tag on demand means a
  * page that needs a tag `index.html` does not carry still gets one.
  */
+type PageNode = { setAttribute: (name: string, value: string) => void; rel?: string; href?: string };
+type PageDocument = {
+  title: string;
+  head: { appendChild: (node: PageNode) => void };
+  querySelector: (selector: string) => PageNode | null;
+  createElement: (tag: string) => PageNode;
+};
+
+/** The browser document, without naming the DOM lib. The server compiles this file too. */
+function pageDocument(): PageDocument | null {
+  return (globalThis as { document?: PageDocument }).document ?? null;
+}
+
 function setMeta(selector: string, content: string) {
-  if (typeof document === 'undefined') return;
+  const document = pageDocument();
+  if (!document) return;
   const existing = document.querySelector(selector);
   if (existing) {
     existing.setAttribute('content', content);
@@ -397,20 +411,22 @@ function setMeta(selector: string, content: string) {
  * duplicate. The link is set here because the address is only known once the browser has it.
  */
 function setCanonical(href: string) {
-  if (typeof document === 'undefined') return;
-  let link = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+  const doc = pageDocument();
+  if (!doc) return;
+  let link = doc.querySelector('link[rel="canonical"]');
   if (!link) {
-    link = document.createElement('link');
+    link = doc.createElement('link');
     link.rel = 'canonical';
-    document.head.appendChild(link);
+    doc.head.appendChild(link);
   }
   link.href = href;
 }
 
 /** Sets the tab and share tags, then restores the dashboard title when the page closes. */
 export function applyPublicShare(share: PublicShare): () => void {
-  if (typeof document === 'undefined') return () => undefined;
-  document.title = share.title;
+  const doc = pageDocument();
+  if (!doc) return () => undefined;
+  doc.title = share.title;
   setMeta('meta[name="description"]', share.description);
   setMeta('meta[property="og:title"]', share.title);
   setMeta('meta[property="og:description"]', share.description);
@@ -434,7 +450,8 @@ export function applyPublicShare(share: PublicShare): () => void {
   setMeta('meta[name="twitter:title"]', share.title);
   setMeta('meta[name="twitter:description"]', share.description);
   return () => {
-    document.title = DASHBOARD_SHARE.title;
+    const live = pageDocument();
+    if (live) live.title = DASHBOARD_SHARE.title;
     setMeta('meta[name="description"]', DASHBOARD_SHARE.description);
     setMeta('meta[property="og:title"]', DASHBOARD_SHARE.title);
     setMeta('meta[property="og:description"]', DASHBOARD_SHARE.ogDescription);

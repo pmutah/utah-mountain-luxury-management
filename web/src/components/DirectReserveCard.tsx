@@ -17,6 +17,7 @@ import { quoteWithTax, splitPay, formatCents } from '../lib/platform/guest-ops';
 import { splitStayLine } from '../lib/stay-split';
 import { useTurnstile } from '../lib/platform/useTurnstile';
 import { sendFunnel } from '../lib/platform/funnel-client';
+import { readCampaignAttribution } from '../lib/campaign-attribution';
 import { bothHouseQuote, bothHouseRequestNote, compoundOffer } from '../lib/compound';
 import { stayLinkSearch } from '../lib/stay-link';
 import { ARRIVAL_SLOTS, arrivalNote, isArrivalSlot } from '../lib/arrival';
@@ -339,6 +340,7 @@ export function DirectReserveCard({
     setError(null);
     try {
       const splitTotal = bookingParts ? partTotal : compoundTotal ?? quote.stayTotal;
+      const attribution = readCampaignAttribution();
       const res = await fetch('/api/book', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -354,6 +356,7 @@ export function DirectReserveCard({
           ...(bookingParts ? { units: chosenParts } : {}),
           ...(bot.enforced && bot.token ? { turnstileToken: bot.token } : {}),
           ...(splitTotal !== null ? { quotedTotal: splitTotal } : {}),
+          ...(attribution ? { attribution } : {}),
           /*
            * The note is built by `stayRequestNote`, the same function the older page used, so an add-on or an arrival
            * time reads identically on the host desk regardless of which page filed it. It also strips a door code or
@@ -516,45 +519,47 @@ export function DirectReserveCard({
             className="mt-1 w-full rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-2 text-sm text-[var(--uml-ink)]"
           />
         </label>
-        <label className="text-[11px] uppercase tracking-[0.12em] text-[var(--uml-muted)]">
-          Guests
-          <input
-            inputMode="numeric"
-            aria-label="Overnight guests"
-            data-bot="stay-guests"
-            value={guests}
-            placeholder={bookingParts ? `Up to ${partSleeps}` : `Up to ${stay.sleeps}`}
-            onChange={(event) => onGuests(event.target.value.replace(/[^\d]/g, '').slice(0, 2))}
-            className="mt-1 w-full rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-2 text-sm"
-          />
-        </label>
-        <label className="text-[11px] uppercase tracking-[0.12em] text-[var(--uml-muted)]">
-          Children
-          <input
-            inputMode="numeric"
-            aria-label="Children"
-            data-bot="stay-children"
-            value={children}
-            placeholder="0"
-            onChange={(event) => onChildren(event.target.value.replace(/[^\d]/g, '').slice(0, 2))}
-            className="mt-1 w-full rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-2 text-sm"
-          />
-        </label>
-        <label className="col-span-2 text-[11px] uppercase tracking-[0.12em] text-[var(--uml-muted)]">
-          Dogs <span className="normal-case tracking-normal text-[var(--uml-muted)]">($149 per stay, up to {MAX_DOGS})</span>
-          <input
-            inputMode="numeric"
-            aria-label="Dogs"
-            data-bot="stay-dogs"
-            value={dogs}
-            placeholder="0"
-            onChange={(event) => {
-              const digits = event.target.value.replace(/[^\d]/g, '').slice(0, 2);
-              onDogs(digits === '' ? '' : String(Math.min(Number(digits), MAX_DOGS)));
-            }}
-            className="mt-1 w-full rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-2 text-sm"
-          />
-        </label>
+        <div className="col-span-2 grid grid-cols-3 gap-2">
+          <label className="text-[11px] uppercase tracking-[0.12em] text-[var(--uml-muted)]">
+            Guests
+            <input
+              inputMode="numeric"
+              aria-label="Overnight guests"
+              data-bot="stay-guests"
+              value={guests}
+              placeholder={bookingParts ? `Up to ${partSleeps}` : `Up to ${stay.sleeps}`}
+              onChange={(event) => onGuests(event.target.value.replace(/[^\d]/g, '').slice(0, 2))}
+              className="mt-1 w-full rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-2 text-sm text-[var(--uml-ink)]"
+            />
+          </label>
+          <label className="text-[11px] uppercase tracking-[0.12em] text-[var(--uml-muted)]">
+            Children
+            <input
+              inputMode="numeric"
+              aria-label="Children"
+              data-bot="stay-children"
+              value={children}
+              placeholder="0"
+              onChange={(event) => onChildren(event.target.value.replace(/[^\d]/g, '').slice(0, 2))}
+              className="mt-1 w-full rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-2 text-sm text-[var(--uml-ink)]"
+            />
+          </label>
+          <label className="text-[11px] uppercase tracking-[0.12em] text-[var(--uml-muted)]" title={`$149 per stay, up to ${MAX_DOGS}`}>
+            Dogs
+            <input
+              inputMode="numeric"
+              aria-label="Dogs"
+              data-bot="stay-dogs"
+              value={dogs}
+              placeholder="0"
+              onChange={(event) => {
+                const digits = event.target.value.replace(/[^\d]/g, '').slice(0, 2);
+                onDogs(digits === '' ? '' : String(Math.min(Number(digits), MAX_DOGS)));
+              }}
+              className="mt-1 w-full rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-2 text-sm text-[var(--uml-ink)]"
+            />
+          </label>
+        </div>
       </div>
 
       {/*
@@ -584,9 +589,11 @@ export function DirectReserveCard({
       ) : null}
 
       {house === 'river' && !needsBoth && units !== null && partOffers.length > 0 && (
-        <div className="mt-4 rounded-2xl border border-[var(--uml-line)] p-3" data-bot="stay-parts">
-          <p className="uml-kicker">Or part of the house</p>
-          <ul className="mt-2 space-y-1.5">
+        <details open={bookingParts} className="mt-3 rounded-2xl border border-[var(--uml-line)] px-3 py-2" data-bot="stay-parts">
+          <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.12em] text-[var(--uml-muted)] hover:text-[var(--uml-ink)]">
+            Or book a single wing ({partOffers.filter((o) => o.available).length} available)
+          </summary>
+          <ul className="mt-2.5 space-y-1.5">
             {partOffers.map((offer) => {
               const chosen = chosenParts.includes(offer.unit.id);
               return (
@@ -627,7 +634,7 @@ export function DirectReserveCard({
               One of the chosen parts has no price, so there is no total to show.
             </p>
           )}
-        </div>
+        </details>
       )}
       {house === 'river' && units === null && (
         <p className="mt-3 text-xs text-[var(--uml-muted)]" data-bot="stay-parts-paused">
@@ -668,13 +675,23 @@ export function DirectReserveCard({
         </p>
       )}
 
+      {calendar === 'live' && (quote.ok || bookingParts || twoHouse) && (
+        <details
+          open={addons.length > 0 || arrival !== null || departure !== null}
+          className="mt-3 rounded-2xl border border-[var(--uml-line)] px-3 py-2"
+          data-bot="stay-options-drawer"
+        >
+          <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.12em] text-[var(--uml-muted)] hover:text-[var(--uml-ink)]">
+            Extras, arrival time &amp; group split{selectedOffers.length > 0 || arrival ? ' · selected' : ' · optional'}
+          </summary>
+
       {/*
         Add-ons. Offered only when the dates are quoted, because an early arrival depends on the night before being
         free. They are named on the request and never added to the total — `quoteAddonApart` says that on screen so a
         guest is not surprised either way.
       */}
       {calendar === 'live' && quote.ok && offers.length > 0 && (
-        <div className="mt-4" data-bot="stay-addons">
+        <div className="mt-3" data-bot="stay-addons">
           <p className="uml-kicker">Extras</p>
           <ul className="mt-2 space-y-1.5">
             {offers.map((offer) => (
@@ -707,7 +724,7 @@ export function DirectReserveCard({
         The early-arrival add-on already names 1:00 PM, so the slots hide while it is checked.
       */}
       {calendar === 'live' && quote.ok && !earlyArrival && (
-        <div className="mt-4" data-bot="stay-arrival">
+        <div className="mt-3" data-bot="stay-arrival">
           <p className="uml-kicker">Arrival time</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {ARRIVAL_SLOTS.map((slot) => (
@@ -741,7 +758,7 @@ export function DirectReserveCard({
         extra, and unchecking the extra clears this. A shared link that carried `leave=2:00 PM` arrives already set.
       */}
       {calendar === 'live' && quote.ok && offers.some((offer) => offer.id === 'late') && (
-        <div className="mt-4" data-bot="stay-departure">
+        <div className="mt-3" data-bot="stay-departure">
           <p className="uml-kicker">Checkout time</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {DEPARTURE_SLOTS.map((slot) => (
@@ -767,6 +784,83 @@ export function DirectReserveCard({
             ))}
           </div>
         </div>
+      )}
+
+      {splitTotal !== null && (bookingParts || quote.ok || twoHouse) && (
+        <div className="mt-3 border-t border-white/10 pt-3 space-y-2.5 text-xs" data-bot="stay-split-calc">
+          <p className="uml-kicker">Split across families &amp; share quote</p>
+          <p className="text-[var(--uml-muted)]">
+            Enter household or couple names (comma-separated) to divide {formatWhole(splitTotal)} to the exact cent.
+            Planning math only — nothing is billed or collected here.
+          </p>
+          <input
+            type="text"
+            aria-label="Household or couple names"
+            data-bot="stay-split-names"
+            value={splitNamesText}
+            onChange={(event) => setSplitNamesText(event.target.value)}
+            placeholder="e.g. Brandon & Steph, Mark's family, Grandparents"
+            className="w-full rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-1.5 text-xs text-[var(--uml-ink)]"
+          />
+          {(() => {
+            const names = splitNamesText
+              .split(',')
+              .map((item) => item.trim())
+              .filter(Boolean)
+              .slice(0, 12);
+            const shares = splitPay(splitTotal, names);
+            if (shares.length === 0) return null;
+            return (
+              <ul className="space-y-1 rounded-xl bg-[var(--uml-surface-2)]/60 p-2.5 uml-num" data-bot="stay-split-rows">
+                {shares.map((row, idx) => (
+                  <li key={`${row.name}-${idx}`} className="flex items-center justify-between gap-2">
+                    <span className="truncate">{row.name}</span>
+                    <span className="font-semibold text-[var(--uml-ink)]">{formatCents(row.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            );
+          })()}
+          <button
+            type="button"
+            data-bot="stay-copy-share"
+            onClick={() => {
+              const sharePath = `/book${stayLinkSearch({
+                house,
+                checkIn,
+                checkOut,
+                guests,
+                children,
+                addons,
+                arrive: arrival && isArrivalSlot(arrival) ? arrival : undefined,
+                leave: departure && isDepartureSlot(departure) ? departure : undefined,
+                event: eventStay,
+              })}`;
+              const fullUrl =
+                typeof window !== 'undefined' ? `${window.location.origin}${sharePath}` : sharePath;
+              const names = splitNamesText
+                .split(',')
+                .map((item) => item.trim())
+                .filter(Boolean)
+                .slice(0, 12);
+              const shares = splitPay(splitTotal, names);
+              const shareSummary =
+                shares.length > 1
+                  ? `\nSplit (${shares.length} ways): ${shares.map((s) => `${s.name} ${formatCents(s.amount)}`).join(' · ')}`
+                  : '';
+              const textToCopy = `Utah Mountain Luxury — ${checkIn} to ${checkOut} (${nights} ${nights === 1 ? 'night' : 'nights'}): ${formatWhole(splitTotal)} before tax.${shareSummary}\nView & request dates (does not hold dates until sent): ${fullUrl}`;
+              void navigator.clipboard?.writeText(textToCopy).then(() => {
+                setCopiedShare(true);
+                window.setTimeout(() => setCopiedShare(false), 2000);
+              });
+            }}
+            className="w-full rounded-full border border-[var(--uml-gold)] px-3 py-1.5 text-[11px] uppercase tracking-[0.12em] text-[var(--uml-gold)] hover:bg-[var(--uml-gold)] hover:text-[var(--uml-gold-ink)] transition-colors"
+          >
+            {copiedShare ? 'Copied trip quote & link' : 'Copy trip quote & shareable link'}
+          </button>
+        </div>
+      )}
+        </details>
       )}
 
       {!party.ok && guestCount !== null && !bookingParts && !twoHouse && (
@@ -800,87 +894,8 @@ export function DirectReserveCard({
         </p>
       )}
 
-      {calendar === 'live' && splitTotal !== null && (bookingParts || quote.ok || twoHouse) && (
-        <details className="mt-3 rounded-2xl border border-[var(--uml-line)] px-3 py-2" data-bot="stay-split-calc">
-          <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.12em] text-[var(--uml-gold)]">
-            Split across families &amp; share trip quote
-          </summary>
-          <div className="mt-2.5 space-y-2.5 text-xs">
-            <p className="text-[var(--uml-muted)]">
-              Enter household or couple names (comma-separated) to divide {formatWhole(splitTotal)} to the exact cent.
-              Planning math only — nothing is billed or collected here.
-            </p>
-            <input
-              type="text"
-              aria-label="Household or couple names"
-              data-bot="stay-split-names"
-              value={splitNamesText}
-              onChange={(event) => setSplitNamesText(event.target.value)}
-              placeholder="e.g. Brandon & Steph, Mark's family, Grandparents"
-              className="w-full rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-1.5 text-xs text-[var(--uml-ink)]"
-            />
-            {(() => {
-              const names = splitNamesText
-                .split(',')
-                .map((item) => item.trim())
-                .filter(Boolean)
-                .slice(0, 12);
-              const shares = splitPay(splitTotal, names);
-              if (shares.length === 0) return null;
-              return (
-                <ul className="space-y-1 rounded-xl bg-[var(--uml-surface-2)]/60 p-2.5 uml-num" data-bot="stay-split-rows">
-                  {shares.map((row, idx) => (
-                    <li key={`${row.name}-${idx}`} className="flex items-center justify-between gap-2">
-                      <span className="truncate">{row.name}</span>
-                      <span className="font-semibold text-[var(--uml-ink)]">{formatCents(row.amount)}</span>
-                    </li>
-                  ))}
-                </ul>
-              );
-            })()}
-            <button
-              type="button"
-              data-bot="stay-copy-share"
-              onClick={() => {
-                const sharePath = `/book${stayLinkSearch({
-                  house,
-                  checkIn,
-                  checkOut,
-                  guests,
-                  children,
-                  addons,
-                  arrive: arrival && isArrivalSlot(arrival) ? arrival : undefined,
-                  leave: departure && isDepartureSlot(departure) ? departure : undefined,
-                  event: eventStay,
-                })}`;
-                const fullUrl =
-                  typeof window !== 'undefined' ? `${window.location.origin}${sharePath}` : sharePath;
-                const names = splitNamesText
-                  .split(',')
-                  .map((item) => item.trim())
-                  .filter(Boolean)
-                  .slice(0, 12);
-                const shares = splitPay(splitTotal, names);
-                const shareSummary =
-                  shares.length > 1
-                    ? `\nSplit (${shares.length} ways): ${shares.map((s) => `${s.name} ${formatCents(s.amount)}`).join(' · ')}`
-                    : '';
-                const textToCopy = `Utah Mountain Luxury — ${checkIn} to ${checkOut} (${nights} ${nights === 1 ? 'night' : 'nights'}): ${formatWhole(splitTotal)} before tax.${shareSummary}\nView & request dates (does not hold dates until sent): ${fullUrl}`;
-                void navigator.clipboard?.writeText(textToCopy).then(() => {
-                  setCopiedShare(true);
-                  window.setTimeout(() => setCopiedShare(false), 2000);
-                });
-              }}
-              className="w-full rounded-full border border-[var(--uml-gold)] px-3 py-1.5 text-[11px] uppercase tracking-[0.12em] text-[var(--uml-gold)] hover:bg-[var(--uml-gold)] hover:text-[var(--uml-gold-ink)] transition-colors"
-            >
-              {copiedShare ? 'Copied trip quote & link' : 'Copy trip quote & shareable link'}
-            </button>
-          </div>
-        </details>
-      )}
-
-      <details className="mt-4 rounded-2xl border border-[var(--uml-line)] px-3 py-2" data-bot="stay-terms">
-        <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.12em]">House rules and stay terms</summary>
+      <details className="mt-2 rounded-2xl border border-[var(--uml-line)] px-3 py-2" data-bot="stay-terms">
+        <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.12em] text-[var(--uml-muted)] hover:text-[var(--uml-ink)]">House rules, stay terms &amp; FAQ</summary>
         <ul className="mt-2 space-y-1.5 text-xs text-[var(--uml-muted)]">
           {houseRules(house).map((rule) => (
             <li key={rule.id}>{rule.text}</li>
@@ -903,15 +918,7 @@ export function DirectReserveCard({
               ])}
           <li>{CANCELLATION_LINE}</li>
         </ul>
-      </details>
-
-      {/*
-        The questions a guest asks before booking, answered from this house's own published facts. `<details>` needs no
-        JavaScript and a screen reader announces it as a disclosure, which is why the old footer used one too.
-      */}
-      <details className="mt-2 rounded-2xl border border-[var(--uml-line)] px-3 py-2" data-bot="stay-faq">
-        <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.12em]">Questions before you book</summary>
-        <dl className="mt-2 space-y-2 text-xs text-[var(--uml-muted)]">
+        <dl className="mt-3 border-t border-white/10 pt-3 space-y-2 text-xs text-[var(--uml-muted)]" data-bot="stay-faq">
           {houseFaq(house).map((row) => (
             <div key={row.question}>
               <dt className="font-semibold text-[var(--uml-ink)]">{row.question}</dt>
@@ -1021,6 +1028,10 @@ export function DirectReserveCard({
             No card now. A request holds these nights for 30 minutes while we reply.
           </p>
         </form>
+      ) : calendar === 'live' && !eventStay && (bookingParts ? partParty?.ok !== false && partTotal !== null : twoHouse ? compound.ok : quote.ok && party.ok) && !rulesRead ? (
+        <p className="mt-3 rounded-2xl border border-[var(--uml-line)] bg-[var(--uml-surface-2)]/40 px-3 py-2.5 text-center text-xs text-[var(--uml-muted)]">
+          Tick the house rules box above to enter your details and request to book. No card now.
+        </p>
       ) : null}
     </section>
   );

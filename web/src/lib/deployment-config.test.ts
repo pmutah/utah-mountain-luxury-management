@@ -86,6 +86,8 @@ const NOT_CONFIGURED: Record<string, string> = {
     'the worker cron secret. Not a host bearer: the app accepts it only on /api/platform/daily, so a leaked cron secret cannot read the books. Without it the worker logs that the morning run was not called.',
   HOST_DIGEST_TO:
     'the number the morning text goes to. Unset means the run composes the text and sends nothing, which is the intended state until the owner names a number.',
+  CANYON_CLUB_CREDIT_CENTS:
+    'the referral credit, in cents, only when the host sets an integer from 100 to 50000. Unset means the club names no dollar credit and invents no member rate.',
 };
 
 /** Every `env.X` the runtime actually reads. */

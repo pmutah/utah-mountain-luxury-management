@@ -18,6 +18,11 @@ import { unitRequestCheck } from '../../../src/lib/river-unit-request';
 import { RIVER_UNIT_DETAIL } from '../../../src/lib/river-units';
 import { denverToday } from '../../../src/lib/market/dates';
 import { verifyTurnstile } from '../../_lib/platform/turnstile';
+import {
+  formatAttributionLine,
+  sanitizeCampaignAttribution,
+  type CampaignAttribution,
+} from '../../../src/lib/campaign-attribution';
 
 interface BookingRequest {
   id: string;
@@ -58,6 +63,8 @@ interface BookingRequest {
    * the same as "no dogs".
    */
   dogs?: number;
+  /** First-touch UTM / ad-click channel summary (no raw click IDs or PII). */
+  attribution?: CampaignAttribution;
   /** The guest's own link to this request. It is the credential, so it is never shown on the host desk. */
   statusToken?: string;
 }
@@ -127,6 +134,9 @@ export const onRequestPost: PagesFunction<SettingsEnv> = async ({ request, env }
      */
     ...(declaredDogs(body.dogs) !== null ? { dogs: declaredDogs(body.dogs)! } : {}),
     ...(alsoPropertyId && alsoPropertyId !== propertyId ? { alsoPropertyId } : {}),
+    ...(sanitizeCampaignAttribution((body as { attribution?: unknown }).attribution)
+      ? { attribution: sanitizeCampaignAttribution((body as { attribution?: unknown }).attribution)! }
+      : {}),
   };
   const houses = housesForRequest(propertyId, alsoPropertyId);
   if (houses.length === 0 || !entry.checkIn || !entry.checkOut || entry.checkOut <= entry.checkIn) {
@@ -283,6 +293,7 @@ export const onRequestPost: PagesFunction<SettingsEnv> = async ({ request, env }
         entry.phone ? `Phone: ${entry.phone}` : '',
         entry.checkIn ? `Dates: ${entry.checkIn} to ${entry.checkOut}` : '',
         party,
+        formatAttributionLine(entry.attribution),
         entry.note,
       ]
         .filter(Boolean)

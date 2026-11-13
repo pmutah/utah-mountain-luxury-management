@@ -103,3 +103,22 @@ Signed-in browser: `/api/muse/enter?token=` or `/api/amanda/enter?token=`.
 - GET `/api/surveys` — upcoming stays + preference surveys
 - POST `/api/surveys/send` — `{ reservationId? , confirmationCode?, channel: "email"|"sms"|"none" }` mints `/stay/:token`. `none` copies a link for Airbnb paste (does not email/SMS the guest).
 - GET/POST `/api/stay-preferences/:token` — public guest survey. River uses the short VIP flow and asks for an arrival time. Choosing a time does not send the form.
+
+### Guest site
+
+`/` with no `#/` hash is the public homepage. The host desk is `/#/overview` or `/login`. `/houses/:house/` is still the listing. `/stays/` is occasion pages built from the published guide. `/trip/:token` is a group board and does not hold dates. `/review/` takes a review that stays unpublished until a host approves it.
+
+- POST `/api/public/match` — trip match from the published guide and the live calendar. No price the reserve card would not show.
+- POST `/api/public/quote-save` — emails a link, not a price.
+- POST `/api/public/date-watch` — records a watch. Sends nothing.
+- GET/POST `/api/public/reviews` — approved reviews out, pending reviews in.
+- GET/POST `/api/public/mcp` — `list_houses`, `check_availability`, `quote_stay`, `canyon_conditions`. Read only.
+- GET `/api/public/openapi.json` — that public surface.
+- GET `/api/public/vacation-feed` — our listing feed. Not submitted to Google.
+- POST `/api/public/trip` and GET/POST `/api/public/trip/:token` — votes and rooms. A paid share does not book the house.
+- GET/POST `/api/public/experiences` — add-on requests. Nothing is charged.
+- GET/POST `/api/public/referral` — records a code. Credits nothing unless a credit amount is configured.
+- GET `/api/public/vendor?token=` — that vendor's asks. No door code.
+- GET/POST `/api/book/checkout` — Stripe test Checkout for one quoted total. Live keys are refused.
+- GET/POST `/api/platform/reviews`, `/api/platform/quote-desk`, `/api/platform/autopilot`, `/api/platform/experiences` — host only. Nothing is scheduled. The morning run still never texts a guest.
+- POST `/api/hooks/twilio` — YES or NO from the host phone, after a valid Twilio signature.

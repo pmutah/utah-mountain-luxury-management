@@ -85,7 +85,12 @@ export function stripeReadiness(env: { STRIPE_SECRET_KEY?: string }): {
     return { ready: false, mode: 'refused-live', charges: false, reason: 'A live Stripe secret is refused. Test mode only.' };
   }
   if (key.startsWith('sk_test_')) {
-    return { ready: true, mode: 'test', charges: false, reason: 'A test secret is present. This app still does not create a charge.' };
+    return {
+      ready: true,
+      mode: 'test',
+      charges: false,
+      reason: 'A test secret can open Checkout for a quoted total. This readiness call does not charge a card. A live key is refused.',
+    };
   }
   return { ready: false, mode: 'unset', charges: false, reason: 'No Stripe test secret. Checkout is not armed.' };
 }

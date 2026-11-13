@@ -1,10 +1,6 @@
 ﻿import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { BrandMark } from './BrandMark';
 import { HousePage as HouseListing } from './HouseListing';
-import { GuideDesk } from './GuideDesk';
-import { CanyonConditionsBar } from './CanyonConditionsBar';
-import { DirectBookingPromises } from './DirectBookingPromises';
-import { HouseCompareMatrix } from './HouseCompareMatrix';
 import { loadQuoteCalendar } from '../lib/booked-nights';
 import { applyPublicShare, GROUP_TRIP, groupQuoteLink, groupQuotePending, groupQuoteUnread, houseIndexSchema, housePageHref, housePageSearch, parseHousePath, publicHouse, publicHouses, publicShare } from '../lib/house-page';
 import { cardAmenities, houseFacts, houseProfile } from '../lib/house-catalog';
@@ -12,6 +8,7 @@ import { houseGallery, photoSrcSet } from '../lib/house-photos';
 import { heldSearchLines, houseCardLines, houseRhythms, partyFitList, searchHouses, shortestFixLines, stayRuleLines } from '../lib/house-search';
 import { eventPlanCompare } from '../lib/event-plan';
 import { openingStay } from '../lib/booking-open';
+import { captureCampaignAttribution } from '../lib/campaign-attribution';
 import { denverToday } from '../lib/market/dates';
 import type { HouseId } from '../lib/market/types';
 
@@ -87,6 +84,9 @@ function HouseIndex() {
   const dated = housePageSearch(stay.checkIn, stay.checkOut);
   const cardNote = dated ? 'These house links keep the dates. They do not hold them. Nothing is charged yet.' : '';
   useEffect(() => applyPublicShare(share), [share.title, share.description, share.url]);
+  useEffect(() => {
+    captureCampaignAttribution();
+  }, []);
 
   return (
     <div className="min-h-screen" data-bot="houses-index">
@@ -106,13 +106,6 @@ function HouseIndex() {
             <BrandMark />
             <span className="font-display text-xl">Utah Mountain Luxury</span>
           </a>
-          <nav aria-label="Explore sections" className="hidden items-center gap-4 text-xs uppercase tracking-[0.15em] text-[var(--uml-muted)] md:flex">
-            <a href="#houses-grid" className="hover:text-[var(--uml-ink)] transition-colors">Houses</a>
-            <a href="#live-canyon" className="hover:text-[var(--uml-ink)] transition-colors">Live Canyon</a>
-            <a href="#check-dates" className="hover:text-[var(--uml-ink)] transition-colors">Dates</a>
-            <a href="#compare-houses" className="hover:text-[var(--uml-ink)] transition-colors">Compare</a>
-            <a href="#ask-guide" className="hover:text-[var(--uml-ink)] transition-colors">Guide</a>
-          </nav>
           <p className="hidden text-xs uppercase tracking-[0.16em] text-[var(--uml-muted)] sm:block">
             Book direct · Provo Canyon &amp; Utah Valley
           </p>
@@ -201,45 +194,28 @@ function HouseIndex() {
         </div>
 
         {cardNote ? (
-          <p className="mt-4 text-sm" data-bot="houses-card-note">
+          <p className="mt-4 text-xs text-[var(--uml-muted)]" data-bot="houses-card-note">
             {cardNote}
           </p>
         ) : null}
 
-        <DirectBookingPromises />
-
-        <div id="live-canyon" className="mt-8 scroll-mt-20">
-          <CanyonConditionsBar targetDate={stay.checkIn} />
-        </div>
-
         {/* The date search, compact. It annotates the cards above instead of leading the page. */}
-        <section id="check-dates" className="mt-10 scroll-mt-20" data-bot="houses-search-wrap">
-          <h2 className="font-display text-2xl">Have dates in mind?</h2>
-          <p className="mt-1 text-sm text-[var(--uml-muted)]">
-            Enter them here and each house above will say whether it fits.
-          </p>
+        <section id="check-dates" className="mt-8 scroll-mt-20" data-bot="houses-search-wrap">
           <HouseFinder onStay={setStay} onHeld={setHeld} onCards={setCardLines} onCalendar={onListCalendar} onNights={onGroupNights} />
         </section>
 
-        <div id="compare-houses" className="scroll-mt-20">
-          <HouseCompareMatrix
-            checkIn={stay.checkIn}
-            checkOut={stay.checkOut}
-            guests={stay.guests}
-            childrenCount={stay.children}
-          />
-        </div>
-
-        <section className="uml-panel mt-10 rounded-3xl px-6 py-5" data-bot="houses-group">
-          <p className="uml-kicker">Bringing both sides of the family</p>
-          <p className="mt-2 max-w-2xl text-sm">{GROUP_TRIP}</p>
+        <section className="uml-panel mt-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl px-6 py-4" data-bot="houses-group">
+          <div className="max-w-2xl">
+            <p className="uml-kicker">Groups of 23 to 42</p>
+            <p className="mt-1 text-sm text-[var(--uml-muted)]">{GROUP_TRIP}</p>
+          </div>
           {listCalendar === 'loading' ? (
-            <span className="mt-4 inline-block" data-bot="houses-group-quote" data-quoted="no">
+            <span className="text-xs text-[var(--uml-muted)]" data-bot="houses-group-quote" data-quoted="no">
               {groupQuotePending().label}
             </span>
           ) : group ? (
             <a
-              className="uml-gold-btn mt-4 inline-block rounded-full px-5 py-3 text-xs uppercase tracking-[0.16em]"
+              className="uml-gold-btn shrink-0 rounded-full px-5 py-2.5 text-xs uppercase tracking-[0.16em]"
               href={group.href}
               data-bot="houses-group-quote"
               data-quoted={group.quoted ? 'yes' : 'no'}
@@ -247,20 +223,10 @@ function HouseIndex() {
               {group.label}
             </a>
           ) : (
-            <span className="mt-4 inline-block" data-bot="houses-group-quote" data-quoted="no">
+            <span className="text-xs text-[var(--uml-muted)]" data-bot="houses-group-quote" data-quoted="no">
               {groupQuoteUnread().label}
             </span>
           )}
-        </section>
-
-        <section id="ask-guide" className="mt-10 scroll-mt-20" data-bot="houses-guide">
-          <GuideDesk
-            stay={
-              stay.checkIn && stay.checkOut
-                ? { checkIn: stay.checkIn, checkOut: stay.checkOut, guests: groupGuests ?? null, children: groupChildren }
-                : null
-            }
-          />
         </section>
       </div>
 
@@ -407,8 +373,13 @@ function HouseFinder({
       : [];
 
   return (
-    <form className="uml-panel mt-4 rounded-3xl px-5 py-4" data-bot="houses-search" onSubmit={ask}>
-      <div className="flex flex-wrap items-end gap-3 text-sm">
+    <form className="uml-panel rounded-3xl px-5 py-4" data-bot="houses-search" onSubmit={ask}>
+      <div className="flex flex-wrap items-end justify-between gap-3 text-sm">
+        <div className="mr-2">
+          <p className="uml-kicker">Check dates</p>
+          <p className="mt-0.5 text-xs text-[var(--uml-muted)]">See which houses fit your trip.</p>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
         <label className="text-[11px] uppercase tracking-[0.12em] text-[var(--uml-muted)]">
           Check-in
           <input
@@ -416,7 +387,7 @@ function HouseFinder({
             required
             value={checkIn}
             onChange={(event) => setCheckIn(event.target.value)}
-            className="mt-1 rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-2 text-sm text-[var(--uml-ink)]"
+            className="mt-1 block rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-2 text-sm text-[var(--uml-ink)]"
             data-bot="houses-search-in"
           />
         </label>
@@ -427,7 +398,7 @@ function HouseFinder({
             required
             value={checkOut}
             onChange={(event) => setCheckOut(event.target.value)}
-            className="mt-1 rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-2 text-sm text-[var(--uml-ink)]"
+            className="mt-1 block rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-2 text-sm text-[var(--uml-ink)]"
             data-bot="houses-search-out"
           />
         </label>
@@ -439,7 +410,7 @@ function HouseFinder({
             required
             value={guests}
             onChange={(event) => setGuests(event.target.value)}
-            className="mt-1 w-20 rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-2 text-sm"
+            className="mt-1 block w-20 rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-2 text-sm"
             data-bot="houses-search-guests"
           />
         </label>
@@ -450,17 +421,20 @@ function HouseFinder({
             min={0}
             value={children}
             onChange={(event) => setChildren(event.target.value)}
-            className="mt-1 w-20 rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-2 text-sm"
+            className="mt-1 block w-20 rounded-xl border border-[var(--uml-line)] bg-transparent px-3 py-2 text-sm"
             data-bot="houses-search-children"
           />
         </label>
-        <button type="submit" className="uml-gold-btn rounded-full px-4 py-2.5 text-[11px] uppercase tracking-[0.14em]" data-bot="houses-search-submit">
-          Check these dates
+        <button type="submit" className="uml-gold-btn rounded-full px-5 py-2.5 text-[11px] uppercase tracking-[0.14em]" data-bot="houses-search-submit">
+          Check dates
         </button>
+        </div>
       </div>
       {asked && calendar === 'loading' && <p className="mt-3 text-sm">Reading the calendar.</p>}
-      {calendar !== 'loading' && (
-        <div className="mt-3 space-y-2 text-sm" data-bot="houses-event-plan" data-calendar={calendar}>
+      {asked && calendar !== 'loading' && (
+        <details className="mt-3 text-xs text-[var(--uml-muted)]" data-bot="houses-event-plan" data-calendar={calendar}>
+          <summary className="cursor-pointer uppercase tracking-[0.12em]">Upcoming holidays &amp; events</summary>
+          <div className="mt-2 space-y-2">
           <p data-bot="houses-event-note">
             {calendar === 'ready'
               ? 'Upcoming events. A booked start is named and is not linked.'
@@ -468,7 +442,7 @@ function HouseFinder({
           </p>
           {eventPlanCompare(denverToday(), calendar === 'ready' ? { taken, closed } : undefined).map((row) => (
             <div key={row.label} data-bot="houses-event-row">
-              <p>{row.label}</p>
+              <p className="text-[var(--uml-ink)]">{row.label}</p>
               {row.houses.map((house) => (
                 <p key={house.house} data-bot="houses-event-house" data-house={house.house}>
                   {house.absent ? (
@@ -480,6 +454,7 @@ function HouseFinder({
                   ) : (
                     <a
                       href={housePageHref(house.house, house.checkIn, house.checkOut, guests, children)}
+                      className="underline"
                       data-bot="houses-event-link"
                       data-house={house.house}
                     >
@@ -490,7 +465,8 @@ function HouseFinder({
               ))}
             </div>
           ))}
-        </div>
+          </div>
+        </details>
       )}
       {asked && calendar === 'unread' && (
         <p className="mt-3 text-sm" data-bot="houses-search-unread">

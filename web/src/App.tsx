@@ -11,6 +11,7 @@ import { seasonFor } from './lib/platform/back-office';
 import { setViewer } from './lib/platform/viewer';
 import { TabErrorBoundary } from './components/TabErrorBoundary';
 import { rescueLegacyLink, servedPath } from './lib/public-paths';
+import { isGuestFrontDoor } from './lib/elite-front';
 import { publicHouse } from './lib/house-page';
 import { LoginGate } from './components/LoginGate';
 import { Header } from './components/Header';
@@ -70,6 +71,11 @@ const MarketBoard = lazy(() =>
  * the dashboard exists, so a host loading the app should never download it.
  */
 const StayApp = lazy(() => import('./components/StayApp').then((m) => ({ default: m.StayApp })));
+const FrontDoor = lazy(() => import('./components/FrontDoor').then((m) => ({ default: m.FrontDoor })));
+const OccasionSite = lazy(() => import('./components/OccasionPages').then((m) => ({ default: m.OccasionSite })));
+const GroupBoard = lazy(() => import('./components/GroupBoard').then((m) => ({ default: m.GroupBoard })));
+const ReviewForm = lazy(() => import('./components/ReviewForm').then((m) => ({ default: m.ReviewForm })));
+const CheckoutReturn = lazy(() => import('./components/CheckoutReturn').then((m) => ({ default: m.CheckoutReturn })));
 const GuestPreferenceForm = lazy(() =>
   import('./components/GuestPreferenceForm').then((m) => ({ default: m.GuestPreferenceForm })),
 );
@@ -681,6 +687,13 @@ export default function App() {
       </Suspense>
     );
   }
+  if (/^\/book\/paid\/?$/.test(window.location.pathname)) {
+    return (
+      <Suspense fallback={<LoadingSkeleton />}>
+        <CheckoutReturn />
+      </Suspense>
+    );
+  }
   if (window.location.pathname === '/houses' || window.location.pathname.startsWith('/houses/')) {
     return (
       <Suspense fallback={<LoadingSkeleton />}>
@@ -703,6 +716,45 @@ export default function App() {
     return (
       <Suspense fallback={<LoadingSkeleton />}>
         <HouseListing house={publicHouse(which)} />
+      </Suspense>
+    );
+  }
+  if (window.location.pathname === '/stays' || window.location.pathname.startsWith('/stays/')) {
+    const slug = window.location.pathname.replace(/^\/stays\/?/, '').replace(/\/$/, '');
+    return (
+      <Suspense fallback={<LoadingSkeleton />}>
+        <OccasionSite slug={slug || null} />
+      </Suspense>
+    );
+  }
+  const tripMatch = window.location.pathname.match(/^\/trip\/([a-f0-9]{32})\/?$/);
+  if (tripMatch?.[1]) {
+    return (
+      <Suspense fallback={<LoadingSkeleton />}>
+        <GroupBoard token={tripMatch[1]} />
+      </Suspense>
+    );
+  }
+  if (window.location.pathname === '/review' || window.location.pathname.startsWith('/review/')) {
+    const house = new URLSearchParams(window.location.search).get('house');
+    const which = house === 'ranch' || house === 'lindon' || house === 'river' ? house : undefined;
+    return (
+      <Suspense fallback={<LoadingSkeleton />}>
+        <ReviewForm house={which} />
+      </Suspense>
+    );
+  }
+  if (window.location.pathname === '/login' || window.location.pathname === '/login/') {
+    return (
+      <LoginGate>
+        <Dashboard />
+      </LoginGate>
+    );
+  }
+  if (isGuestFrontDoor(window.location.pathname, window.location.hash)) {
+    return (
+      <Suspense fallback={<LoadingSkeleton />}>
+        <FrontDoor />
       </Suspense>
     );
   }

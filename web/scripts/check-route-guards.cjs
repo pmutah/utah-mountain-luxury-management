@@ -138,6 +138,10 @@ const HOST_ROUTES = [
    */
   'platform/daily.ts',
   'mcp/index.ts',
+  'platform/reviews.ts',
+  'platform/quote-desk.ts',
+  'platform/autopilot.ts',
+  'platform/experiences.ts',
 ];
 
 /**
@@ -249,6 +253,20 @@ const PUBLIC_ROUTES = [
   'public/snow.ts',
   // The stay token is the credential. Filing an add-on sends no text and does not move the booking.
   'stay-guide/[token]/requests.ts',
+  'public/match.ts',
+  'public/quote-save.ts',
+  'public/date-watch.ts',
+  'public/reviews.ts',
+  'public/mcp.ts',
+  'public/openapi.json.ts',
+  'public/vacation-feed.ts',
+  'public/trip.ts',
+  'public/trip/[token].ts',
+  'public/experiences.ts',
+  'public/referral.ts',
+  'public/vendor.ts',
+  'book/checkout.ts',
+  'hooks/twilio.ts',
 ];
 for (const rel of GUEST_ROUTES) {
   const file = path.join(root, ...rel.split('/'));

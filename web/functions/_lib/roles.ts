@@ -53,6 +53,11 @@ export function allowedHouses(role: Role): readonly ('ranch' | 'lindon' | 'river
   return role === 'owner' ? ['ranch', 'river'] : null;
 }
 
+/** The role, once a caller is a host. A denied caller has none. */
+export function hostRole(caller: Caller): Role | null {
+  return caller.kind === 'host' ? caller.role : null;
+}
+
 export function mayReadHouse(role: Role, house: string): boolean {
   const allowed = allowedHouses(role);
   return allowed === null || allowed.includes(house as 'ranch' | 'lindon' | 'river');

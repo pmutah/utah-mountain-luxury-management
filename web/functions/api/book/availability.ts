@@ -12,7 +12,7 @@ import type { RiverUnitRates } from '../../../src/lib/river-unit-rates';
 import type { ApprovedRate } from '../../../src/lib/market/rate-sheet';
 
 /** The assembled calendar. Public, and identical for every guest, which is what makes it cacheable. */
-async function buildCalendar(env: SettingsEnv, from: string): Promise<unknown> {
+export async function buildPublicCalendar(env: SettingsEnv, from: string): Promise<unknown> {
   const stays = await getAllReservations(env);
   const blocks = await loadCalendarBlocks(env);
   const holds = (await loadActiveHolds(env)).map((hold) => ({
@@ -56,7 +56,7 @@ export const onRequestGet: PagesFunction<SettingsEnv> = async ({ request, env })
      * A booking request re-reads the calendar before it holds anything, so a stale minute here cannot double-book; the
      * worst case is a guest briefly seeing a just-taken night as free.
      */
-    payload = (await cachedCalendar(cacheKey(from), () => buildCalendar(env, from))).value;
+    payload = (await cachedCalendar(cacheKey(from), () => buildPublicCalendar(env, from))).value;
   } catch (err) {
     if (storageReadPaused(err)) {
       return corsJson(request, {
