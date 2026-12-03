@@ -19,9 +19,10 @@ function shortWhen(iso: string): string {
 /** A guest count written on a booking note. Names, phones, and the rest of the note stay out. */
 export function noteGuestCount(note: string | undefined): number | null {
   if (!note) return null;
-  const guests = note.match(/\b(\d{1,2})\s+guests?\b/i);
-  if (guests) {
-    const count = Number(guests[1]);
+  // Direct bookings save "Overnight guests 4"; imported/host notes can say "4 guests".
+  const total = note.match(/\bovernight guests?\s*:?\s*(\d{1,2})\b/i) ?? note.match(/\b(\d{1,2})\s+guests?\b/i);
+  if (total) {
+    const count = Number(total[1]);
     return count >= 1 && count <= 30 ? count : null;
   }
   const adults = note.match(/\b(\d{1,2})\s+adults?\b/i);

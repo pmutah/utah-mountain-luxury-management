@@ -6,11 +6,10 @@ import {
   type GuestSurveyRecord,
   type Reservation,
 } from '../lib/api';
-import { GuestStayCard } from './GuestStayCard';
 import { GuestDossier } from './GuestDossier';
+import { GuestDossierPage } from './GuestDossierPage';
 import { GuestAppEditor } from './GuestAppEditor';
 import { GuestTimeline } from './GuestTimeline';
-import { StayMessageSender } from './StayMessageSender';
 import { GuestLinkBackfill } from './GuestLinkBackfill';
 import { RequestInbox } from './RequestInbox';
 import { ArrivalReadiness } from './ArrivalReadiness';
@@ -25,6 +24,7 @@ import { loadBookedNights } from '../lib/booked-nights';
 import { guestLinkNote, guestListUnreadable, guestListUnreadNote, guestMailUnreadLine } from '../lib/guest-list';
 import { denverToday } from '../lib/market/dates';
 import { paymentLedger, outstandingBookings, isDirectSource } from '../lib/payment-ledger';
+import { guestDossierHash } from '../lib/bot-nav';
 import type { HouseId } from '../lib/market/types';
 
 type HouseFilter = 'all' | 'ranch' | 'lindon' | 'river';
@@ -37,12 +37,12 @@ const HOUSE_FILTERS: Array<{ id: HouseFilter; label: string }> = [
 ];
 
 function statusLabel(stay: Reservation, survey?: GuestSurveyRecord) {
-  if (survey?.completedAt || stay.surveyCompletedAt) return 'Completed';
+  if (survey?.quickSurvey || survey?.completedAt || stay.surveyCompletedAt) return 'Survey completed';
   const channel = survey?.channel ?? stay.surveyChannel;
   if ((survey?.sentAt || stay.surveySentAt) && channel === 'none') return 'Link ready';
   if (survey?.sentAt || stay.surveySentAt) return 'Sent';
   if (stay.guestEmail || stay.guestPhone) return 'Ready';
-  return 'Need contact';
+  return 'No contact on file';
 }
 
 function houseSearchHaystack(stay: Reservation): string {
@@ -72,8 +72,10 @@ function houseSearchHaystack(stay: Reservation): string {
 }
 
 export function GuestsPanel({
+  guestId,
   onToast,
 }: {
+  guestId?: string;
   onToast: (msg: string, kind?: 'success' | 'error' | 'info') => void;
 }) {
   const [loading, setLoading] = useState(true);
@@ -87,8 +89,6 @@ export function GuestsPanel({
     configured: false,
     from: null,
   });
-  const [drafts, setDrafts] = useState<Record<string, { email: string; phone: string; code: string }>>({});
-  const [openId, setOpenId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   /**
    * The amount and day typed into a stay's "record a payment" row.
@@ -104,19 +104,8 @@ export function GuestsPanel({
   const [listUnreadable, setListUnreadable] = useState(false);
   const today = denverToday();
 
-  useEffect(() => {
-    const focus = (event: Event) => {
-      const id = (event as CustomEvent<{ id?: string }>).detail?.id;
-      if (id) setOpenId(id);
-    };
-    window.addEventListener('uml:focus-guest', focus);
-    return () => window.removeEventListener('uml:focus-guest', focus);
-  }, []);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await api.getGuestSurveys();
+  const load = useCallback(() => api.getGuestSurveys()
+    .then((data) => {
       if (data.storageReads === 'paused') {
         setListUnreadable(true);
         setReservations([]);
@@ -128,20 +117,8 @@ export function GuestsPanel({
       setSurveys(data.surveys);
       if (data.gmail) setGmail(data.gmail);
       if (data.sms) setSms(data.sms);
-      setDrafts((prev) => {
-        const next = { ...prev };
-        for (const r of data.reservations) {
-          if (!next[r.id]) {
-            next[r.id] = {
-              email: r.guestEmail ?? '',
-              phone: r.guestPhone ?? '',
-              code: r.confirmationCode ?? '',
-            };
-          }
-        }
-        return next;
-      });
-    } catch (e) {
+    })
+    .catch((e: unknown) => {
       const message = e instanceof Error ? e.message : 'Could not load guests';
       if (guestListUnreadable(message)) {
         setListUnreadable(true);
@@ -150,14 +127,12 @@ export function GuestsPanel({
         return;
       }
       onToast(message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [onToast]);
+    })
+    .finally(() => setLoading(false)), [onToast]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!guestId) void load();
+  }, [guestId, load]);
 
   useEffect(() => {
     let cancel = false;
@@ -193,80 +168,10 @@ export function GuestsPanel({
     try {
       await api.deleteReservation(stay.id, stay.version);
       setReservations((rows) => rows.filter((row) => row.id !== stay.id));
-      if (openId === stay.id) setOpenId(null);
       onToast('Stay removed', 'success');
     } catch (e) {
       onToast(e instanceof Error ? e.message : 'Could not delete stay', 'error');
       await load();
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function saveContacts(stay: Reservation) {
-    const draft = drafts[stay.id] ?? { email: '', phone: '', code: '' };
-    setBusyId(stay.id);
-    try {
-      await api.updateReservationContacts(
-        stay.id,
-        {
-          guestEmail: draft.email,
-          guestPhone: draft.phone,
-          confirmationCode: draft.code,
-        },
-        stay.version,
-      );
-      onToast('Contacts saved', 'success');
-      await load();
-    } catch (e) {
-      onToast(e instanceof Error ? e.message : 'Save failed', 'error');
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function send(stay: Reservation, channel: 'email' | 'sms' | 'none') {
-    const draft = drafts[stay.id] ?? { email: '', phone: '', code: stay.confirmationCode ?? '' };
-    setBusyId(stay.id);
-    try {
-      const result = await api.sendGuestSurvey({
-        reservationId: stay.id,
-        confirmationCode: draft.code || stay.confirmationCode,
-        channel,
-        guestEmail: draft.email,
-        guestPhone: draft.phone,
-      });
-      if (channel === 'none') {
-        try {
-          await navigator.clipboard.writeText(result.link);
-          onToast(`Link copied · ${result.link}`, 'success');
-        } catch {
-          onToast(`Link ready · ${result.link}`, 'success');
-        }
-      } else {
-        onToast(`Sent ${channel} · ${result.link}`, 'success');
-      }
-      await load();
-    } catch (e) {
-      /*
-       * A failed send is not a dead end. The route returns the link it built and the alternatives, so a host whose
-       * email is broken can still get the guest their page instead of reading a provider error and stopping.
-       */
-      const failure = e as { message?: string; link?: string; alternatives?: string };
-      const message = e instanceof Error ? e.message : 'Send failed';
-      if (failure.link) {
-        try {
-          await navigator.clipboard.writeText(failure.link);
-          onToast(
-            `${message} The link is copied — ${failure.alternatives ?? 'send it to the guest yourself.'}`,
-            'error',
-          );
-        } catch {
-          onToast(`${message} Link: ${failure.link}`, 'error');
-        }
-      } else {
-        onToast(message, 'error');
-      }
     } finally {
       setBusyId(null);
     }
@@ -342,6 +247,8 @@ export function GuestsPanel({
       setBusyId(null);
     }
   }
+
+  if (guestId) return <GuestDossierPage key={guestId} reservationId={guestId} />;
 
   if (loading && reservations.length === 0) {
     return <p className="text-slate-500 text-sm">Loading stays…</p>;
@@ -504,6 +411,7 @@ export function GuestsPanel({
           value={houseQuery}
           onChange={(e) => setHouseQuery(e.target.value)}
         />
+        {!listUnreadable && <p className="text-sm text-slate-400">Open a guest dossier for booking details, messages, and the survey.</p>}
         {listUnreadable ? (
           <p className="text-sm text-slate-300" data-bot="guests-unreadable">
             {guestListUnreadNote()}
@@ -526,25 +434,28 @@ export function GuestsPanel({
 
       {visibleStays.map((stay) => {
         const survey = byId.get(stay.id);
-        const draft = drafts[stay.id] ?? {
-          email: stay.guestEmail ?? '',
-          phone: stay.guestPhone ?? '',
-          code: stay.confirmationCode ?? '',
-        };
         const property = PROPERTIES[stay.propertyId]?.name ?? stay.propertyId;
-        const open = openId === stay.id;
+        const party = survey?.quickSurvey?.answers.partySize;
         return (
           <article key={stay.id} className="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-4" data-bot="guests-stay">
             <div className="flex flex-wrap justify-between gap-3">
               <div>
-                <p className="text-white font-black">{stay.guestName}</p>
+                <a
+                  className="inline-flex min-h-10 items-center text-white font-black underline decoration-[#d4b56a]/70 underline-offset-4 hover:text-[#d4b56a]"
+                  href={guestDossierHash(stay.id)}
+                  data-bot="guest-dossier-open"
+                >
+                  {stay.guestName}<span aria-hidden="true" className="ml-2">↗</span>
+                </a>
                 <p className="text-xs uppercase tracking-widest text-slate-500">
                   {property} · {stay.checkIn}–{stay.checkOut} · {stay.source}
                   {stay.confirmationCode ? ` · ${stay.confirmationCode}` : ''}
                 </p>
                 {stay.note && <p className="text-xs text-slate-400 mt-1">{stay.note}</p>}
                 <p className="text-xs text-slate-400 mt-1" data-bot="stay-host-party" data-in={stay.checkIn}>
-                  {hostPartyPhrase(stay.note)}
+                  {party !== undefined
+                    ? `${party} overnight guest${party === 1 ? '' : 's'} · guest survey`
+                    : hostPartyPhrase(stay.note)}
                 </p>
                 <p className="text-xs text-slate-400 mt-1" data-bot="stay-host-arrival" data-in={stay.checkIn}>
                   {hostArrivalPhrase(survey?.answers?.arrivalWindow)}
@@ -703,132 +614,15 @@ export function GuestsPanel({
               );
             })()}
 
-            <div className="grid sm:grid-cols-3 gap-3">
-              <input
-                className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm"
-                placeholder="Email"
-                value={draft.email}
-                onChange={(e) =>
-                  setDrafts((d) => ({ ...d, [stay.id]: { ...draft, email: e.target.value } }))
-                }
-              />
-              <input
-                className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm"
-                placeholder="Phone"
-                value={draft.phone}
-                onChange={(e) =>
-                  setDrafts((d) => ({ ...d, [stay.id]: { ...draft, phone: e.target.value } }))
-                }
-              />
-              <input
-                className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm"
-                placeholder="Airbnb / confirmation code"
-                value={draft.code}
-                onChange={(e) =>
-                  setDrafts((d) => ({ ...d, [stay.id]: { ...draft, code: e.target.value } }))
-                }
-              />
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={busyId === stay.id}
-                onClick={() => void saveContacts(stay)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-xs font-black uppercase"
-              >
-                Save
-              </button>
-              <button
-                type="button"
-                data-bot="survey-email"
-                disabled={busyId === stay.id || !draft.email}
-                onClick={() => void send(stay, 'email')}
-                className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-black uppercase disabled:opacity-40"
-              >
-                Send email
-              </button>
-              <button
-                type="button"
-                data-bot="survey-sms"
-                disabled={busyId === stay.id || !draft.phone}
-                onClick={() => void send(stay, 'sms')}
-                className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-black uppercase disabled:opacity-40"
-              >
-                Send text
-              </button>
-              <button
-                type="button"
-                data-bot="survey-copy-link"
-                disabled={busyId === stay.id}
-                onClick={() => void send(stay, 'none')}
-                className="px-4 py-2 rounded-xl bg-cyan-800 text-white text-xs font-black uppercase disabled:opacity-40"
-              >
-                Copy guest app link
-              </button>
-              {(survey?.token || stay.surveyToken) && (
-                <a
-                  data-bot="guest-app-preview"
-                  href={`/stay/${encodeURIComponent(survey?.token ?? stay.surveyToken ?? '')}?preview=1`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-4 py-2 rounded-xl border border-cyan-800 text-cyan-300 text-xs font-black uppercase"
-                >
-                  Preview app
-                </a>
-              )}
-              {(survey?.token || stay.surveyToken) && (
-                <StayMessageSender
-                  token={String(survey?.token ?? stay.surveyToken ?? '')}
-                  email={String((stay as { guestEmail?: string }).guestEmail ?? '')}
-                />
-              )}
-              {(survey?.token || stay.surveyToken) && (
-                <a
-                  data-bot="stay-host-open"
-                  href={`/stay/${encodeURIComponent(survey?.token ?? stay.surveyToken ?? '')}/host`}
-                  className="px-4 py-2 rounded-xl border border-[#d4b56a]/50 text-[#d4b56a] text-xs font-black uppercase"
-                >
-                  Guest thread
-                </a>
-              )}
-              <button
-                type="button"
-                data-bot="survey-answers"
-                onClick={() => setOpenId(open ? null : stay.id)}
-                className="px-4 py-2 rounded-xl border border-slate-700 text-xs font-black uppercase"
-              >
-                {open ? 'Hide answers' : 'Answers'}
-              </button>
-              <button
-                type="button"
-                data-bot="reservation-delete"
-                disabled={busyId === stay.id}
-                onClick={() => void removeStay(stay)}
-                className="px-4 py-2 rounded-xl border border-red-900 text-red-300 text-xs font-black uppercase disabled:opacity-40"
-              >
-                Delete stay
-              </button>
-            </div>
-
-            {open && (
-              <div className="bg-slate-950 rounded-2xl p-4">
-                {survey?.answers || stay.propertyId === 'river' ? (
-                  <GuestStayCard
-                    guestName={stay.guestName}
-                    propertyName={property}
-                    checkIn={stay.checkIn}
-                    checkOut={stay.checkOut}
-                    confirmationCode={stay.confirmationCode ?? survey?.confirmationCode}
-                    propertyId={stay.propertyId}
-                    variant={survey?.variant}
-                    answers={survey?.answers ?? {}}
-                  />
-                ) : (
-                  <p className="text-sm text-slate-400">No preference form submitted yet.</p>
-                )}
-              </div>
-            )}
+            <button
+              type="button"
+              data-bot="reservation-delete"
+              disabled={busyId === stay.id}
+              onClick={() => void removeStay(stay)}
+              className="px-4 py-2 rounded-xl border border-red-900 text-red-300 text-xs font-black uppercase disabled:opacity-40"
+            >
+              Delete stay
+            </button>
           </article>
         );
       })}

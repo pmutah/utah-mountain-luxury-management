@@ -1,12 +1,15 @@
 import { hostDenied, hostOnly } from '../../_lib/auth';
 import { corsJson, PROPERTIES } from '../../_lib/data';
 import { readJsonBody } from '../../_lib/json-body';
-import { updateReservation } from '../../_lib/reservations-store';
+import { findReservationAnyStatus, updateReservation } from '../../_lib/reservations-store';
 import { upsertSurveyForStay, markSurveySent } from '../../_lib/survey-store';
 import { resolveStayForSurvey } from '../../_lib/survey-bind';
 import { gmailSend } from '../../_lib/gmail-store';
 import { sendTwilioSms } from '../../_lib/twilio-sms';
 import { guideEnabled } from '../../_lib/guest-guide';
+import { withPausedGuard } from '../../_lib/read-guard';
+import { refuseReadOnly } from '../../_lib/roles';
+import { quickSurveyPath } from '../../../src/lib/quick-guest-survey';
 import {
   surveyEmailBody,
   surveyEmailSubject,
@@ -20,20 +23,76 @@ function isSurveyChannel(value: unknown): value is SurveyChannel {
   return value === 'email' || value === 'sms' || value === 'none';
 }
 
+async function sendQuickSurvey(request: Request, env: AgentEnv, reservationId: string, channel: SurveyChannel) {
+  const headers = { 'Cache-Control': 'no-store' };
+  if (!env.SETTINGS) return corsJson(request, { error: 'Guest survey storage is unavailable.' }, 503, headers);
+  if (channel === 'sms') return corsJson(request, { error: 'Email the survey or copy its link.' }, 400, headers);
+
+  return withPausedGuard(request, async () => {
+    // A dossier identifies an exact reservation. Never fall back to a name or a different confirmation code.
+    const stay = await findReservationAnyStatus(env, reservationId);
+    if (!stay) return corsJson(request, { error: 'Reservation not found.' }, 404, headers);
+    if (stay.status === 'cancelled' || stay.status === 'blocked') {
+      return corsJson(request, { error: 'A survey cannot be sent for this stay.' }, 410, headers);
+    }
+
+    const survey = await upsertSurveyForStay(env, stay);
+    const link = `${new URL(request.url).origin}${quickSurveyPath(survey.token)}`;
+    if (channel === 'email') {
+      const email = stay.guestEmail?.trim() ?? '';
+      if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) {
+        return corsJson(request, { error: 'No valid guest email is on file.', link, token: survey.token }, 400, headers);
+      }
+
+      const property = PROPERTIES[stay.propertyId]?.name ?? stay.propertyId;
+      const firstName = stay.guestName.trim().split(/\s+/)[0] || 'there';
+      const sent = await gmailSend(
+        env,
+        email,
+        `Quick guest survey for ${property}`,
+        [
+          `Hi ${firstName},`,
+          '',
+          `Could you answer six quick questions for your stay at ${property} (${stay.checkIn} to ${stay.checkOut})?`,
+          '',
+          link,
+          '',
+          'Thank you,',
+          'Utah Mountain Luxury',
+        ].join('\n'),
+      ).catch(() => ({ error: 'The guest email could not be sent.' }));
+      if (sent.error) {
+        return corsJson(request, { error: sent.error, link, token: survey.token }, 502, headers);
+      }
+    }
+    // The short survey uses the same stay token, but delivery here does not mark the legacy guest app as sent.
+    return corsJson(request, { ok: true, token: survey.token, link, channel, reservationId: stay.id }, 200, headers);
+  }, 'This guest survey');
+}
+
 export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env }) => {
   if (!hostOnly(request, env)) return hostDenied(request, env);
+  const readOnly = refuseReadOnly(request, env, corsJson);
+  if (readOnly) return readOnly;
   const parsed = await readJsonBody<{
     reservationId?: string;
     confirmationCode?: string;
     channel?: SurveyChannel;
     guestEmail?: string;
     guestPhone?: string;
+    form?: 'quick';
   }>(request);
   if (!parsed.ok) return parsed.response;
   const body = parsed.body;
 
   if (!isSurveyChannel(body.channel)) {
     return corsJson(request, { error: 'channel (email|sms|none) required' }, 400);
+  }
+  if (body.form === 'quick') {
+    if (typeof body.reservationId !== 'string' || !body.reservationId.trim()) {
+      return corsJson(request, { error: 'reservationId required' }, 400);
+    }
+    return sendQuickSurvey(request, env, body.reservationId.trim(), body.channel);
   }
   if (!body.reservationId && !body.confirmationCode) {
     return corsJson(request, { error: 'reservationId or confirmationCode required' }, 400);

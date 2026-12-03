@@ -92,7 +92,7 @@ Signed-in browser: `/api/muse/enter?token=` or `/api/amanda/enter?token=`.
 ### Useful APIs (cookie auth)
 
 - GET `/api/portfolio/metrics?month=YYYY-MM`
-- GET `/api/expenses`
+- GET `/api/expenses` — a save is refused with 409 when the list changed after it was loaded, and nothing is written. Reload and try the change again.
 - POST `/api/expenses` — construction: `propertyId: "construction"`, `paidBy: "brandon"|"todd"`, `stage`
 - POST `/api/expenses` — Brandon & Stephanie household: `propertyId: "household"`, `paidBy: "brandon"`, `category` Furnishings/Decor/Supplies/Other
 - POST `/api/agent/chat` — rental co-host tools
@@ -103,6 +103,6 @@ Signed-in browser: `/api/muse/enter?token=` or `/api/amanda/enter?token=`.
 - GET/POST `/api/reservations` and PATCH/DELETE `/api/reservations/:id` — GET does not import. DELETE removes a custom stay or hides a built-in one. If-Match is the row version; 409 means reload. On Guests, `[data-bot="reservation-delete"]` asks first.
 - POST `/api/ledger/migrate` — copy KV bookings and expenses into D1. Does not write KV. A row missing a required house, date, month, category, or amount is returned in `unresolved` and kept; the rest are saved. `?dryRun=1` returns counts and `unresolved` without writing. Run it again to pick up rows a stale KV read missed.
 - POST `/api/calendar/sync` — the only iCal import. It does not add a $0 Hospitable stay when that property and those dates are already booked.
-- GET `/api/surveys` — upcoming stays + preference surveys
-- POST `/api/surveys/send` — `{ reservationId? , confirmationCode?, channel: "email"|"sms"|"none" }` mints `/stay/:token`. `none` copies a link for Airbnb paste (does not email/SMS the guest).
-- GET/POST `/api/stay-preferences/:token` — public guest survey. River uses the short VIP flow and asks for an arrival time. Choosing a time does not send the form.
+- GET `/api/surveys` — upcoming stays and preference surveys. `?reservationId=` returns the authorized records for one stay, including past stays. Tap a guest name on `#/guests` to open `#/guests/stay/:reservationId` for booking details, survey responses, and the Utah Mountain Luxury guest app thread. Airbnb and Vrbo chat are not imported.
+- POST `/api/surveys/send` — `{ reservationId, form: "quick", channel: "email"|"none" }` prepares `/stay/:token/survey`, the six-question form for that reservation. Email uses the address saved on the stay. `none` returns a link without sending. The existing email, text, and copy actions without `form` still prepare `/stay/:token` for the full guest app.
+- GET/POST `/api/stay-preferences/:token` — legacy River VIP or classic preference form. Add `?form=quick` for the separate six-question survey; its guest count is required, and the five short answers are optional.

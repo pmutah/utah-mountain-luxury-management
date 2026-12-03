@@ -3,6 +3,7 @@ import type { SettingsEnv } from './kv';
 import type { PropertyId } from './agent/types';
 import type { SurveyChannel, SurveyVariant } from './survey-fields';
 import { surveyVariantForProperty } from './survey-fields';
+import type { QuickSurveyAnswers, QuickSurveySubmission } from '../../src/lib/quick-guest-survey';
 
 export interface GuestPreferenceAnswers {
   surveyVariant?: SurveyVariant;
@@ -78,6 +79,7 @@ export interface GuestSurveyRecord {
   variant?: SurveyVariant;
   confirmationCode?: string;
   answers?: GuestPreferenceAnswers;
+  quickSurvey?: QuickSurveySubmission;
 }
 
 const KV_KEY = 'guestSurveys';
@@ -240,6 +242,23 @@ export async function saveSurveyAnswers(
   };
   await saveSurveys(env, list);
   return list[idx]!;
+}
+
+/** A short survey does not overwrite the existing stay preferences or their completion status. */
+export async function saveQuickSurveyAnswers(
+  env: SettingsEnv,
+  token: string,
+  answers: QuickSurveyAnswers,
+): Promise<QuickSurveySubmission | null> {
+  const list = await loadSurveys(env);
+  const idx = list.findIndex((s) => s.token === token);
+  if (idx < 0) return null;
+  const current = list[idx]!;
+  if (current.quickSurvey) return current.quickSurvey;
+  const quickSurvey = { answers, completedAt: new Date().toISOString() };
+  list[idx] = { ...current, quickSurvey };
+  await saveSurveys(env, list);
+  return quickSurvey;
 }
 
 /**

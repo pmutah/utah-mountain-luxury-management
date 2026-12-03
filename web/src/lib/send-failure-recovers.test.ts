@@ -19,13 +19,14 @@ import { readFileSync } from 'node:fs';
 
 const SEND = readFileSync(new URL('../../functions/api/surveys/send.ts', import.meta.url), 'utf8');
 const API = readFileSync(new URL('./api.ts', import.meta.url), 'utf8');
-const GUESTS = readFileSync(new URL('../components/GuestsPanel.tsx', import.meta.url), 'utf8');
+const DOSSIER = readFileSync(new URL('../components/GuestDossierPage.tsx', import.meta.url), 'utf8');
 
-test('a failed send returns the link it already built', () => {
-  // Both channels, because either one can be the broken provider.
-  const failures = SEND.match(/if \(sent\.error\)/g) ?? [];
+test('a failed guest app send returns the link it already built', () => {
+  // Both guest app channels. The separate short survey email path is tested with a mocked provider.
+  const legacy = SEND.slice(SEND.indexOf('export const onRequestPost'));
+  const failures = legacy.match(/if \(sent\.error\)/g) ?? [];
   assert.equal(failures.length, 2, 'the two send channels no longer both report a failure');
-  const linkReturns = SEND.match(/link,\s*\n\s*canCopy: true,/g) ?? [];
+  const linkReturns = legacy.match(/link,\s*\n\s*canCopy: true,/g) ?? [];
   assert.equal(linkReturns.length, 2, 'a failed send does not return the link');
 });
 
@@ -48,7 +49,7 @@ test('the client keeps the error body on the thrown error', () => {
 });
 
 test('the desk uses the link from a failed send', () => {
-  assert.match(GUESTS, /failure\.link/, 'the desk ignores the link a failed send returned');
-  assert.match(GUESTS, /clipboard\.writeText\(failure\.link\)/, 'the desk does not offer to copy it');
-  assert.match(GUESTS, /failure\.alternatives/, 'the desk does not tell the host what to do next');
+  assert.match(DOSSIER, /copyLink\(failure\.link\)/, 'the dossier ignores the link a failed send returned');
+  assert.match(DOSSIER, /clipboard\.writeText\(link\)/, 'the dossier does not offer to copy it');
+  assert.match(DOSSIER, /readOnly value=\{deliveryNotice\.link\}/, 'the dossier does not show the link if copying fails');
 });

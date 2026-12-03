@@ -68,7 +68,7 @@ test('TapeChart exposes calendar-today, multi-horizon toggles, and stay jump whi
   const tape = readFileSync(join(process.cwd(), 'src', 'components', 'TapeChart.tsx'), 'utf8');
   assert.match(tape, /data-bot="calendar-today"/, 'TapeChart must expose the BOT_SELECTORS.calendarToday control');
   assert.match(tape, /data-bot=\{`tape-horizon-\$\{d\}`\}/, 'TapeChart must offer horizon toggles');
-  assert.match(tape, /uml:focus-guest/, 'TapeChart stay inspector must link directly to the guest record');
+  assert.match(tape, /href=\{guestDossierHash\(selectedStay\.id\)\}/, 'TapeChart stay inspector must link directly to the guest record');
 
   const promises = readFileSync(join(process.cwd(), 'src', 'components', 'DirectBookingPromises.tsx'), 'utf8');
   assert.equal(/\$\d/.test(promises), false, 'DirectBookingPromises must not contain static dollar figures');
