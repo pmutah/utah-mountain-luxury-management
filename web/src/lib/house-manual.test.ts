@@ -302,7 +302,8 @@ test('a directions question names the published address and the arrival note', (
   assert.equal(stayingText.includes('Provo Canyon'), false);
 });
 
-test('an early arrival or a later checkout uses the dates on the page', () => {
+test('an early arrival or a later checkout uses the dates on the page', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-31T18:00:00Z') });
   const calendar = { taken: { ranch: ['2026-11-28'], river: [] as string[] }, closed: { ranch: [] as string[], river: [] as string[] } };
   const free = flexStayLine('Can we arrive early?', 'ranch', { checkIn: '2026-11-16', checkOut: '2026-11-18' }, calendar, '2026-10-31');
   assert.match(free ?? '', /Arrive at 1:00 PM is a request/);

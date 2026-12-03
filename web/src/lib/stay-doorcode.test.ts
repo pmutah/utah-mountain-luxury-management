@@ -17,6 +17,10 @@ import { onRequestGet } from '../../functions/api/stay-guide/[token]/index.ts';
 const PASSWORD = 'test-password';
 const STAY_ID = 'stay-test-doorcode-1';
 
+test.beforeEach(({ mock }) => {
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-08T19:00:00Z') });
+});
+
 const GUIDE = {
   enabled: true,
   doorCode: '4821',

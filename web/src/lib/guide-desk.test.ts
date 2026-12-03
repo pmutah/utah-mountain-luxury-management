@@ -597,7 +597,8 @@ test('a house guide early or late question follows both calendars for a two-hous
   assert.equal(/both houses/.test(one), false);
 });
 
-test('an early arrival question names the request and does not send', () => {
+test('an early arrival question names the request and does not send', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-31T18:00:00Z') });
   const nora = conciergeGuideAnswer('Can we arrive early?', 'ranch', '2026-10-31', { taken: { ranch: [] }, closed: { ranch: [] } }, {
     checkIn: '2026-12-10',
     checkOut: '2026-12-12',

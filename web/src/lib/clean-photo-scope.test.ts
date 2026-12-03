@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { onRequestGet } from '../../functions/api/clean/[token]/photo.ts';
 import { createCleanLink } from '../../functions/_lib/clean-link-store.ts';
+import { seedReservations } from '../../functions/_lib/reservations-store.ts';
 import { addDays, denverToday } from './market/dates.ts';
 
 /*
@@ -40,7 +41,12 @@ const RANCH_STAY = ranchStay();
 const TODAY = denverToday();
 
 function envWith(stays: unknown[]) {
-  const store: Record<string, string> = { reservations: JSON.stringify(stays) };
+  // The test list contains only its fixture stays, even when a built-in River stay is turning today.
+  const overrides = Object.fromEntries(seedReservations().map((stay) => [stay.id, { status: 'cancelled', cancellationIncome: 0 }]));
+  const store: Record<string, string> = {
+    reservations: JSON.stringify(stays),
+    reservationOverrides: JSON.stringify(overrides),
+  };
   return {
     SETTINGS: {
       get: async (key: string) => store[key] ?? null,
