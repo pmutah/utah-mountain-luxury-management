@@ -35,6 +35,7 @@ test('every token-addressed page is marked noindex in the response', () => {
   for (const path of [
     '/stay/abc123def456',
     '/stay/abc123def456/preferences',
+    '/stay/abc123def456/survey',
     '/clean/0123456789abcdef0123456789abcdef',
     '/owner/0123456789abcdef0123456789abcdef',
     '/request/0123456789abcdef0123456789abcdef',

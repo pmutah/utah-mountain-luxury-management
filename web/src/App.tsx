@@ -79,6 +79,9 @@ const CheckoutReturn = lazy(() => import('./components/CheckoutReturn').then((m)
 const GuestPreferenceForm = lazy(() =>
   import('./components/GuestPreferenceForm').then((m) => ({ default: m.GuestPreferenceForm })),
 );
+const QuickGuestSurvey = lazy(() =>
+  import('./components/QuickGuestSurvey').then((m) => ({ default: m.QuickGuestSurvey })),
+);
 const EsignCeremony = lazy(() => import('./components/EsignCeremony').then((m) => ({ default: m.EsignCeremony })));
 const PropertyDetail = lazy(() => import('./components/PropertyDetail').then((m) => ({ default: m.PropertyDetail })));
 import { LoadingSkeleton } from './components/LoadingSkeleton';
@@ -124,6 +127,7 @@ function Dashboard() {
   );
   const [reportView, setReportView] = useState<ReportView>(initial.reportView);
   const [riverView, setRiverView] = useState<RiverView>(initial.riverView);
+  const [guestId, setGuestId] = useState(initial.guestId);
   const [currentMonth, setCurrentMonth] = useState(currentYearMonth);
   const [data, setData] = useState<PortfolioData | null>(null);
   const [history, setHistory] = useState<HistoryData | null>(null);
@@ -180,6 +184,7 @@ function Dashboard() {
 
   const go = useCallback(
     (tab: DashboardTab, view: ReportView = 'pnl', nextRiver: RiverView = 'rental') => {
+      setGuestId(undefined);
       if (tab === 'construction') {
         setActiveTab('river');
         setReportView('pnl');
@@ -199,14 +204,15 @@ function Dashboard() {
       setActiveTab(next.tab === 'construction' ? 'river' : next.tab);
       setReportView(next.reportView);
       setRiverView(next.riverView);
+      setGuestId(next.guestId);
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
   useEffect(() => {
-    syncDocumentView({ tab: activeTab, reportView, riverView }, currentMonth);
-  }, [activeTab, reportView, riverView, currentMonth]);
+    syncDocumentView({ tab: activeTab, reportView, riverView, guestId }, currentMonth);
+  }, [activeTab, reportView, riverView, guestId, currentMonth]);
 
   /*
    * Only the overview is guarded here, and the guard is on **books being readable**, not on which tab is open.
@@ -225,11 +231,11 @@ function Dashboard() {
 
   useEffect(() => {
     installUmlBridge({
-      getState: () => ({ tab: activeTab, reportView, riverView, month: currentMonth }),
+      getState: () => ({ tab: activeTab, reportView, riverView, guestId, month: currentMonth }),
       navigate: (loc) => go(loc.tab, loc.reportView, loc.riverView),
       setMonth: setCurrentMonth,
     });
-  }, [activeTab, reportView, riverView, currentMonth, go]);
+  }, [activeTab, reportView, riverView, guestId, currentMonth, go]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -237,7 +243,7 @@ function Dashboard() {
     root.dataset.particles = 'off';
   }, [currentMonth]);
 
-  if (error && !data) {
+  if (error && !data && activeTab !== 'guests') {
     return (
       <div className="min-h-screen bg-[var(--uml-bg)] text-[var(--uml-ink)] flex flex-col items-center justify-center gap-4 p-6">
         <p className="text-red-400">{error}</p>
@@ -385,11 +391,14 @@ function Dashboard() {
               booksPaused={booksPaused}
             />
           </main>
+        ) : activeTab === 'guests' ? (
+          <main>
+            <GuestsPanel guestId={guestId} onToast={showToast} />
+          </main>
         ) : loading && !data ? (
           <LoadingSkeleton />
         ) : data ? (
           <main className={loading ? 'opacity-60' : ''}>
-            {activeTab === 'guests' && <GuestsPanel onToast={showToast} />}
             {booksPaused &&
               (activeTab === 'portfolio' ||
                 activeTab === 'report' ||
@@ -665,12 +674,14 @@ export default function App() {
       </LoginGate>
     );
   }
-  const stayMatch = window.location.pathname.match(/^\/stay\/([^/]+)(\/preferences)?\/?$/);
+  const stayMatch = window.location.pathname.match(/^\/stay\/([^/]+)(?:\/(preferences|survey))?\/?$/);
   if (stayMatch?.[1]) {
     const token = decodeURIComponent(stayMatch[1]);
     return (
       <Suspense fallback={<LoadingSkeleton />}>
-        {stayMatch[2] ? <GuestPreferenceForm token={token} /> : <StayApp token={token} />}
+        {stayMatch[2] === 'survey'
+          ? <QuickGuestSurvey key={token} token={token} />
+          : stayMatch[2] === 'preferences' ? <GuestPreferenceForm token={token} /> : <StayApp token={token} />}
       </Suspense>
     );
   }

@@ -45,7 +45,8 @@ export const AGENT_SITE_MAP = {
     login: 'POST /api/auth/login { password }',
     portfolio: 'GET /api/portfolio/metrics?month=YYYY-MM',
     history: 'GET /api/portfolio/history?end=YYYY-MM&count=12',
-    expenses: 'GET /api/expenses  POST /api/expenses  PATCH/DELETE /api/expenses/:id',
+    expenses:
+      'GET /api/expenses  POST /api/expenses  PATCH/DELETE /api/expenses/:id. A save is refused with 409 when the list changed after it was loaded, and nothing is written. Reload and try the change again.',
     constructionExpense:
       'POST /api/expenses { propertyId:"construction", month, category, amount, note, stage, paidBy:"brandon"|"todd", receiptBase64?, receiptMimeType? }',
     householdExpense:
@@ -159,12 +160,13 @@ export const AGENT_SITE_MAP = {
       'GET /api/amanda/enter?token=SECRET — 30-day dashboard cookie for Amanda. Same pass as /api/muse/enter.',
     museEnter:
       'GET /api/muse/enter?token=MUSE_BOT_SECRET — sets a 30-day dashboard cookie and redirects. Muse or Amanda can also type the API key in the Sign in box.',
-    guestSurveys: 'GET /api/surveys',
+    guestSurveys:
+      'GET /api/surveys — upcoming stays and survey responses. Add ?reservationId= for the authorized record for one stay; open it in the dashboard at #/guests/stay/:reservationId. The thread is Utah Mountain Luxury guest app messages, not Airbnb or Vrbo chat.',
     surveyLinks:
       'POST /api/surveys/mint-links — host only. Gives every upcoming stay a guest portal link and **sends nothing**: channel is recorded as none, so the guest list shows a link for the host to copy and no message goes out. Safe to run again — a stay that already has a link keeps it, and a repeat run mints no duplicate and moves nobody\'s page. Cancelled, blocked, and finished stays are skipped unless ?include=all. It is the backfill for bookings that arrived from Airbnb or VRBO, which got no link any other way. POST /api/surveys/reset { token } — host only; empties one guest\'s preference card so it can be filled again, for a card submitted by mistake. The token, the stay, and the send history are kept, so the guest\'s link still opens, and the stay stops counting the card as done. Scoped to the one token; it clears no other guest.',
     sendGuestSurvey:
-      'POST /api/surveys/send { reservationId? , confirmationCode?, channel:"email"|"sms"|"none", guestEmail?, guestPhone? } — none mints a /stay/:token link without sending',
-    publicStaySurvey: 'GET/POST /api/stay-preferences/:token — public River VIP / classic preference form',
+      'POST /api/surveys/send { reservationId, form:"quick", channel:"email"|"none" } — six-question /stay/:token/survey; email goes to the saved guest address, none returns the link without sending. Without form, the existing email/sms/none actions share the full /stay/:token guest app.',
+    publicStaySurvey: 'GET/POST /api/stay-preferences/:token — public River VIP / classic preference form; ?form=quick reads or saves the separate six-question survey',
     guestApp:
       'GET /api/guest-guide — each house guest app (house sections, videos, area picks). A caller who is not signed in gets the published facts with doorCode, wifiName, wifiPassword, and doorNotes blanked; a host cookie or a bot bearer gets the whole guide to edit. POST { propertyId, guide } needs the host and saves one house. Guests see the real codes only at /stay/:token, from the day before check-in until noon on checkout day. Never paste codes into chat, SMS, or email. **Door codes are per part at the Riverhouse**: `partDoorCodes` holds a code for each of the three parts, and a part guest is shown only the code for the part they booked. A part whose code is not set is told to call and is **never** given the whole-house code, because that one opens every part. A whole-house booking still uses the single `doorCode`, so every stay recorded before the split reads exactly as it did.',
     publicStayGuide:

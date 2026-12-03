@@ -10,6 +10,7 @@ import type { AgentEnv } from '../../_lib/agent/types';
 
 export const onRequestGet: PagesFunction<AgentEnv> = async ({ request, env }) => {
   if (!hostOnly(request, env)) return hostDenied(request, env);
+  const reservationId = new URL(request.url).searchParams.get('reservationId');
   let surveys;
   let reservations;
   let gmail;
@@ -46,9 +47,17 @@ export const onRequestGet: PagesFunction<AgentEnv> = async ({ request, env }) =>
    */
   const caller = resolveCaller(request, env);
   if (caller.kind === 'denied') return hostDenied(request, env);
+  const visibleStays = stripHouses(
+    reservationId ? reservations.filter((stay) => stay.id === reservationId) : upcoming,
+    caller.role,
+  );
+  const headers = { 'Cache-Control': 'no-store' };
+  if (reservationId && visibleStays.length === 0) {
+    return corsJson(request, { error: 'This guest stay is not available.' }, 404, headers);
+  }
   return corsJson(request, {
-    surveys: stripHouses(surveys, caller.role),
-    reservations: stripHouses(upcoming, caller.role),
+    surveys: stripHouses(reservationId ? surveys.filter((survey) => survey.reservationId === reservationId) : surveys, caller.role),
+    reservations: visibleStays,
     storageReads: 'ok',
     ...(caller.role === 'owner' ? { houses: allowedHouses(caller.role) } : {}),
     /*
@@ -60,7 +69,7 @@ export const onRequestGet: PagesFunction<AgentEnv> = async ({ request, env }) =>
      */
     gmail: await gmailHealth(env, gmail),
     sms: { configured: isTwilioConfigured(env), from: twilioFromNumber(env) },
-  });
+  }, 200, headers);
 };
 
 export const onRequestOptions: PagesFunction = async ({ request }) => corsJson(request, null, 204);

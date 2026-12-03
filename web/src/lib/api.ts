@@ -2,6 +2,7 @@
 import type { InboxRow } from './booking-inbox';
 import type { CleanProgress } from './clean-progress';
 import type { LiveComp, LiveSnap } from './market/live';
+import type { PublicQuickSurvey, QuickSurveyAnswers, QuickSurveySubmission } from './quick-guest-survey';
 
 function resolveApiUrl(): string {
   const raw = import.meta.env?.VITE_API_URL?.trim() ?? '';
@@ -237,6 +238,7 @@ export interface GuestSurveyRecord {
   variant?: SurveyVariant;
   confirmationCode?: string;
   answers?: GuestPreferenceAnswers;
+  quickSurvey?: QuickSurveySubmission;
 }
 
 export interface PublicStayPreference {
@@ -1484,14 +1486,15 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  getGuestSurveys: () =>
+  getGuestSurveys: (reservationId?: string) =>
     request<{
       surveys: GuestSurveyRecord[];
       reservations: Reservation[];
-      gmail: { connected: boolean; email: string | null; oauthConfigured?: boolean } | null;
+      gmail: { connected: boolean; email: string | null; oauthConfigured?: boolean; problem?: string | null } | null;
       sms: { configured: boolean; from: string | null } | null;
       storageReads?: 'ok' | 'paused';
-    }>('/api/surveys'),
+      error?: string;
+    }>(`/api/surveys${reservationId ? `?reservationId=${encodeURIComponent(reservationId)}` : ''}`),
   updateReservationContacts: (
     id: string,
     body: { guestEmail?: string; guestPhone?: string; confirmationCode?: string },
@@ -1506,6 +1509,7 @@ export const api = {
     channel: 'email' | 'sms' | 'none';
     guestEmail?: string;
     guestPhone?: string;
+    form?: 'quick';
   }) =>
     request<{
       ok: boolean;
@@ -1581,6 +1585,13 @@ export const api = {
     request<PublicStayPreference>(`/api/stay-preferences/${encodeURIComponent(token)}`),
   submitPublicStayPreference: (token: string, answers: GuestPreferenceAnswers) =>
     request<{ ok: boolean }>(`/api/stay-preferences/${encodeURIComponent(token)}`, {
+      method: 'POST',
+      body: JSON.stringify(answers),
+    }),
+  getQuickGuestSurvey: (token: string) =>
+    request<PublicQuickSurvey>(`/api/stay-preferences/${encodeURIComponent(token)}?form=quick`),
+  submitQuickGuestSurvey: (token: string, answers: QuickSurveyAnswers) =>
+    request<{ ok: boolean }>(`/api/stay-preferences/${encodeURIComponent(token)}?form=quick`, {
       method: 'POST',
       body: JSON.stringify(answers),
     }),

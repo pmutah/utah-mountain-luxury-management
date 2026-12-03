@@ -1,50 +1,71 @@
 import { useEffect, useState } from 'react';
 import { api, type StayThreadMessage } from '../lib/api';
 
-export function StayHostThread({ token }: { token: string }) {
+export function StayHostThread({
+  token,
+  embedded = false,
+  readOnly = false,
+}: {
+  token: string;
+  embedded?: boolean;
+  readOnly?: boolean;
+}) {
   const [title, setTitle] = useState('Guest thread');
-  const [messages, setMessages] = useState<StayThreadMessage[]>([]);
+  const [messages, setMessages] = useState<StayThreadMessage[] | null>(null);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
+    if (embedded) return;
     void api
       .getStayGuide(token, true)
       .then((stay) => {
         if (stay.guestName) setTitle(`${stay.guestName} · ${stay.propertyName.replace(/^The /, '')}`);
       })
       .catch(() => setTitle('Guest thread'));
-  }, [token]);
+  }, [token, embedded]);
 
   useEffect(() => {
     let stop = false;
+    let reading = false;
     const tick = () => {
+      if (reading || document.visibilityState === 'hidden') return;
+      reading = true;
       void api
         .getStayThread(token, true)
         .then((data) => {
-          if (!stop) setMessages(data.messages);
+          if (!stop) {
+            setMessages(data.messages);
+            setReadError(null);
+          }
         })
         .catch((err: unknown) => {
-          if (!stop) setError(err instanceof Error ? err.message : 'Could not load this thread.');
+          if (!stop) setReadError(err instanceof Error ? err.message : 'Could not load this thread.');
+        })
+        .finally(() => {
+          reading = false;
         });
     };
     tick();
-    const id = window.setInterval(tick, 3000);
+    const id = window.setInterval(tick, embedded ? 15_000 : 3_000);
+    document.addEventListener('visibilitychange', tick);
     return () => {
       stop = true;
       window.clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
     };
-  }, [token]);
+  }, [token, embedded]);
 
   async function send() {
     const reply = text.trim();
-    if (!reply) return;
+    if (!reply || readOnly || sending) return;
     setSending(true);
     setError(null);
     try {
       const result = await api.replyStayThread(token, reply);
-      setMessages((prev) => [...prev, result.message]);
+      setMessages((prev) => [...(prev ?? []).filter((message) => message.id !== result.message.id), result.message]);
       setText('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not send.');
@@ -73,36 +94,46 @@ export function StayHostThread({ token }: { token: string }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#07110f] text-[#f6f1e8]" data-bot="stay-host-thread">
-      <div className="mx-auto flex min-h-screen max-w-md flex-col px-5 py-6">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#d4b56a]">Nora</p>
-        <h1 className="mt-2 font-display text-3xl">{title}</h1>
-        <p className="mt-2 text-sm text-white/50">Your reply shows on their stay.</p>
-        <div className="mt-6 flex-1 space-y-3">
-          {messages.length === 0 && <p className="text-sm text-white/40">Nothing from the guest yet.</p>}
-          {messages.map((message) => (
+    <div className={embedded ? 'text-[var(--uml-ink)]' : 'min-h-screen bg-[#07110f] text-[#f6f1e8]'} data-bot="stay-host-thread">
+      <div className={embedded ? '' : 'mx-auto flex min-h-screen max-w-md flex-col px-5 py-6'}>
+        {embedded ? <h2 className="font-display text-2xl">Guest app messages</h2> : (
+          <>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#d4b56a]">Nora</p>
+            <h1 className="mt-2 font-display text-3xl">{title}</h1>
+          </>
+        )}
+        <p className={`mt-2 text-sm ${embedded ? 'text-[var(--uml-muted)]' : 'text-white/60'}`}>
+          {embedded ? 'Replies go to the Utah Mountain Luxury guest app.' : 'Your reply shows on their stay.'}
+        </p>
+        <div className={`mt-4 space-y-3 ${embedded ? 'max-h-96 overflow-y-auto' : 'flex-1'}`}>
+          {readError && <p role="alert" className="text-sm text-rose-400">{readError}</p>}
+          {!readError && !messages && <p role="status" className="text-sm opacity-70">Loading guest messages…</p>}
+          {!readError && messages?.length === 0 && <p className="text-sm opacity-70">No guest app messages yet.</p>}
+          {messages?.map((message) => (
             <p
               key={message.id}
-              className={`rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                message.from === 'host' ? 'bg-[#d4b56a]/15 text-[#f6f1e8]' : 'bg-white/5 text-[#d7cfc3]'
+              className={`whitespace-pre-wrap break-words rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                message.from === 'host' ? 'bg-[#d4b56a]/15' : embedded ? 'bg-[var(--uml-surface-2)]' : 'bg-white/5'
               }`}
             >
-              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-widest text-[#d4b56a]">
-                {message.from === 'host' ? 'You' : 'Guest needs'}
+              <span className="mb-1 flex flex-wrap items-baseline justify-between gap-1 text-[11px] font-semibold">
+                <span>{message.from === 'host' ? 'Host' : 'Guest'}</span>
+                <time dateTime={message.at} className="font-normal opacity-70">{new Date(message.at).toLocaleString()}</time>
               </span>
-              {message.text}
+              <span className="block">{message.text}</span>
             </p>
           ))}
         </div>
-        {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
-        <div className="mt-4 space-y-2 pb-4">
+        {error && <p role="alert" className="mt-3 text-sm text-rose-400">{error}</p>}
+        {!readOnly && <div className="mt-4 space-y-2 pb-4">
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={3}
             placeholder="I’ll bring wood around 8."
+            aria-label="Reply to guest"
             data-bot="stay-host-reply"
-            className="w-full rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm outline-none"
+            className={`w-full rounded-2xl border px-4 py-3 text-sm ${embedded ? 'border-[var(--uml-line)] bg-[var(--uml-surface-2)]' : 'border-white/15 bg-white/5'}`}
           />
           <div className="flex gap-2">
             <button type="button" onClick={dictate} className="rounded-full border border-white/15 px-4 py-3 text-sm">
@@ -118,7 +149,7 @@ export function StayHostThread({ token }: { token: string }) {
               {sending ? 'Sending…' : 'Send to guest'}
             </button>
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   );

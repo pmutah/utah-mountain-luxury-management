@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatCurrency, type Reservation } from '../lib/api';
 import { loadDateBlocks } from '../lib/booked-nights';
+import { guestDossierHash } from '../lib/bot-nav';
 import { addDays } from '../lib/market/dates';
 import { currentDayIso } from '../lib/months';
 import { layoutTape, type TapeBar, type TapeChannel, type TapeGap, type TapeRowId } from '../lib/tape-chart';
@@ -291,17 +292,12 @@ export function TapeChart({
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                window.dispatchEvent(new CustomEvent('uml:focus-guest', { detail: { id: selectedStay.id } }));
-                if (window.UML) window.UML.navigate('guests');
-                else window.location.hash = '#/guests';
-              }}
+            <a
+              href={guestDossierHash(selectedStay.id)}
               className="uml-gold-btn inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[11px] uppercase tracking-[0.12em]"
             >
               Open in Guests <ArrowRight className="h-3 w-3" aria-hidden="true" />
-            </button>
+            </a>
             <button
               type="button"
               onClick={() => setSelectedStayId(null)}

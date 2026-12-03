@@ -25,6 +25,7 @@ export type DashboardLocation = {
   tab: DashboardTab;
   reportView: ReportView;
   riverView: RiverView;
+  guestId?: string;
 };
 
 export function isDashboardTab(value: string): value is DashboardTab {
@@ -57,10 +58,22 @@ export function parseDashboardHash(hash: string): DashboardLocation {
       : tab === 'river' && (parts[1] === 'launch' || parts[1] === 'opening')
         ? 'launch'
         : 'rental';
+  if (tab === 'guests' && parts[1] === 'stay' && parts[2] && parts.length === 3) {
+    try {
+      return { tab, reportView, riverView, guestId: decodeURIComponent(parts[2]) };
+    } catch {
+      // A malformed link still opens the guest list.
+    }
+  }
   return { tab, reportView, riverView };
 }
 
+export function guestDossierHash(reservationId: string): string {
+  return `#/guests/stay/${encodeURIComponent(reservationId)}`;
+}
+
 export function dashboardHash(loc: DashboardLocation): string {
+  if (loc.tab === 'guests' && loc.guestId) return guestDossierHash(loc.guestId);
   if (loc.tab === 'report' && loc.reportView === 'documents') return '#/report/documents';
   if (loc.tab === 'construction' || (loc.tab === 'river' && loc.riverView === 'build')) {
     return '#/river/build';
@@ -95,6 +108,10 @@ export const BOT_SELECTORS = {
   formEmail: '[data-bot="form-email"]',
   formSms: '[data-bot="form-sms"]',
   guests: '[data-bot="guests"]',
+  guestDossierOpen: '[data-bot="guest-dossier-open"]',
+  guestDossier: '[data-bot="guest-dossier"]',
+  quickSurveySend: '[data-bot="quick-survey-send"]',
+  quickSurveyCopy: '[data-bot="quick-survey-copy"]',
   surveyEmail: '[data-bot="survey-email"]',
   surveySms: '[data-bot="survey-sms"]',
   surveyCopyLink: '[data-bot="survey-copy-link"]',

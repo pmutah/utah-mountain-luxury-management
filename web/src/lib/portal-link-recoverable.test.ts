@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 
 const ACCEPT = readFileSync(new URL('../../functions/api/book/accept.ts', import.meta.url), 'utf8');
 const GUESTS = readFileSync(new URL('../components/GuestsPanel.tsx', import.meta.url), 'utf8');
+const DOSSIER = readFileSync(new URL('../components/GuestDossierPage.tsx', import.meta.url), 'utf8');
 
 test('the accept message says the guest page can be found again', () => {
   /*
@@ -37,8 +38,9 @@ test('the app-off note also says where the link lives', () => {
 
 test('the Guests page really does offer the link, which is what the message promises', () => {
   // The message names the Guests page; if this button disappears the promise becomes false.
-  assert.match(GUESTS, /survey-copy-link/, 'the Guests page has no copy-link control');
-  assert.match(GUESTS, /Copy guest app link/, 'the copy control no longer says what it copies');
+  assert.match(GUESTS, /guestDossierHash\(stay\.id\)/, 'the Guests page cannot open the stay dossier');
+  assert.match(DOSSIER, /survey-copy-link/, 'the guest dossier has no copy-link control');
+  assert.match(DOSSIER, /Copy guest app link/, 'the copy control no longer says what it copies');
 });
 
 test('the copied link is an absolute address, not a path', () => {

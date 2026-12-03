@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, type Expense, type Reservation, type ToolStep } from '../lib/api';
-import type { DashboardTab, ReportView, RiverView } from '../lib/bot-nav';
+import { guestDossierHash, type DashboardTab, type ReportView, type RiverView } from '../lib/bot-nav';
 import { omnibarHits, type SearchHit } from '../lib/omnibar-search';
 import { AgentToolSteps } from './AgentToolSteps';
 
@@ -99,8 +99,9 @@ export function CommandPalette({
   );
 
   function openHit(hit: SearchHit) {
-    if (hit.stayId) window.dispatchEvent(new CustomEvent('uml:focus-guest', { detail: { id: hit.stayId } }));
-    if (hit.tab) {
+    if (hit.stayId) {
+      window.location.hash = guestDossierHash(hit.stayId);
+    } else if (hit.tab) {
       onNavigate({
         tab: hit.tab as DashboardTab,
         report: hit.report,

@@ -7,11 +7,9 @@ import {
 } from '../lib/api';
 import { guestArrivalLine } from '../lib/arrival';
 import { guestDepartureLine } from '../lib/departure';
+import { guestDossierHash } from '../lib/bot-nav';
 import { currentDayIso } from '../lib/months';
-
-function norm(name: string) {
-  return name.trim().toLowerCase().replace(/\s+/g, ' ');
-}
+import type { QuickSurveySubmission } from '../lib/quick-guest-survey';
 
 function daysUntil(iso: string) {
   const today = new Date(`${currentDayIso()}T00:00:00`).getTime();
@@ -19,9 +17,12 @@ function daysUntil(iso: string) {
   return Math.round((then - today) / 86400000);
 }
 
-function checklist(answers?: GuestPreferenceAnswers | null) {
-  if (!answers) return ['No preference card on file yet.'];
+function checklist(answers?: GuestPreferenceAnswers, quick?: QuickSurveySubmission) {
+  if (!answers && !quick) return ['No preference card on file yet.'];
   const lines: string[] = [];
+  if (quick?.answers.favoriteDrinks) lines.push(`Favorite drinks: ${quick.answers.favoriteDrinks}.`);
+  if (quick?.answers.favoriteCandy) lines.push(`Favorite candy: ${quick.answers.favoriteCandy}.`);
+  if (!answers) return lines.length ? lines : ['Quick guest survey completed.'];
   if (answers.houseTemp) lines.push(`Set the thermostat to ${answers.houseTemp}.`);
   if (answers.favoriteAlcohol || answers.alcoholPrefs) {
     lines.push(`Stock ${answers.favoriteAlcohol || answers.alcoholPrefs}.`);
@@ -53,27 +54,12 @@ export function GuestDossier({
   surveys: GuestSurveyRecord[];
 }) {
   const [copied, setCopied] = useState<string | null>(null);
-  const dossiers = useMemo(() => {
-    const byGuest = new Map<string, { name: string; stays: Reservation[]; survey?: GuestSurveyRecord }>();
-    for (const stay of reservations) {
-      const key = norm(stay.guestName || 'guest');
-      const row = byGuest.get(key) ?? { name: stay.guestName || 'Guest', stays: [] };
-      row.stays.push(stay);
-      byGuest.set(key, row);
-    }
-    for (const survey of surveys) {
-      const key = norm(survey.guestName || '');
-      const row = byGuest.get(key);
-      if (row && (!row.survey || survey.completedAt)) row.survey = survey;
-    }
-    return [...byGuest.values()]
-      .map((row) => ({
-        ...row,
-        stays: [...row.stays].sort((a, b) => b.checkIn.localeCompare(a.checkIn)),
-      }))
-      .sort((a, b) => b.stays[0].checkIn.localeCompare(a.stays[0].checkIn))
-      .slice(0, 8);
-  }, [reservations, surveys]);
+  // The guest name is a label, not a key. Two bookings under the same name must not share answers.
+  const dossiers = useMemo(
+    () => [...reservations].sort((a, b) => b.checkIn.localeCompare(a.checkIn)).slice(0, 8),
+    [reservations],
+  );
+  const byStay = useMemo(() => new Map(surveys.map((survey) => [survey.reservationId, survey])), [surveys]);
 
   if (dossiers.length === 0) return null;
 
@@ -84,26 +70,31 @@ export function GuestDossier({
         <h2 className="font-display text-3xl">How they like the house</h2>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {dossiers.map((guest) => {
-          const latest = guest.stays[0];
+        {dossiers.map((latest) => {
+          const name = latest.guestName || 'Guest';
           const property = PROPERTIES[latest.propertyId]?.name ?? latest.propertyId;
           const until = daysUntil(latest.checkIn);
-          const answers = guest.survey?.answers;
-          const note = thankYou(guest.name, property, latest.checkIn, latest.checkOut);
+          const survey = byStay.get(latest.id);
+          const answers = survey?.answers;
+          const note = thankYou(name, property, latest.checkIn, latest.checkOut);
           const soon = until >= 0 && until <= 3;
           return (
-            <article key={norm(guest.name)} className="uml-panel rounded-3xl p-5 space-y-3">
+            <article key={latest.id} className="uml-panel rounded-3xl p-5 space-y-3">
               <div className="flex justify-between gap-3">
                 <div>
-                  <h3 className="font-display text-2xl">{guest.name}</h3>
+                  <h3 className="font-display text-2xl">
+                    <a href={guestDossierHash(latest.id)} data-bot="guest-dossier-open" className="underline decoration-[var(--uml-gold)] underline-offset-4">
+                      {name}
+                    </a>
+                  </h3>
                   <p className="text-xs text-[var(--uml-muted)]">
-                    {guest.stays.length} stay{guest.stays.length === 1 ? '' : 's'} · {property}
+                    {property} · {latest.checkIn} to {latest.checkOut}
                   </p>
                 </div>
                 {soon && <p className="uml-kicker text-[var(--uml-gold)]">Arrives in {until}d</p>}
               </div>
               <ul className="text-sm space-y-1">
-                {checklist(answers).map((line) => (
+                {checklist(answers, survey?.quickSurvey).map((line) => (
                   <li key={line}>{line}</li>
                 ))}
               </ul>
@@ -115,11 +106,11 @@ export function GuestDossier({
                 className="uml-nav"
                 onClick={() => {
                   void navigator.clipboard.writeText(note).then(() => {
-                    setCopied(guest.name);
+                    setCopied(latest.id);
                   });
                 }}
               >
-                {copied === guest.name ? 'Thank-you copied' : 'Copy thank-you note'}
+                {copied === latest.id ? 'Thank-you copied' : 'Copy thank-you note'}
               </button>
             </article>
           );

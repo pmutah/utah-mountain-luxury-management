@@ -20,5 +20,5 @@ export function guestEditorLockLine(): string {
 /** How a guest link works. An unread list does not show one. */
 export function guestLinkNote(unreadable: boolean): string {
   if (unreadable) return 'Saved bookings could not be read. This page does not show a guest link. Nothing is sent.';
-  return 'Each stay gets one guest app link: the preference form before arrival, then door code, Wi-Fi, the house guide, and area picks. Send it by email or text, or copy it to paste in Airbnb. Guest URL: /stay/<token>';
+  return 'Open a guest dossier to send the six-question survey or share the full guest app. The guest app includes the stay guide, door code, Wi-Fi, and local picks. Guest URL: /stay/<token>';
 }

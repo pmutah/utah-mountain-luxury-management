@@ -280,9 +280,13 @@ export async function gmailSend(
     };
   }
 
-  const raw = btoa(
+  const bytes = new TextEncoder().encode(
     `To: ${to}\r\nFrom: Utah Mountain Luxury <${tokens.email}>\r\nSubject: ${subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${body}`,
-  )
+  );
+  // btoa accepts bytes, not Unicode guest names or message text.
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  const raw = btoa(binary)
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '');
