@@ -3,6 +3,7 @@ import type { OwnerPortalPeriod, OwnerPortalView } from '../lib/owner-portal';
 import { halfIsExact, ownerTransferBalanceLine } from '../lib/owner-portal';
 import { aheadChannelsLine, aheadLine, gapLine, type OwnerAhead } from '../lib/owner-ahead';
 import { addMonths, currentYearMonth } from '../lib/months';
+import { CHANNEL_PAYOUT_BASIS_NOTE } from '../lib/channel-payout';
 
 type TransferBlock = {
   stored: boolean;
@@ -177,8 +178,8 @@ export function OwnerPortal({ token }: { token: string }) {
               is booked. Saying where the window ends is what stops the zero being read as the house's whole story.
             */}
             <p className="mt-1 text-xs text-[#5d564b]" data-bot="owner-portal-window">
-              This statement covers completed months only, so it ends before the nights already booked later in the
-              year. A house at $0 here has no settled stay in the window; it is not an empty house.
+              This statement covers completed months only, so it ends before the nights already booked later in the year.{' '}
+              {CHANNEL_PAYOUT_BASIS_NOTE} A house at $0 here is not an empty house.
             </p>
             {/*
               Only shown when a month had a stay but no cleaning receipt, because the fee basis and the

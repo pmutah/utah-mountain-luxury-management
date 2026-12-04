@@ -1,6 +1,7 @@
 ﻿import { hostDenied, hostOnly } from '../../_lib/auth';
 import { corsJson } from '../../_lib/data';
 import { RIVER_UNITS } from '../../../src/lib/river-units';
+import { receivedPayoutView, usesChannelPayout } from '../../../src/lib/channel-payout';
 import { readJsonBody } from '../../_lib/json-body';
 import { storageReadPaused } from '../../_lib/kv-json';
 import {
@@ -109,6 +110,10 @@ export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env }) =
   if (!body.propertyId || !body.checkIn || !body.checkOut) {
     return corsJson(request, { error: 'propertyId, checkIn, checkOut required' }, 400);
   }
+  if (usesChannelPayout(body.source) &&
+      ((body.payout !== undefined && Number(body.payout) !== 0) || body.cancellationIncome !== undefined)) {
+    return corsJson(request, { error: 'Save the booking first, then import the paid statement or record a verified payout in its dossier.' }, 400);
+  }
 
   /*
    * A cancellation fee is only income on a cancelled row. Recording one on a confirmed stay would count the same
@@ -176,7 +181,7 @@ export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env }) =
     target: String(created?.id ?? 'a booking'),
     note: `${created?.propertyId ?? 'a house'}, ${body.checkIn} to ${body.checkOut}.`,
   });
-  return corsJson(request, { ...read.value, ...(logged.ok ? {} : { auditFailed: logged.reason }) }, 201);
+  return corsJson(request, { ...receivedPayoutView(read.value), ...(logged.ok ? {} : { auditFailed: logged.reason }) }, 201);
 };
 
 export const onRequestOptions: PagesFunction = async ({ request }) => corsJson(request, null, 204);

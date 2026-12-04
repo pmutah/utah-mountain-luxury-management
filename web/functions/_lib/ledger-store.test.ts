@@ -19,6 +19,7 @@ import { deleteReservation, getAllReservations, updateReservation } from './rese
 import { loadCustomExpenses, updateExpenseRow } from './expenses.ts';
 import { onRequestGet as onReservationGet, onRequestPatch } from '../api/reservations/[id].ts';
 import { onRequestGet as onReservationsGet } from '../api/reservations/index.ts';
+import { onRequestPost as onChannelPayoutPost } from '../api/reservations/channel-payouts.ts';
 import { onRequestGet as onExpensesGet } from '../api/expenses/index.ts';
 import type { SettingsEnv } from './kv.ts';
 import type { LedgerDb, D1Statement } from './ledger-db.ts';
@@ -112,7 +113,7 @@ function stay(id: string, payout: number, checkIn: string, checkOut: string) {
     checkIn,
     checkOut,
     payout,
-    source: 'Airbnb',
+    source: 'Direct',
     status: 'confirmed' as const,
     createdAt: '2026-11-22T00:00:00.000Z',
   };
@@ -290,7 +291,7 @@ test('GET reservations and GET expenses do not write', async () => {
   assert.deepEqual(puts, [], `a read wrote ${puts.join(', ')}`);
 });
 
-test('a stored payout beats the seed amount after import', async () => {
+test('a legacy channel payout remains in storage but is not reported as received', async () => {
   const { env } = openDb({
     reservations: JSON.stringify([
       {
@@ -306,9 +307,65 @@ test('a stored payout beats the seed amount after import', async () => {
     ]),
   });
   await migrateKvLedger(env);
+  const raw = (await getAllReservations(env, { reconciliation: true })).find((stay) => stay.id === 'res-kim');
   const row = (await getAllReservations(env)).find((stay) => stay.id === 'res-kim');
-  assert.equal(row?.payout, 927.46);
+  assert.equal(raw?.payout, 927.46);
+  assert.equal(row?.payout, 0);
+  assert.equal(row?.channelPayoutPending, true);
   assert.equal(row?.source, 'VRBO');
+});
+
+test('a paid Vrbo import uses D1, is safe to replay, and cannot be replaced by a quote', async () => {
+  const id = 'res-settled';
+  const { db, env, puts } = openDb({
+    reservations: JSON.stringify([{
+      ...stay(id, 5016, '2026-03-01', '2026-03-04'),
+      source: 'VRBO', confirmationCode: 'HA-FIXTURE',
+    }]),
+  });
+  try {
+    await migrateKvLedger(env);
+    const csv = [
+      'RefID,Payout ID,Reservation ID,Check In,Check Out,Disbursement Date,Payment Type,Property ID,Currency,Payable To You,Payout',
+      'a-ref,a-batch,HA-FIXTURE,2026-03-01,2026-03-04,2026-03-02,Rent payment,5398769,USD,5016,4837.14',
+      ',a-batch,,,,2026-03-02,Batch Payout,,USD,,4837.14',
+    ].join('\n');
+    const statement = (apply: boolean) => onChannelPayoutPost({
+      request: new Request('https://x/api/reservations/channel-payouts', {
+        method: 'POST', headers: { Cookie: COOKIE, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'statement', platform: 'vrbo', csv, apply }),
+      }),
+      env,
+    } as unknown as Parameters<typeof onChannelPayoutPost>[0]);
+    const select = () => db.prepare('SELECT payout, version FROM reservations WHERE id = ?').get(id);
+    const preview = await statement(false);
+    assert.equal(preview.status, 200);
+    assert.equal((await preview.json() as { changed: number }).changed, 1);
+    assert.equal(select()?.payout, 5016);
+    const applied = await statement(true);
+    assert.equal((await applied.json() as { changed: number }).changed, 1);
+    assert.equal(select()?.payout, 4837.14);
+    assert.equal(select()?.version, 2);
+    const retry = await statement(true);
+    assert.equal((await retry.json() as { unchanged: number }).unchanged, 1);
+    assert.equal(select()?.version, 2);
+    assert.doesNotMatch(puts.join(' '), /\breservations\b/);
+
+    const wrongEdit = await onRequestPatch({
+      request: new Request(`https://x/api/reservations/${id}`, {
+        method: 'PATCH', headers: { Cookie: COOKIE, 'Content-Type': 'application/json' }, body: JSON.stringify({ payout: 5016 }),
+      }), env, params: { id },
+    } as unknown as Parameters<typeof onRequestPatch>[0]);
+    assert.equal(wrongEdit.status, 400);
+    const stayResponse = await onReservationGet({
+      request: new Request(`https://x/api/reservations/${id}`, { headers: { Cookie: COOKIE } }),
+      env, params: { id },
+    } as unknown as Parameters<typeof onReservationGet>[0]);
+    const row = await stayResponse.json() as { payout: number; channelPayoutPending: boolean };
+    assert.deepEqual([row.payout, row.channelPayoutPending], [4837.14, false]);
+  } finally {
+    db.close();
+  }
 });
 
 test('a missing house resolves from another field or the seed, and a row that cannot is kept', async () => {

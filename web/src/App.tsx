@@ -389,7 +389,7 @@ function Dashboard() {
           </main>
         ) : activeTab === 'guests' ? (
           <main>
-            <GuestsPanel guestId={guestId} onToast={showToast} />
+            <GuestsPanel guestId={guestId} onToast={showToast} onPayoutsChanged={load} />
           </main>
         ) : loading && !data ? (
           <LoadingSkeleton />

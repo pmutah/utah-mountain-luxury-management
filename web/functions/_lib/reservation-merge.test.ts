@@ -3,9 +3,9 @@
  * (from web/)
  */
 import assert from 'node:assert/strict';
-import { applyHostNetFromSeed, resolveIcalPayout } from './reservation-match';
+import { applyChannelFromSeed } from './reservation-match';
 import { resolveIcalSource } from './ical-summary';
-import { backfillZeroPayouts, deleteReservation, getAllReservations } from './reservations-store';
+import { deleteReservation, getAllReservations } from './reservations-store';
 import { onRequestDelete, onRequestPatch } from '../api/reservations/[id]';
 import type { SettingsEnv } from './kv';
 import type { ReservationRecord } from './agent/types';
@@ -41,7 +41,7 @@ function stay(
 }
 
 async function testLivePayoutWinsOverSeed() {
-  const smelcer = applyHostNetFromSeed(
+  const smelcer = applyChannelFromSeed(
     stay({
       guestName: 'Kim Smelcer',
       propertyId: 'lindon',
@@ -54,7 +54,7 @@ async function testLivePayoutWinsOverSeed() {
   assert.equal(smelcer.payout, 927.46);
   assert.equal(smelcer.source, 'VRBO');
 
-  const grover = applyHostNetFromSeed(
+  const grover = applyChannelFromSeed(
     stay({
       guestName: 'Meredyth Grover',
       propertyId: 'lindon',
@@ -68,8 +68,8 @@ async function testLivePayoutWinsOverSeed() {
   assert.equal(grover.source, 'VRBO');
 }
 
-async function testZeroPayoutStillFillsFromSeed() {
-  const filled = applyHostNetFromSeed(
+async function testOnlyChannelFillsFromSeed() {
+  const filled = applyChannelFromSeed(
     stay({
       guestName: 'Kim Smelcer',
       propertyId: 'lindon',
@@ -79,10 +79,10 @@ async function testZeroPayoutStillFillsFromSeed() {
       source: 'Hospitable',
     }),
   );
-  assert.equal(filled.payout, 1811.12);
+  assert.equal(filled.payout, 0);
   assert.equal(filled.source, 'VRBO');
 
-  const keepAmount = applyHostNetFromSeed(
+  const keepAmount = applyChannelFromSeed(
     stay({
       guestName: 'Kim Smelcer',
       propertyId: 'lindon',
@@ -97,7 +97,7 @@ async function testZeroPayoutStillFillsFromSeed() {
 }
 
 async function testUniqueDatePostKeepsPayout() {
-  const row = applyHostNetFromSeed(
+  const row = applyChannelFromSeed(
     stay({
       guestName: 'Unique Guest',
       propertyId: 'lindon',
@@ -120,7 +120,7 @@ async function testHomeAwaySourceWinsOverSeed() {
     ['Shanda Evans', '2026-06-29', '2026-07-06'],
   ] as const;
   for (const [guestName, checkIn, checkOut] of names) {
-    const row = applyHostNetFromSeed(
+    const row = applyChannelFromSeed(
       stay({
         guestName,
         propertyId: 'lindon',
@@ -135,7 +135,7 @@ async function testHomeAwaySourceWinsOverSeed() {
   }
 }
 
-async function testGetMergeAndBackfillKeepStoredValues() {
+async function testMergePreservesLegacyAmountsForReconciliationOnly() {
   const env = memoryEnv();
   const custom: ReservationRecord[] = [
     {
@@ -172,16 +172,14 @@ async function testGetMergeAndBackfillKeepStoredValues() {
     }),
   );
 
-  const before = await getAllReservations(env);
-  const smelcer = before.find((r) => r.guestName === 'Kim Smelcer');
-  const grover = before.find((r) => r.guestName === 'Meredyth Grover');
+  const before = await getAllReservations(env, { reconciliation: true });
+  const smelcer = before.find((r) => r.id === 'res-smelcer');
+  const grover = before.find((r) => r.id === 'res-grover');
   assert.equal(smelcer?.payout, 927.46);
   assert.equal(grover?.payout, 503.37);
   assert.equal(before.find((r) => r.id === 'l17')?.source, 'HomeAway');
   assert.equal(before.find((r) => r.id === 'l18')?.source, 'HomeAway');
-  assert.equal(before.filter((r) => r.guestName === 'Kim Smelcer').length, 1);
 
-  await backfillZeroPayouts(env);
   const stored = JSON.parse(env.dump().get('reservations')!) as ReservationRecord[];
   assert.equal(stored.find((r) => r.id === 'res-smelcer')?.payout, 927.46);
   assert.equal(stored.find((r) => r.id === 'res-grover')?.payout, 503.37);
@@ -190,8 +188,9 @@ async function testGetMergeAndBackfillKeepStoredValues() {
   assert.equal(overrides.l18?.source, 'HomeAway');
 
   const after = await getAllReservations(env);
-  assert.equal(after.find((r) => r.id === 'res-smelcer')?.payout, 927.46);
-  assert.equal(after.find((r) => r.id === 'res-grover')?.payout, 503.37);
+  assert.equal(after.filter((r) => r.guestName === 'Kim Smelcer').length, 1);
+  assert.equal(after.find((r) => r.id === 'res-smelcer')?.channelPayoutPending, true);
+  assert.equal(after.find((r) => r.id === 'res-grover')?.payout, 0);
 }
 
 async function testPatchSourcePersistsOnGet() {
@@ -212,31 +211,15 @@ async function testPatchSourcePersistsOnGet() {
 
   const list = await getAllReservations(env);
   assert.equal(list.find((r) => r.id === 'l18')?.source, 'HomeAway');
-  assert.equal(list.find((r) => r.id === 'l18')?.payout, 627.69);
+  assert.equal(list.find((r) => r.id === 'l18')?.channelPayoutPending, true);
 }
 
-async function testIcalSyncDoesNotClobberStored() {
-  assert.equal(
-    resolveIcalPayout(
-      { uid: 'u', propertyId: 'lindon', start: '2026-01-04', end: '2026-01-17', source: 'ical' },
-      'Kim Smelcer',
-      927.46,
-    ),
-    927.46,
-  );
+async function testIcalPreservesExplicitChannel() {
   assert.equal(
     resolveIcalSource('Airbnb reservation', 'channel Airbnb', 'HomeAway', 'Airbnb'),
     'HomeAway',
   );
   assert.equal(resolveIcalSource('Reserved VRBO', undefined, 'Hospitable', 'Airbnb'), 'VRBO');
-  assert.equal(
-    resolveIcalPayout(
-      { uid: 'u2', propertyId: 'lindon', start: '2026-01-04', end: '2026-01-17', source: 'ical' },
-      'Kim Smelcer',
-      0,
-    ),
-    1811.12,
-  );
 }
 
 async function testDeleteCustomStayLeavesTheOtherRow() {
@@ -270,7 +253,7 @@ async function testDeleteCustomStayLeavesTheOtherRow() {
   assert.deepEqual(removed, { id: 'res-dup', removed: 'custom' });
   const list = await getAllReservations(env);
   assert.equal(list.find((row) => row.id === 'res-dup'), undefined);
-  assert.equal(list.find((row) => row.id === 'res-kept')?.payout, 424.24);
+  assert.equal(list.find((row) => row.id === 'res-kept')?.channelPayoutPending, true);
   assert.equal(list.find((row) => row.id === 'res-kept')?.source, 'HomeAway');
   assert.equal(await deleteReservation(env, 'missing-stay'), null);
 }
@@ -286,7 +269,7 @@ async function testDeleteSeedStayStaysHidden() {
   const list = await getAllReservations(env);
   assert.equal(list.find((row) => row.id === 'r1'), undefined);
   assert.equal(list.find((row) => row.id === 'l18')?.source, 'HomeAway');
-  assert.equal(list.find((row) => row.id === 'l18')?.payout, 627.69);
+  assert.equal(list.find((row) => row.id === 'l18')?.channelPayoutPending, true);
 }
 
 async function testDeleteHandlerRemovesCustomAnd404sUnknown() {
@@ -333,12 +316,12 @@ async function testDeleteHandlerRemovesCustomAnd404sUnknown() {
 
 const tests = [
   testLivePayoutWinsOverSeed,
-  testZeroPayoutStillFillsFromSeed,
+  testOnlyChannelFillsFromSeed,
   testUniqueDatePostKeepsPayout,
   testHomeAwaySourceWinsOverSeed,
-  testGetMergeAndBackfillKeepStoredValues,
+  testMergePreservesLegacyAmountsForReconciliationOnly,
   testPatchSourcePersistsOnGet,
-  testIcalSyncDoesNotClobberStored,
+  testIcalPreservesExplicitChannel,
   testDeleteCustomStayLeavesTheOtherRow,
   testDeleteSeedStayStaysHidden,
   testDeleteHandlerRemovesCustomAnd404sUnknown,

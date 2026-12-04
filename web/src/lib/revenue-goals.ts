@@ -115,7 +115,7 @@ export function grossPace(propertyId: GoalHouse, reservations: PaceStay[], asOf:
     .filter(
       (stay) =>
         stay.propertyId === propertyId &&
-        cancellationIncomeOf(stay) > 0 &&
+        stay.status === 'cancelled' &&
         stay.checkIn >= window.start &&
         stay.checkIn < window.end,
     )

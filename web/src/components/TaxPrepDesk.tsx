@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { formatCurrency, type Expense, type RentalPropertyId, type Reservation } from '../lib/api';
+import { CHANNEL_PAYOUT_BASIS_NOTE } from '../lib/channel-payout';
 import { currentDayIso } from '../lib/months';
 import { MANAGEMENT_FEE_LABEL } from '../lib/owner-fee';
 import {
@@ -424,6 +425,7 @@ export function TaxPrepDesk({
                 Categorized from live expenses &amp; confirmed payouts
               </span>
             </div>
+            <p className="mt-2 text-sm text-[var(--uml-muted)]">{CHANNEL_PAYOUT_BASIS_NOTE}</p>
 
             <div className="mt-4 overflow-x-auto rounded-2xl border border-[var(--uml-line)]">
               <table className="w-full min-w-[720px] text-left text-xs sm:text-sm">

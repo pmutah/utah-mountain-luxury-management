@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { api, formatCurrency, PROPERTIES } from '../lib/api';
-import { useReadOnly } from '../lib/platform/viewer';
+import { payoutPlatform, receivedPayoutView, usesChannelPayout } from '../lib/channel-payout';
+import { useViewer } from '../lib/platform/viewer';
 import { guestPartySize, QUICK_SURVEY_TEXT_FIELDS } from '../lib/quick-guest-survey';
+import { ChannelPayoutVerification } from './ChannelPayoutImport';
 import { GuestStayCard } from './GuestStayCard';
 import { StayHostThread } from './StayHostThread';
 import { StayMessageSender } from './StayMessageSender';
@@ -36,7 +38,19 @@ async function copyLink(link: string): Promise<boolean> {
   }
 }
 
-export function GuestDossierPage({ reservationId }: { reservationId: string }) {
+async function readDossier(reservationId: string): Promise<DossierData> {
+  const result = await api.getGuestSurveys(reservationId);
+  if (result.storageReads === 'paused') throw new Error(result.error ?? 'Saved bookings could not be read.');
+  return result;
+}
+
+export function GuestDossierPage({
+  reservationId,
+  onPayoutsChanged,
+}: {
+  reservationId: string;
+  onPayoutsChanged?: () => void | Promise<void>;
+}) {
   const [data, setData] = useState<DossierData | null>(null);
   const [loadError, setLoadError] = useState('');
   const [revision, setRevision] = useState(0);
@@ -45,7 +59,7 @@ export function GuestDossierPage({ reservationId }: { reservationId: string }) {
   const [deliveryNotice, setDeliveryNotice] = useState<(Notice & { kind: 'quick' | 'portal'; link?: string }) | null>(null);
   const [issuedToken, setIssuedToken] = useState<string>();
   const [busy, setBusy] = useState('');
-  const readOnly = useReadOnly();
+  const viewer = useViewer();
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -53,9 +67,8 @@ export function GuestDossierPage({ reservationId }: { reservationId: string }) {
 
   useEffect(() => {
     let active = true;
-    void api.getGuestSurveys(reservationId).then((result) => {
+    void readDossier(reservationId).then((result) => {
       if (!active) return;
-      if (result.storageReads === 'paused') throw new Error(result.error ?? 'Saved bookings could not be read.');
       setData(result);
       setLoadError('');
     }).catch((err: unknown) => {
@@ -77,7 +90,13 @@ export function GuestDossierPage({ reservationId }: { reservationId: string }) {
     confirmationCode: stay?.confirmationCode ?? survey?.confirmationCode ?? '',
   };
   const canEmail = Boolean(stay?.guestEmail?.trim() && data?.gmail?.connected);
-  const canWrite = Boolean(stay && !readOnly && stay.status !== 'cancelled' && stay.status !== 'blocked');
+  const canWrite = Boolean(stay && !viewer.readOnly && stay.status !== 'cancelled' && stay.status !== 'blocked');
+
+  async function reloadAfterPayout() {
+    const [result] = await Promise.all([readDossier(reservationId), onPayoutsChanged?.()]);
+    setData(result);
+    setLoadError('');
+  }
 
   async function saveContacts(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -86,7 +105,7 @@ export function GuestDossierPage({ reservationId }: { reservationId: string }) {
     setContactNotice(null);
     try {
       const saved = await api.updateReservationContacts(reservationId, draft, stay.version);
-      setData((current) => current && { ...current, reservations: [saved] });
+      setData((current) => current && { ...current, reservations: [receivedPayoutView(saved)] });
       setDraft(null);
       setContactNotice({ text: 'Contact details saved.' });
     } catch (err) {
@@ -164,8 +183,21 @@ export function GuestDossierPage({ reservationId }: { reservationId: string }) {
   const guestTotal = typeof stay.guestTotal === 'number' && Number.isFinite(stay.guestTotal) && stay.guestTotal > 0
     ? formatCurrency(stay.guestTotal) : 'Not recorded';
   const cancelled = stay.status === 'cancelled';
+  const payoutVerified = stay.status !== 'blocked' && !stay.channelPayoutPending && Boolean(stay.channelPayout);
+  const payoutPending = !cancelled && stay.channelPayoutPending;
   const payout = cancelled ? stay.cancellationIncome : stay.payout;
-  const payoutLabel = typeof payout === 'number' && Number.isFinite(payout) && payout > 0 ? formatCurrency(payout) : 'Not recorded';
+  const payoutValue = payoutPending
+    ? 'Not yet verified'
+    : typeof payout === 'number' && Number.isFinite(payout) && (payoutVerified || payout > 0)
+      ? formatCurrency(payout)
+      : 'Not recorded';
+  const canRecordPayout = canWrite && viewer.role === 'admin' && Boolean(payoutPlatform(stay.source)) && (payoutPending || payoutVerified);
+  const hasPostedTransactions = payoutVerified && Boolean(stay.channelPayout?.entries?.length);
+  const payoutFormHint = hasPostedTransactions
+    ? 'This payout has posted transactions. To correct it, import the adjusting transaction.'
+    : !stay.confirmationCode?.trim()
+      ? 'Save the platform confirmation code under Edit contact details before recording a payout.'
+      : null;
   const phone = stay.guestPhone?.trim() || (answers?.cell?.trim() ? `${answers.cell.trim()} (guest preferences)` : 'Not on file');
   const portalPath = token ? `/stay/${encodeURIComponent(token)}` : null;
 
@@ -183,11 +215,20 @@ export function GuestDossierPage({ reservationId }: { reservationId: string }) {
           <Fact label="Check-in"><time dateTime={stay.checkIn}>{dateLabel(stay.checkIn)}</time></Fact>
           <Fact label="Check-out"><time dateTime={stay.checkOut}>{dateLabel(stay.checkOut)}</time></Fact>
           <Fact label="Overnight guests">{party ?? 'Not recorded'}</Fact>
-          <Fact label="Booking amount (before tax)">{guestTotal}</Fact>
-          <Fact label={cancelled ? 'Cancellation income' : 'Host payout'}>{payoutLabel}</Fact>
+          {!usesChannelPayout(stay.source) && <Fact label="Booking amount (before tax)">{guestTotal}</Fact>}
+          <Fact label={cancelled ? 'Cancellation income' : payoutVerified ? 'Host payout (received)' : 'Host payout'}>{payoutValue}</Fact>
           <Fact label="Confirmation code">{stay.confirmationCode || survey?.confirmationCode || 'Not on file'}</Fact>
           {stay.units && stay.units.length > 0 && <Fact label="Booked spaces">{stay.units.join(', ')}</Fact>}
         </dl>
+        {canRecordPayout && (payoutFormHint
+          ? <p className={`mt-4 ${MUTED}`}>{payoutFormHint}</p>
+          : <ChannelPayoutVerification
+              stay={stay}
+              disabled={Boolean(busy)}
+              saving={busy === 'payout'}
+              onSavingChange={(saving) => setBusy(saving ? 'payout' : '')}
+              onSaved={reloadAfterPayout}
+            />)}
       </header>
 
       <div className="grid items-start gap-5 lg:grid-cols-2">

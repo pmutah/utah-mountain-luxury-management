@@ -6,6 +6,7 @@ import { loadExtraCleaningFees } from '../kv';
 import { kvGet, storageReadPaused } from '../kv-json';
 import { authCookieHeader } from '../auth';
 import { occupiedNights } from '../../../src/lib/availability';
+import { CHANNEL_PAYOUT_BASIS_NOTE, receivedPayoutView } from '../../../src/lib/channel-payout';
 import { guardNight } from '../market/rate-engine';
 import { loadComps, opportunities, pickTop } from '../../../src/lib/platform/market-intel';
 import {
@@ -294,7 +295,7 @@ async function handleFinances(
       ownerShare: owner,
       /** What these figures are, and what they are not. */
       basis:
-        'totalProfit is the house profit: revenue minus mortgage, cleaning, and operating costs. It is not a partner share. ownerShare carries the real partner split — 20% management fee off revenue less cleaning, then the mortgage and operating costs come out, then what remains is halved.',
+        `totalProfit is the house profit: revenue minus mortgage, cleaning, and operating costs. It is not a partner share. ownerShare carries the real partner split — 20% management fee off revenue less cleaning, then the mortgage and operating costs come out, then what remains is halved. ${CHANNEL_PAYOUT_BASIS_NOTE}`,
       ownerSplitNote:
         'Ranch and River: 20% management fee to Brandon, then 50/50 Todd vs Brandon & Stephanie. Lindon is Brandon only, so its ownerShare is null. Quote ownerShare for a partner question; never multiply totalProfit by 0.8 and halve it, which is a different and smaller number.',
     };
@@ -507,7 +508,7 @@ async function handleReservations(
       note: args.note ? String(args.note) : undefined,
       status: 'confirmed',
     });
-    return { ok: true, reservation: item };
+    return { ok: true, reservation: receivedPayoutView(item) };
   }
 
   if (action === 'update_status') {
@@ -519,7 +520,7 @@ async function handleReservations(
       String(args.id),
       args.status as 'confirmed' | 'cancelled' | 'blocked' | 'pending',
     );
-    return updated ? { ok: true, reservation: updated } : { error: 'Not found' };
+    return updated ? { ok: true, reservation: receivedPayoutView(updated) } : { error: 'Not found' };
   }
 
   if (action === 'create_block') {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BarChart3, DollarSign, Users } from 'lucide-react';
 import { api, formatCurrency, type HistoryData, type PortfolioData } from '../lib/api';
+import { CHANNEL_PAYOUT_BASIS_NOTE } from '../lib/channel-payout';
 import { pctChange } from '../lib/months';
 import {
   formatWhole,
@@ -168,7 +169,7 @@ export function PortfolioOverview({
         <>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard
-          label="Host payouts"
+          label="Recorded host payouts"
           value={formatWhole(rev)}
           icon={BarChart3}
           delta={previous ? pctChange(rev, previous.totalRevenue) : undefined}
@@ -189,6 +190,7 @@ export function PortfolioOverview({
           series={series.map((p) => p.avgOccupancy)}
         />
       </div>
+      <p className="text-sm text-[var(--uml-muted)]">{CHANNEL_PAYOUT_BASIS_NOTE}</p>
 
       {history && <RevenueGoals reservations={history.reservations} />}
       <YieldMoves />

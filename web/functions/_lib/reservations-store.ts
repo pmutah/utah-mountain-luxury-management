@@ -2,8 +2,9 @@ import { RESERVATIONS, isRentalProperty } from './data';
 import { kvGet, kvPut, newId } from './kv-json';
 import type { SettingsEnv } from './kv';
 import type { PropertyId, ReservationRecord, ReservationStatus } from './agent/types';
-import { applyHostNetFromSeed, datesOverlap } from './reservation-match';
+import { applyChannelFromSeed, datesOverlap } from './reservation-match';
 import { earnsOnCancellation } from '../../src/lib/cancellation-income';
+import { needsChannelPayout, receivedPayoutView } from '../../src/lib/channel-payout';
 import {
   VersionConflictError,
   canonicalJson,
@@ -24,6 +25,7 @@ function cleanPatch(patch: Partial<ReservationRecord>): Partial<ReservationRecor
   const next = { ...patch } as VersionedReservation;
   delete next.version;
   delete next.updatedAt;
+  delete next.channelPayoutPending;
   return next;
 }
 
@@ -31,6 +33,7 @@ function storedReservation(row: VersionedReservation): ReservationRecord {
   const rest = { ...row };
   delete rest.version;
   delete rest.updatedAt;
+  delete rest.channelPayoutPending;
   return rest;
 }
 
@@ -108,11 +111,19 @@ export function seedReservations(): ReservationRecord[] {
 /** A real calendar day. The literal string `"undefined"` is not one, and it used to count as a stay. */
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-export async function getAllReservations(env: SettingsEnv): Promise<ReservationRecord[]> {
+export async function getAllReservations(
+  env: SettingsEnv,
+  options: { reconciliation?: boolean } = {},
+): Promise<ReservationRecord[]> {
   const fromD1 = await ledgerReady(env);
   const seed = seedReservations();
-  const custom = withoutKnownDirectDuplicate(await loadCustomReservations(env));
-  const overrides = await loadReservationOverrides(env);
+  const [stored, overrides] = fromD1
+    ? await Promise.all([d1ReservationRows(env), d1OverrideRows(env)])
+    : await Promise.all([
+        kvGet<ReservationRecord[]>(env, KV_RES, []),
+        kvGet<Record<string, Partial<ReservationRecord>>>(env, KV_OVERRIDES, {}),
+      ]);
+  const custom = withoutKnownDirectDuplicate(stored);
   /*
    * A stay that has its own D1 row is that row. The seed entry with the same id is a second copy,
    * and showing the seed one drops the stored version and the stored fields.
@@ -145,7 +156,7 @@ export async function getAllReservations(env: SettingsEnv): Promise<ReservationR
    * never in `payout`, so no invented figure enters revenue.
    */
   const activeSeed = merged.filter((r) => {
-    if (cancelledIds.has(r.id) && r.status === 'cancelled' && !earnsOnCancellation(r)) return false;
+    if (!options.reconciliation && cancelledIds.has(r.id) && r.status === 'cancelled' && !earnsOnCancellation(r)) return false;
     // Drop seed row when an iCal-imported custom row already represents the same stay.
     const duplicatedByIcal = icalSyncedCustom.some(
       (ic) => ic.propertyId === r.propertyId && datesOverlap(ic, r) && !overrides[r.id]?.icalUid,
@@ -154,14 +165,13 @@ export async function getAllReservations(env: SettingsEnv): Promise<ReservationR
   });
 
   const seedIds = new Set(activeSeed.map((r) => r.id));
-  const extraCustom = custom.filter((r) => !seedIds.has(r.id) && (r.status !== 'cancelled' || earnsOnCancellation(r)));
+  const extraCustom = custom.filter(
+    (r) => !seedIds.has(r.id) && (options.reconciliation || r.status !== 'cancelled' || earnsOnCancellation(r)),
+  );
 
-  /*
-   * Before the import, a $0 iCal row still borrows the seed payout. After it, the stored row is
-   * the row: a seed stay on the same dates must not replace a D1 payout, channel, or version.
-   */
+  // The legacy KV path may fill a missing channel label; neither backend borrows a seed payout.
   const rows = [...activeSeed, ...extraCustom];
-  return (fromD1 ? rows : rows.map((r) => applyHostNetFromSeed(r)))
+  return (fromD1 ? rows : rows.map(applyChannelFromSeed))
     /*
      * A stay needs a real daytime date and a real house. The old test was `typeof === 'string'`, and the
      * literal string `"undefined"` passes that: production held `res-1790218847843-tei46q` with
@@ -179,7 +189,10 @@ export async function getAllReservations(env: SettingsEnv): Promise<ReservationR
       if (typeof r.propertyId !== 'string' || !isRentalProperty(r.propertyId)) return false;
       return r.checkOut > r.checkIn;
     })
-    .map((r) => ({ ...r, version: (r as VersionedReservation).version ?? 0 }))
+    .map((r) => {
+      const versioned = { ...r, version: (r as VersionedReservation).version ?? 0 };
+      return options.reconciliation ? versioned : receivedPayoutView(versioned);
+    })
     .sort((a, b) => a.checkIn.localeCompare(b.checkIn));
 }
 
@@ -216,57 +229,19 @@ export async function findReservationAnyStatus(
 
   const custom = await loadCustomReservations(env);
   const stored = custom.find((r) => r.id === id);
-  if (stored) return applyHostNetFromSeed(stored);
+  if (stored) return { ...applyChannelFromSeed(stored), version: 0 };
 
   const overrides = await loadReservationOverrides(env);
   const seedMatch = RESERVATIONS.find((r) => r.id === id);
   if (!seedMatch) return null;
 
-  return applyHostNetFromSeed({
+  return applyChannelFromSeed({
     ...seedMatch,
     propertyId: seedMatch.propertyId as PropertyId,
     ...overrides[id],
     status: (overrides[id]?.status ?? 'confirmed') as ReservationStatus,
+    version: 0,
   });
-}
-
-/** Fill $0 iCal payouts and placeholder channels from seed. Stored payouts and explicit channels are left alone. */
-export async function backfillZeroPayouts(env: SettingsEnv): Promise<number> {
-  const custom = await loadCustomReservations(env);
-  let n = 0;
-  for (let i = 0; i < custom.length; i++) {
-    const r = custom[i]!;
-    if (r.status === 'cancelled' || r.status === 'blocked') continue;
-    const next = applyHostNetFromSeed(r);
-    if (next.payout !== r.payout || next.source !== r.source) {
-      custom[i] = next;
-      n++;
-    }
-  }
-  if (n > 0) await persistCustomReservations(env, custom);
-
-  const overrides = await loadReservationOverrides(env);
-  let oChanged = 0;
-  for (const [id, o] of Object.entries(overrides)) {
-    if (!o) continue;
-    const seed = RESERVATIONS.find((s) => s.id === id);
-    if (!seed) continue;
-    const applied = applyHostNetFromSeed({
-      propertyId: seed.propertyId,
-      guestName: o.guestName ?? seed.guestName,
-      checkIn: o.checkIn ?? seed.checkIn,
-      checkOut: o.checkOut ?? seed.checkOut,
-      payout: Number(o.payout ?? seed.payout),
-      source: o.source ?? seed.source,
-    });
-    const next = { ...o, payout: applied.payout, source: applied.source };
-    if (next.payout !== o.payout || next.source !== o.source) {
-      overrides[id] = next;
-      oChanged++;
-    }
-  }
-  if (oChanged > 0) await persistReservationOverrides(env, overrides);
-  return n + oChanged;
 }
 
 /**
@@ -308,6 +283,7 @@ export async function createReservation(
   }
   const item: ReservationRecord = {
     ...input,
+    ...(needsChannelPayout(input) ? { payout: 0 } : {}),
     id: newId('res'),
     status: input.status ?? 'confirmed',
     createdAt: new Date().toISOString(),
@@ -391,7 +367,7 @@ async function writeOverrideRow(
   const currentVersion = current?.version ?? 0;
   const claimed = expectedVersion ?? currentVersion;
   if (expectedVersion !== undefined && expectedVersion !== currentVersion) {
-    throw new VersionConflictError(applyHostNetFromSeed(mergedSeed(seed, current)));
+    throw new VersionConflictError(mergedSeed(seed, current));
   }
   const prev = { ...(current ?? {}) };
   delete prev.version;
@@ -425,9 +401,9 @@ async function writeOverrideRow(
   const merged = mergedSeed(seed, { ...nextPatch, version: nextVersion, updatedAt: now });
   if (changes !== 1) {
     const fresh = (await d1OverrideRows(env))[id];
-    throw new VersionConflictError(applyHostNetFromSeed(mergedSeed(seed, fresh)));
+    throw new VersionConflictError(mergedSeed(seed, fresh));
   }
-  return applyHostNetFromSeed(merged);
+  return merged;
 }
 
 function mergedSeed(

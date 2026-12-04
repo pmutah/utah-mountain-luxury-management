@@ -119,9 +119,14 @@ test('a healthy read still answers with the real figures and says it read the st
         propertyId: 'ranch',
         checkIn: '2026-11-10',
         checkOut: '2026-11-13',
-        payout: 2400,
+        payout: 2500,
         source: 'Airbnb',
         status: 'confirmed',
+        confirmationCode: 'HMTESTONLY',
+        channelPayout: {
+          platform: 'airbnb', confirmationCode: 'HMTESTONLY', currency: 'USD',
+          amountCents: 240000, source: 'host-verified', verifiedOn: '2026-11-10',
+        },
       },
     ]),
   );
@@ -141,7 +146,7 @@ test('a healthy read still answers with the real figures and says it read the st
     expenses: Array<{ id: string }>;
   };
   assert.equal(body.storageReads, 'ok');
-  assert.ok(body.ranch.revenue > 0, 'a healthy read returned no revenue');
+  assert.equal(body.ranch.revenue, 2400, 'a healthy read did not return the verified amount');
   // The real row is there, and the seed set is not.
   assert.ok(body.reservations.some((row) => row.id === 'test-live-1'));
   assert.equal(body.reservations.some((row) => row.id === 'r-mtg-2026-01'), false);

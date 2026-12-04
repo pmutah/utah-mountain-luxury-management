@@ -288,7 +288,9 @@ export function TapeChart({
             </p>
             <p className="mt-0.5 text-[var(--uml-muted)] uml-num">
               {selectedStay.checkIn} → {selectedStay.checkOut} · {selectedStay.source}
-              {selectedStay.payout > 0 ? ` · ${formatCurrency(selectedStay.payout)} host net` : ''}
+              {selectedStay.channelPayoutPending
+                ? ' · Payout not yet verified'
+                : selectedStay.channelPayout || selectedStay.payout > 0 ? ` · ${formatCurrency(selectedStay.payout)} host net` : ''}
             </p>
           </div>
           <div className="flex items-center gap-2">

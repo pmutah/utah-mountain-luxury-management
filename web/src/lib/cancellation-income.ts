@@ -1,3 +1,5 @@
+import { postedChannelPayout, type ChannelPayout } from './channel-payout';
+
 /**
  * Money a cancellation still earned.
  *
@@ -21,16 +23,24 @@
 export type CancellationIncomeRow = {
   status?: string | null;
   cancellationIncome?: number | null;
+  source?: string;
+  confirmationCode?: string;
+  channelPayout?: ChannelPayout;
 };
 
 /**
- * The fee a cancelled booking actually earned, in cents.
+ * The net amount a cancelled booking actually earned, in dollars.
  *
- * Zero for everything that is not a cancelled row with a real, positive figure: a confirmed stay earns through
- * `payout`, and a negative, blank, or non-numeric value is not money. A blocked night never earns at all.
+ * A posted statement can also carry a negative net refund. Old manually recorded cancellation fees
+ * retain their original contract: only a positive number is evidence that a fee was received.
  */
 export function cancellationIncomeOf(row: CancellationIncomeRow): number {
   if (row.status !== 'cancelled') return 0;
+  const posted = row.source && postedChannelPayout({
+    source: row.source, confirmationCode: row.confirmationCode, channelPayout: row.channelPayout,
+  });
+  if (posted) return posted.amountCents / 100;
+  if (row.channelPayout) return 0;
   const value = Number(row.cancellationIncome);
   if (!Number.isFinite(value) || value <= 0) return 0;
   return Math.round((value + Number.EPSILON) * 100) / 100;
@@ -43,7 +53,7 @@ export function cancellationIncomeOf(row: CancellationIncomeRow): number {
  * `status`, so the row can carry its fee to the revenue line without becoming a booking anywhere else.
  */
 export function earnsOnCancellation(row: CancellationIncomeRow): boolean {
-  return cancellationIncomeOf(row) > 0;
+  return cancellationIncomeOf(row) !== 0;
 }
 
 /**
@@ -64,8 +74,7 @@ export function postsRevenue(row: CancellationIncomeRow & { status?: string | nu
 
 /** What a revenue row actually earned: its payout, or the fee when the stay was cancelled. */
 export function revenueOf(row: CancellationIncomeRow & { payout?: number | null }): number {
-  const fee = cancellationIncomeOf(row);
-  if (fee > 0) return fee;
+  if (row.status === 'cancelled') return cancellationIncomeOf(row);
   const payout = Number(row.payout);
   return Number.isFinite(payout) ? payout : 0;
 }

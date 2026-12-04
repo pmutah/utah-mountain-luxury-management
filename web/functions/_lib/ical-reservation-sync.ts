@@ -1,6 +1,6 @@
 import { RESERVATIONS } from './data';
-import { resolveIcalPayout, findSeedStay } from './reservation-match';
-import { parseIcalSummary, resolveIcalSource } from './ical-summary';
+import { findSeedStay } from './reservation-match';
+import { icalConfirmationCode, parseIcalSummary, resolveIcalSource } from './ical-summary';
 import { newId } from './kv-json';
 import type { SettingsEnv } from './kv';
 import type { ICalEvent, PropertyId, ReservationRecord, ReservationStatus } from './agent/types';
@@ -63,19 +63,15 @@ export async function syncReservationsFromIcal(
 
     const { guestName, blocked } = parseIcalSummary(ev.summary, ev.description);
     const seedHint = findFuzzySeed(ev, guestName);
-    const source = resolveIcalSource(
-      ev.summary,
-      ev.description,
-      undefined,
-      seedHint?.source,
-    );
+    const source = resolveIcalSource(ev.summary, ev.description, undefined, seedHint?.source);
     const status: ReservationStatus = blocked ? 'blocked' : 'confirmed';
+    const calendarSource = (existingSource?: string, seedSource = seedHint?.source) =>
+      resolveIcalSource(ev.summary, ev.description, existingSource, seedSource);
     const patch: Partial<ReservationRecord> = {
       guestName,
       propertyId: ev.propertyId,
       checkIn: ev.start,
       checkOut: ev.end,
-      source,
       status,
       icalUid: ev.uid,
     };
@@ -86,8 +82,7 @@ export async function syncReservationsFromIcal(
       custom[customIdx] = {
         ...prev,
         ...patch,
-        source: resolveIcalSource(ev.summary, ev.description, prev.source, seedHint?.source),
-        payout: resolveIcalPayout(ev, guestName, prev.payout),
+        source: calendarSource(prev.source),
       };
       stats.updated++;
       continue;
@@ -99,17 +94,7 @@ export async function syncReservationsFromIcal(
       overrides[linkedSeedId] = {
         ...overrides[linkedSeedId],
         ...patch,
-        source: resolveIcalSource(
-          ev.summary,
-          ev.description,
-          overrides[linkedSeedId]?.source,
-          seedRow?.source,
-        ),
-        payout: resolveIcalPayout(
-          ev,
-          guestName,
-          overrides[linkedSeedId]?.payout ?? seedRow?.payout,
-        ),
+        source: calendarSource(overrides[linkedSeedId]?.source ?? seedRow?.source, seedRow?.source),
       };
       stats.updated++;
       continue;
@@ -120,13 +105,7 @@ export async function syncReservationsFromIcal(
       overrides[seedMatch.id] = {
         ...overrides[seedMatch.id],
         ...patch,
-        source: resolveIcalSource(
-          ev.summary,
-          ev.description,
-          overrides[seedMatch.id]?.source,
-          seedMatch.source,
-        ),
-        payout: resolveIcalPayout(ev, guestName, seedMatch.payout),
+        source: calendarSource(overrides[seedMatch.id]?.source ?? seedMatch.source, seedMatch.source),
       };
       stats.linkedToSeed++;
       continue;
@@ -139,15 +118,13 @@ export async function syncReservationsFromIcal(
         row.checkOut === ev.end &&
         row.status !== 'cancelled',
     );
-    const payout = resolveIcalPayout(ev, guestName, sameDates >= 0 ? custom[sameDates]!.payout : 0);
-    const placeholder = payout === 0 && (source === 'Hospitable' || source === 'Calendar');
+    const placeholder = source === 'Hospitable' || source === 'Calendar';
     if (sameDates >= 0) {
       const prev = custom[sameDates]!;
       custom[sameDates] = {
         ...prev,
         ...patch,
-        source: resolveIcalSource(ev.summary, ev.description, prev.source, seedHint?.source),
-        payout,
+        source: calendarSource(prev.source),
         icalUid: prev.icalUid ?? ev.uid,
       };
       stats.updated++;
@@ -166,14 +143,18 @@ export async function syncReservationsFromIcal(
       continue;
     }
 
+    // A date/name match is useful for deduping the calendar, not for assigning a payment ID to a saved stay.
+    const code = !blocked ? icalConfirmationCode(ev.summary, ev.description, source) : undefined;
     custom.push({
       id: newId('res'),
       guestName,
       propertyId: ev.propertyId as PropertyId,
       checkIn: ev.start,
       checkOut: ev.end,
-      payout,
+      // iCal describes nights. Its text cannot prove what a payment provider sent.
+      payout: 0,
       source,
+      ...(code ? { confirmationCode: code } : {}),
       status,
       icalUid: ev.uid,
       createdAt: new Date().toISOString(),

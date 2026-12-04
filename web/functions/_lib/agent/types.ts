@@ -1,3 +1,5 @@
+import type { ChannelPayout } from '../../../src/lib/channel-payout';
+
 export type PropertyId = 'ranch' | 'lindon' | 'river';
 
 /** One payment received against a booking. A refund is a negative `amount`, never a deletion. */
@@ -19,8 +21,11 @@ export interface ReservationRecord {
   propertyId: PropertyId;
   checkIn: string;
   checkOut: string;
-  /** Host net after Airbnb/VRBO taxes and fees — what we keep from the booking. */
+  /** USD dollars. Legacy channel rows may carry an estimate; only `channelPayout` proves receipt. */
   payout: number;
+  channelPayout?: ChannelPayout;
+  /** Set on a read, not saved. A channel with no posted payout is not a $0 stay. */
+  channelPayoutPending?: boolean;
   /**
    * What the guest was quoted for this house, before tax, when it was known at booking time.
    *

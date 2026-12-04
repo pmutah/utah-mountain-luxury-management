@@ -5,8 +5,10 @@ import {
   updateReservation,
   updateReservationStatus,
   getAllReservations,
+  findReservationAnyStatus,
   deleteReservation,
 } from '../../_lib/reservations-store';
+import { payoutPlatform, postedChannelPayout, receivedPayoutView, usesChannelPayout } from '../../../src/lib/channel-payout';
 import { readOrRefuse } from '../../_lib/read-guard';
 import type { AgentEnv, ReservationRecord, ReservationStatus } from '../../_lib/agent/types';
 import { refuseReadOnly, mayReadHouse, resolveCaller } from '../../_lib/roles';
@@ -16,7 +18,8 @@ import { storageReadPaused } from '../../_lib/kv-json';
 
 function conflict(request: Request, err: unknown) {
   if (!versionConflict(err)) return null;
-  return corsJson(request, { error: err.message, code: err.code, current: err.current }, 409);
+  const current = err.current as ReservationRecord | null;
+  return corsJson(request, { error: err.message, code: err.code, current: current && receivedPayoutView(current) }, 409);
 }
 
 export const onRequestPatch: PagesFunction<AgentEnv> = async ({ request, env, params }) => {
@@ -42,7 +45,7 @@ export const onRequestPatch: PagesFunction<AgentEnv> = async ({ request, env, pa
   }>(request);
   if (!parsed.ok) return parsed.response;
   const body = parsed.body;
-  const expectedVersion = readExpectedVersion(request, body);
+  let expectedVersion = readExpectedVersion(request, body);
   if (expectedVersion === 'invalid') {
     return corsJson(request, { error: 'If-Match must be the row version.' }, 400);
   }
@@ -80,6 +83,39 @@ export const onRequestPatch: PagesFunction<AgentEnv> = async ({ request, env, pa
     patch.cancellationIncome = Math.round(body.cancellationIncome * 100) / 100;
   }
 
+  if (patch.payout !== undefined || patch.source !== undefined || patch.cancellationIncome !== undefined ||
+      patch.confirmationCode !== undefined) {
+    const read = await readOrRefuse(request, () => findReservationAnyStatus(env, id), 'Saved bookings');
+    if (!read.ok) return read.response;
+    const current = read.value;
+    if (!current) return corsJson(request, { error: 'Not found' }, 404);
+    if (expectedVersion !== undefined && expectedVersion !== current.version) {
+      return corsJson(request, {
+        error: 'The booking changed. Reload it before saving.', code: 'version_conflict', current: receivedPayoutView(current),
+      }, 409);
+    }
+    expectedVersion ??= current.version;
+    const isChannel = usesChannelPayout(current.source);
+    const willBeChannel = usesChannelPayout(patch.source ?? current.source);
+    if ((patch.payout !== undefined || patch.cancellationIncome !== undefined) && (isChannel || willBeChannel)) {
+      return corsJson(request, { error: 'Record a verified platform payout in the guest dossier or import the paid statement.' }, 400);
+    }
+    if (patch.cancellationIncome !== undefined && (body.status ?? current.status) !== 'cancelled') {
+      return corsJson(request, { error: 'cancellationIncome applies only to a cancelled stay.' }, 400);
+    }
+    const posted = postedChannelPayout(current);
+    if (posted && ((patch.source !== undefined && payoutPlatform(patch.source) !== posted.platform) ||
+        (patch.confirmationCode !== undefined && patch.confirmationCode.toUpperCase() !== posted.confirmationCode))) {
+      return corsJson(request, { error: 'The booking platform and confirmation code are linked to a verified payout.' }, 409);
+    }
+    if (isChannel !== willBeChannel) {
+      // Changing how a stay was booked must not turn a legacy estimate into a received payment.
+      patch.payout = 0;
+      patch.channelPayout = undefined;
+      if (isChannel) patch.cancellationIncome = undefined;
+    }
+  }
+
   if (body.status) {
     try {
       const read = await readOrRefuse(
@@ -95,7 +131,7 @@ export const onRequestPatch: PagesFunction<AgentEnv> = async ({ request, env, pa
         target: id,
         note: `Status is now ${body.status}.`,
       });
-      return corsJson(request, { ...read.value, ...(logged.ok ? {} : { auditFailed: logged.reason }) }, 200, etag(read.value));
+      return corsJson(request, { ...receivedPayoutView(read.value), ...(logged.ok ? {} : { auditFailed: logged.reason }) }, 200, etag(read.value));
     } catch (err) {
       const denied = conflict(request, err);
       if (denied) return denied;
@@ -122,7 +158,7 @@ export const onRequestPatch: PagesFunction<AgentEnv> = async ({ request, env, pa
       target: id,
       note: `Fields changed: ${Object.keys(patch).slice(0, 8).join(', ')}.`,
     });
-    return corsJson(request, { ...updated, ...(logged.ok ? {} : { auditFailed: logged.reason }) }, 200, etag(updated));
+    return corsJson(request, { ...receivedPayoutView(updated), ...(logged.ok ? {} : { auditFailed: logged.reason }) }, 200, etag(updated));
   } catch (err) {
     const denied = conflict(request, err);
     if (denied) return denied;

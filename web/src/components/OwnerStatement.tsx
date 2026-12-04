@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { usePreferenceTimes } from '../hooks/useArrivalWindows';
 import { formatCurrency, type Expense, type Reservation } from '../lib/api';
 import { loadDateBlocks } from '../lib/booked-nights';
+import { CHANNEL_PAYOUT_BASIS_NOTE } from '../lib/channel-payout';
 import { denverToday } from '../lib/market/dates';
 import { addMonths } from '../lib/months';
 import { aheadChannelsLine, aheadLine, gapLine, ownerAhead, type ClosedSpan } from '../lib/owner-ahead';
@@ -91,6 +92,7 @@ export function OwnerStatement({
         <p className="mt-2 max-w-2xl text-sm text-[var(--uml-muted)]">
           Ranch and River, after the {MANAGEMENT_FEE_LABEL} management fee, then half. The fee is {MANAGEMENT_FEE_LABEL} of rent after cleaning — not {MANAGEMENT_FEE_LABEL} of the guest payout — so it reads lower than a fifth of the revenue line. Lindon, household purchases, and construction bills are not on this page. The share itself cannot be edited.
         </p>
+        <p className="mt-2 text-sm text-[var(--uml-muted)]">{CHANNEL_PAYOUT_BASIS_NOTE}</p>
       </div>
       <div className="flex flex-wrap gap-2" data-bot="owner-controls">
         <button type="button" className="uml-nav" data-bot="owner-earlier" onClick={() => setAnchor((value) => addMonths(value, -1))}>

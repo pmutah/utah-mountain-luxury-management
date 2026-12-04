@@ -3,6 +3,7 @@ import type { InboxRow } from './booking-inbox';
 import type { CleanProgress } from './clean-progress';
 import type { LiveComp, LiveSnap } from './market/live';
 import type { PublicQuickSurvey, QuickSurveyAnswers, QuickSurveySubmission } from './quick-guest-survey';
+import type { ChannelPayout } from './channel-payout';
 
 function resolveApiUrl(): string {
   const raw = import.meta.env?.VITE_API_URL?.trim() ?? '';
@@ -105,8 +106,10 @@ export interface Reservation {
   propertyId: string;
   checkIn: string;
   checkOut: string;
-  /** Host net after Airbnb/VRBO taxes and fees. */
+  /** USD dollars. For channels, only amounts supported by the payout record are included. */
   payout: number;
+  channelPayout?: ChannelPayout;
+  channelPayoutPending?: boolean;
   /**
    * What the guest paid for this house, before tax, when it was known at booking time.
    *

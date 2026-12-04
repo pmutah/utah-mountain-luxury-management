@@ -93,6 +93,7 @@ const PROPERTY_ACCENT: Record<string, string> = {
   river: 'text-cyan-400',
   portfolio: 'text-white',
 };
+const PAYOUT_BASIS_NOTE = 'Revenue totals exclude unverified channel payouts.';
 
 function fmtNights(n: number): string {
   return `${n.toLocaleString()} ${n === 1 ? 'night' : 'nights'}`;
@@ -115,6 +116,7 @@ function reportSummaryText(report: PortfolioReportModel): string {
     `${APP_NAME} — ${reportPeriodLabel(report.period)} (${periodRangeLabel(report)})`,
     `Scope: ${report.totals.name} · ${reportOwnerLabel(report.ownerFilter)}`,
     `Revenue: ${formatCurrency(t.revenue)}`,
+    PAYOUT_BASIS_NOTE,
     `Net profit: ${formatCurrency(t.profit)}`,
     `Occupancy: ${fmtPct(t.occupancy)} · ${fmtNights(t.occupiedNights)} of ${t.availableNights.toLocaleString()} available`,
     `Stays: ${t.stayCount} · ADR ${formatCurrency(t.adr)} · Avg stay ${t.avgLos.toFixed(1)} nights`,
@@ -461,7 +463,7 @@ export function PortfolioReport({
             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{APP_NAME}</p>
             <h2 className="text-2xl font-black text-white mt-1">Management report</h2>
             <p className="text-xs text-slate-500 mt-2 max-w-xl">
-              Host-net payouts land in the check-in month. Occupied nights are split when a stay crosses months.
+              Host-net payouts count in the check-in month. {PAYOUT_BASIS_NOTE} Occupied nights are split when a stay crosses months.
               River House occupancy starts October 2026.
             </p>
             <p className="text-xs text-slate-400 font-bold mt-2">{periodRangeLabel(report)}</p>
@@ -765,7 +767,9 @@ export function PortfolioReport({
                       {/airbnb/i.test(r.source) ? 'Airbnb' : /vrbo/i.test(r.source) ? 'VRBO' : r.source}
                     </p>
                   </div>
-                  <p className="text-sm font-black text-white shrink-0">{formatCurrency(r.payout)}</p>
+                  <p className={`text-sm shrink-0 ${r.channelPayoutPending ? 'text-slate-400' : 'font-black text-white'}`}>
+                    {r.channelPayoutPending ? 'Not yet verified' : formatCurrency(r.payout)}
+                  </p>
                 </li>
               ))}
             </ul>

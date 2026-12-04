@@ -307,7 +307,7 @@ function monthPropertyMetrics(
     if (res.propertyId !== propertyId) continue;
     if (!res.checkIn.startsWith(month)) continue;
     const fee = cancellationIncomeOf(res);
-    if (fee <= 0) continue;
+    if (fee === 0) continue;
     revenue += fee;
     channels[channelLabel(res.source)].revenue += fee;
   }

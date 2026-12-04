@@ -2,6 +2,7 @@ import { APP_NAME } from './brand';
 import type { PortfolioData } from './api';
 import { formatCurrency, PROPERTIES } from './api';
 import { postsRevenue, revenueOf } from './cancellation-income';
+import { CHANNEL_PAYOUT_BASIS_NOTE } from './channel-payout';
 import { formatMonthLabel } from './months';
 import { visibleHouses } from './luxury';
 
@@ -26,7 +27,7 @@ export function portfolioToCsv(data: PortfolioData): string {
     }),
     `Total,${data.totalRevenue ?? houses.reduce((sum, house) => sum + data[house]!.revenue, 0)},${data.totalProfit ?? houses.reduce((sum, house) => sum + data[house]!.profit, 0)},,`,
     '',
-    'Guest,Property,Check-in,Check-out,Payout,Source,Status',
+    'Guest,Property,Check-in,Check-out,Payout,Source,Status,Payout status',
   ];
   /*
    * Only rows that post revenue, and the figure they actually earned.
@@ -40,8 +41,9 @@ export function portfolioToCsv(data: PortfolioData): string {
   for (const r of data.reservations.filter(
     (res) => houses.includes(res.propertyId as (typeof houses)[number]) && res.checkIn.startsWith(data.month) && postsRevenue(res),
   )) {
+    const pending = r.status !== 'cancelled' && r.channelPayoutPending;
     rows.push(
-      `"${r.guestName}",${PROPERTIES[r.propertyId]?.name ?? r.propertyId},${r.checkIn},${r.checkOut},${revenueOf(r)},${r.source},${r.status ?? 'confirmed'}`,
+      `"${r.guestName}",${PROPERTIES[r.propertyId]?.name ?? r.propertyId},${r.checkIn},${r.checkOut},${pending ? '' : revenueOf(r)},${r.source},${r.status ?? 'confirmed'},${pending ? 'Not yet verified' : 'Recorded'}`,
     );
   }
   return rows.join('\n');
@@ -54,6 +56,7 @@ export function portfolioSummaryText(data: PortfolioData): string {
   return [
     `${APP_NAME} — ${formatMonthLabel(data.month)}`,
     `Revenue: ${formatCurrency(rev)}`,
+    CHANNEL_PAYOUT_BASIS_NOTE,
     `Net profit: ${formatCurrency(profit)}`,
     ...houses.map((house) => {
       const metrics = data[house]!;

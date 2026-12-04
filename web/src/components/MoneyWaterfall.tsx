@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { formatCurrency, type Expense, type PortfolioData, type Reservation } from '../lib/api';
+import { CHANNEL_PAYOUT_BASIS_NOTE } from '../lib/channel-payout';
 import { MANAGEMENT_FEE_LABEL } from '../lib/owner-fee';
 import { formatWhole, hostPayout, waterfallBands, type HouseId } from '../lib/luxury';
 
@@ -27,7 +28,7 @@ export function MoneyWaterfall({ data, only }: { data: PortfolioData; only?: Hou
       <h2 className="font-display text-3xl mt-1">From host payout to partners</h2>
       <p className="text-sm text-[var(--uml-muted)] mt-2 max-w-xl">
         Ranch and River pay a {MANAGEMENT_FEE_LABEL} management fee to Brandon, then split what remains 50/50 with Todd.
-        Lindon stays with Brandon. Hover a ribbon for the dollars behind it.
+        Lindon stays with Brandon. {CHANNEL_PAYOUT_BASIS_NOTE}
       </p>
       <div className="mt-6 overflow-x-auto">
         <svg viewBox="0 0 640 280" className="w-full min-w-[520px]" role="img" aria-label="Owner distribution">
@@ -106,7 +107,7 @@ function WaterfallDrawer({ data, band, onClose }: { data: PortfolioData; band: s
         ))}
         {stays.map((stay: Reservation) => (
           <li key={stay.id}>
-            {stay.propertyId} · {stay.guestName} · {stay.checkIn} · {formatCurrency(stay.payout)}
+            {stay.propertyId} · {stay.guestName} · {stay.checkIn} · {stay.channelPayoutPending ? 'Payout not yet verified' : formatCurrency(stay.payout)}
           </li>
         ))}
         {expenses.length === 0 && stays.length === 0 ? <li>No matching row is in this month&apos;s books.</li> : null}

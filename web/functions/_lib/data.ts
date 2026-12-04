@@ -1,4 +1,5 @@
 import { cancellationIncomeOf } from '../../src/lib/cancellation-income';
+import { receivedPayoutView } from '../../src/lib/channel-payout';
 
 export const PROPERTIES = {
   ranch: {
@@ -151,9 +152,18 @@ export const RESERVATIONS = [
     propertyId: 'river',
     checkIn: '2026-12-10',
     checkOut: '2026-12-13',
-    payout: 5016,
+    payout: 4837.14,
     source: 'VRBO',
-    note: 'HA-W4X608 · 18 adults · first Riverhouse booking · booked as Melanie Jackson · estimated host payout $4,837.14',
+    confirmationCode: 'HA-W4X608',
+    channelPayout: {
+      platform: 'vrbo',
+      confirmationCode: 'HA-W4X608',
+      currency: 'USD',
+      amountCents: 483714,
+      source: 'host-verified',
+      verifiedOn: '2026-12-04',
+    } as const,
+    note: 'HA-W4X608 · 18 adults · first Riverhouse booking · booked as Melanie Jackson',
   },
   {
     id: 'rh-trisha',
@@ -211,7 +221,7 @@ export function calculateMetrics(
     status?: string;
     /** A cancellation fee the channel still paid. Never `payout` — see `cancellation-income.ts`. */
     cancellationIncome?: number;
-  }> = RESERVATIONS,
+  }> = RESERVATIONS.map((stay) => receivedPayoutView(stay)),
 ) {
   let revenue = 0;
   let occupied = 0;

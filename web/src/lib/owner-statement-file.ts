@@ -1,4 +1,5 @@
 import type { OwnerStatement } from './owner-statement';
+import { CHANNEL_PAYOUT_BASIS_NOTE } from './channel-payout';
 import { MANAGEMENT_FEE_LABEL } from './owner-fee';
 
 function money(value: number): string {
@@ -18,7 +19,7 @@ export function ownerStatementCsv(statement: OwnerStatement): string {
     'Owner,Todd Wilhite',
     `Period,${cell(statement.rangeLabel)}`,
     'Houses,Ranch and River',
-    `Note,"After the ${MANAGEMENT_FEE_LABEL} management fee, then half. Lindon, household purchases, and construction are not in this file. This file does not change the books."`,
+    `Note,"After the ${MANAGEMENT_FEE_LABEL} management fee, then half. Lindon, household purchases, and construction are not in this file. ${CHANNEL_PAYOUT_BASIS_NOTE} This file does not change the books."`,
     '',
     'Month,Ranch,River,Total',
     ...statement.months.map((row) => [cell(row.label), money(row.ranch), money(row.river), money(row.todd)].join(',')),

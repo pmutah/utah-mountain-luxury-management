@@ -6,6 +6,7 @@ import {
   type GuestSurveyRecord,
   type Reservation,
 } from '../lib/api';
+import { ChannelPayoutImport } from './ChannelPayoutImport';
 import { GuestDossier } from './GuestDossier';
 import { GuestDossierPage } from './GuestDossierPage';
 import { GuestAppEditor } from './GuestAppEditor';
@@ -24,7 +25,9 @@ import { loadBookedNights } from '../lib/booked-nights';
 import { guestLinkNote, guestListUnreadable, guestListUnreadNote, guestMailUnreadLine } from '../lib/guest-list';
 import { denverToday } from '../lib/market/dates';
 import { paymentLedger, outstandingBookings, isDirectSource } from '../lib/payment-ledger';
+import { usesChannelPayout } from '../lib/channel-payout';
 import { guestDossierHash } from '../lib/bot-nav';
+import { useViewer } from '../lib/platform/viewer';
 import type { HouseId } from '../lib/market/types';
 
 type HouseFilter = 'all' | 'ranch' | 'lindon' | 'river';
@@ -74,10 +77,13 @@ function houseSearchHaystack(stay: Reservation): string {
 export function GuestsPanel({
   guestId,
   onToast,
+  onPayoutsChanged,
 }: {
   guestId?: string;
   onToast: (msg: string, kind?: 'success' | 'error' | 'info') => void;
+  onPayoutsChanged?: () => void | Promise<void>;
 }) {
+  const viewer = useViewer();
   const [loading, setLoading] = useState(true);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [surveys, setSurveys] = useState<GuestSurveyRecord[]>([]);
@@ -162,7 +168,8 @@ export function GuestsPanel({
 
   async function removeStay(stay: Reservation) {
     const property = PROPERTIES[stay.propertyId]?.name ?? stay.propertyId;
-    const label = `${stay.guestName} · ${stay.source} · ${property} · ${stay.checkIn}–${stay.checkOut} (${formatCurrency(stay.payout)})`;
+    const payout = stay.channelPayoutPending ? 'Payout not yet verified' : formatCurrency(stay.payout);
+    const label = `${stay.guestName} · ${stay.source} · ${property} · ${stay.checkIn}–${stay.checkOut} (${payout})`;
     if (!window.confirm(`Delete this stay?\n\n${label}\n\nThis removes it from the board.`)) return;
     setBusyId(stay.id);
     try {
@@ -248,7 +255,7 @@ export function GuestsPanel({
     }
   }
 
-  if (guestId) return <GuestDossierPage key={guestId} reservationId={guestId} />;
+  if (guestId) return <GuestDossierPage key={guestId} reservationId={guestId} onPayoutsChanged={onPayoutsChanged} />;
 
   if (loading && reservations.length === 0) {
     return <p className="text-slate-500 text-sm">Loading stays…</p>;
@@ -347,6 +354,11 @@ export function GuestsPanel({
         </p>
       </section>
       <GuestLinkBackfill />
+      {viewer.role === 'admin' && !viewer.readOnly && (
+        <ChannelPayoutImport onApplied={async () => {
+          await Promise.all([load(), onPayoutsChanged?.()]);
+        }} />
+      )}
       <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 text-sm text-slate-400">
         {listUnreadable ? (
           <p className="mt-3 text-slate-300" data-bot="guests-mail-unread">
@@ -495,10 +507,9 @@ export function GuestsPanel({
               <div className="text-right">
                 <p className="text-xs font-black uppercase text-cyan-400">{statusLabel(stay, survey)}</p>
                 {/*
-                  The payout alone read as a bare figure, so a host could not tell whether it was the
-                  guest price or their own cut. Where the guest total was recorded, both are named.
+                  Keep the guest price and balance for direct bookings. For Airbnb and Vrbo, show only host payout.
                 */}
-                {typeof stay.guestTotal === 'number' && stay.guestTotal > 0 ? (
+                {!usesChannelPayout(stay.source) && typeof stay.guestTotal === 'number' && stay.guestTotal > 0 ? (
                   <>
                     <p className="text-xs text-slate-500" data-bot="stay-guest-total">
                       Guest {formatCurrency(stay.guestTotal)}
@@ -534,7 +545,7 @@ export function GuestsPanel({
                   </>
                 ) : (
                   <p className="text-xs text-slate-500" data-bot="stay-payout">
-                    {formatCurrency(stay.payout)} host net
+                    {stay.channelPayoutPending ? 'Payout not yet verified' : `${formatCurrency(stay.payout)} ${stay.channelPayout ? 'host payout received' : 'host net'}`}
                   </p>
                 )}
               </div>

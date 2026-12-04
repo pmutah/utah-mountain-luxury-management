@@ -32,7 +32,16 @@ function envWith(store: Store): AgentEnv {
 }
 
 async function profitSummary() {
-  const { result } = await executeAgentTool(envWith(new Map()), 'manage_finances', {
+  const reservations = [{
+    id: 'test-ranch-payout', guestName: 'Test guest', propertyId: 'ranch',
+    checkIn: '2026-03-16', checkOut: '2026-03-21', source: 'Airbnb', status: 'confirmed',
+    confirmationCode: 'HMTESTONLY', payout: 90000,
+    channelPayout: {
+      platform: 'airbnb', confirmationCode: 'HMTESTONLY', currency: 'USD',
+      amountCents: 9000000, source: 'host-verified', verifiedOn: '2026-03-18',
+    },
+  }];
+  const { result } = await executeAgentTool(envWith(new Map([['reservations', JSON.stringify(reservations)]])), 'manage_finances', {
     action: 'get_profit_summary',
     startMonth: '2026-01',
     endMonth: '2026-11',
@@ -73,10 +82,8 @@ test('the profit summary states whose profit it is', async () => {
 
 test('the house profit and the revenue are both house figures, and profit is not the revenue', async () => {
   /*
-   * These are deliberately relational, not hardcoded. With no KV this test runs against the seed
-   * ledger, which holds different totals from production (seed Ranch revenue is $88,234.94, production
-   * is $70,067.77). The first version pinned the production numbers and failed here for that reason —
-   * a test that only passes with the live store is testing the store, not the code.
+   * Legacy seed figures are not receipt evidence. The test supplies a verified booking to
+   * exercise both the payout path and the calculation without relying on production data.
    *
    * What must hold in either dataset: profit is a real subtraction from revenue, and it is the house
    * figure rather than a partner share.
@@ -84,7 +91,7 @@ test('the house profit and the revenue are both house figures, and profit is not
   const result = await profitSummary();
   const ranch = result.byProperty.ranch!;
 
-  assert.ok(ranch.revenue > 0, 'the seed ledger produced no Ranch revenue');
+  assert.equal(ranch.revenue, 90000, 'the verified payout was omitted or estimates were included');
   assert.notEqual(
     Math.round(ranch.profit * 100) / 100,
     Math.round(ranch.revenue * 100) / 100,

@@ -298,11 +298,11 @@ export function buildTaxYearPacket(input: {
       });
     }
 
-    // Cancellation fees paid out in this tax year
+    // Net cancellation proceeds or refunds attributed to this tax year.
     for (const row of reservations) {
       if (row.propertyId !== propertyId || !row.checkIn.startsWith(yearPrefix)) continue;
       const fee = cancellationIncomeOf(row);
-      if (fee > 0) {
+      if (fee !== 0) {
         lines.line3_rents = cents(lines.line3_rents + fee);
       }
     }

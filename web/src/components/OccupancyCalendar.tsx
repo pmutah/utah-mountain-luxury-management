@@ -1,5 +1,7 @@
 import { formatCurrency, PROPERTIES, type Reservation } from '../lib/api';
+import { guestDossierHash } from '../lib/bot-nav';
 import { postsRevenue, revenueOf } from '../lib/cancellation-income';
+import { payoutPlatform } from '../lib/channel-payout';
 import { currentDayIso } from '../lib/months';
 
 function nightsBetween(checkIn: string, checkOut: string): number {
@@ -57,14 +59,15 @@ function occupyingNights(res: Reservation, yearMonth: string): Set<number> {
 function StayCard({ res }: { res: Reservation }) {
   const nights = nightsBetween(res.checkIn, res.checkOut);
   const source = sourceLabel(res.source);
+  const payout = res.channelPayoutPending ? 'Not yet verified' : formatCurrency(res.payout);
   return (
     <div
       className="mt-0.5 rounded-md bg-black/25 backdrop-blur-[2px] px-1 py-0.5 text-left leading-tight"
-      title={`${res.guestName} · ${nights} night${nights === 1 ? '' : 's'} · ${formatCurrency(res.payout)} · ${source}`}
+      title={`${res.guestName} · ${nights} night${nights === 1 ? '' : 's'} · ${payout} · ${source}`}
     >
       <p className="text-[9px] sm:text-[10px] font-black text-white truncate">{res.guestName}</p>
       <p className="text-[8px] sm:text-[9px] font-bold text-white/95 tabular-nums">
-        {res.payout > 0 ? formatCurrency(res.payout) : 'TBD'}
+        {res.channelPayoutPending || res.channelPayout || res.payout > 0 ? payout : 'TBD'}
       </p>
       <p className="text-[8px] font-bold text-white/80">
         {nights} {nights === 1 ? 'night' : 'nights'}
@@ -126,7 +129,7 @@ export function OccupancyCalendar({
           <p className="text-[10px] text-slate-500 font-bold mt-1">{PROPERTIES[propertyId]?.name}</p>
         </div>
         <p className="text-[9px] text-slate-500 font-bold uppercase tracking-wide">
-          Check-in shows guest and host-net after taxes and fees
+          Check-in shows guest and host net. Channel payouts appear once verified.
         </p>
       </div>
       <div className="p-3 sm:p-4">
@@ -209,9 +212,8 @@ export function RevenueLog({
   /*
    * A cancelled stay normally has no row here: the guest never arrived, so there is no money to show.
    *
-   * The exception is a cancellation the channel still paid a fee for. That money landed, so the row appears — but
-   * it is labelled a cancellation fee and reads its figure from `cancellationIncome`, never from `payout`, so a host
-   * can see at a glance that this is a fee and not a stay that happened.
+   * A cancellation with a paid fee or a verified net refund belongs here, but it does not count as a stay.
+   * `revenueOf` keeps that figure separate from the booked stay's payout.
    */
   const list = reservations.filter(
     (r) => r.propertyId === propertyId && r.checkIn.startsWith(month) && postsRevenue(r),
@@ -226,7 +228,11 @@ export function RevenueLog({
       {list.map((res) => {
         const nights = nightsBetween(res.checkIn, res.checkOut);
         const cancelled = res.status === 'cancelled';
+        const payoutPending = !cancelled && res.channelPayoutPending;
+        const payoutVerified = !res.channelPayoutPending && Boolean(res.channelPayout);
         const earned = revenueOf(res);
+        const payout = payoutPending ? 'Not yet verified' : payoutVerified || earned > 0 ? formatCurrency(earned) : 'TBD';
+        const canOpenPayoutDossier = !cancelled && payoutPlatform(res.source) && (payoutPending || payoutVerified);
         return (
           <div
             key={res.id}
@@ -235,7 +241,11 @@ export function RevenueLog({
             className="flex justify-between items-center p-4 bg-slate-950/50 rounded-2xl border border-slate-800/50"
           >
             <div className="min-w-0">
-              <p className="font-black text-sm text-white truncate">{res.guestName}</p>
+              {canOpenPayoutDossier ? (
+                <a className="block font-black text-sm text-white truncate underline underline-offset-2" href={guestDossierHash(res.id)}>{res.guestName}</a>
+              ) : (
+                <p className="font-black text-sm text-white truncate">{res.guestName}</p>
+              )}
               <p className="text-[9px] text-slate-500 font-bold uppercase tracking-tighter">
                 {res.checkIn.slice(5)} to {res.checkOut.slice(5)} · {nights}{' '}
                 {nights === 1 ? 'night' : 'nights'} · {sourceLabel(res.source)}
@@ -244,10 +254,10 @@ export function RevenueLog({
             </div>
             <div className="text-right shrink-0 ml-2">
               <p className="font-black text-sm text-slate-300">
-                {earned > 0 ? formatCurrency(earned) : 'TBD'}
+                {payout}
               </p>
               <p className="text-[8px] text-slate-600 font-bold uppercase">
-                {cancelled ? 'Cancellation fee' : 'Host-net'}
+                {cancelled ? earned < 0 ? 'Cancellation refund' : 'Cancellation fee' : 'Host-net'}
               </p>
             </div>
           </div>
