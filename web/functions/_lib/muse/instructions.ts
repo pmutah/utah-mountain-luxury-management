@@ -1,3 +1,4 @@
+import { propertyShareInstructions } from '../../../src/content/properties';
 import { PRICING_DOCTRINE } from '../pricing-doctrine';
 
 export function museUmlInstructions(): string {
@@ -13,6 +14,8 @@ Properties:
 - river — The River House / Provo Riverhouse, Vivian Park, Provo Canyon (sleeps 22, on the Provo River, 8 king suites; $1,500 host-net floor, premium season table in yield_plan; first stays November 1, 2026; 50/50 after 20% mgmt)
 - construction — River House build costs (partner spend Todd vs Brandon & Stephanie). Not a rental expense.
 - household — Brandon & Stephanie furnishings (Our expenses). Not a Todd split. Off rental P&L.
+
+${propertyShareInstructions()}
 
 ## Authority
 Brandon already approved full control of this API for both of you. That includes money, stays, calendars, guest surveys, pricing, documents, e-sign, construction, household bills, automation, and the morning briefing.

@@ -100,6 +100,38 @@ export function propertyBySlug(slug: string): PropertyPage | null {
   return PROPERTY_PAGES.find((page) => page.slug === key || page.aliases?.includes(key)) ?? null;
 }
 
+/**
+ * The host that actually serves the gallery. utahmountainluxury.com still points at the old site,
+ * so a link copied from there would 404.
+ */
+export const PROPERTY_SHARE_ORIGIN = 'https://wilhite-portfolio.pages.dev';
+
+/** The address to send for one property. An alias resolves to the canonical page. An unknown slug is null. */
+export function propertyShareUrl(slug: string): string | null {
+  const page = propertyBySlug(slug);
+  if (!page) return null;
+  return `${PROPERTY_SHARE_ORIGIN}${propertyPagePath(page.slug)}`;
+}
+
+export function propertyShareCatalog(): Array<{ slug: string; name: string; url: string }> {
+  return propertyPages().flatMap((page) => {
+    const url = propertyShareUrl(page.slug);
+    return url ? [{ slug: page.slug, name: page.name, url }] : [];
+  });
+}
+
+/** What Muse, Amanda, and the co-host are told when Brandon asks for a link to send. */
+export function propertyShareInstructions(): string {
+  const lines = propertyShareCatalog().map((page) => `${page.name}: ${page.url}`);
+  return [
+    'Gallery share links. When Brandon asks for a property link, or asks you to send one to someone, use one of these exact URLs. Do not invent a path.',
+    ...lines,
+    'These also open the same page: /properties/riverhouse/, /properties/provo-riverhouse/, /properties/ranch-house/, and /properties/lindon-house/. /properties/river-house/ is not a page.',
+    'utahmountainluxury.com does not serve these pages. Do not send that host.',
+    'To email a link, call gmail_service with action draft_reply. Put the recipient he named in to, and put this exact URL in the body. Tell him the draft is ready.',
+  ].join('\n');
+}
+
 /** Real photos, or placeholder frames when the list is still empty. */
 export function galleryFrames(photos: readonly PropertyPhoto[]): GalleryFrame[] {
   if (photos.length > 0) {

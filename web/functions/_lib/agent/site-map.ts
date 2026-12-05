@@ -1,4 +1,10 @@
+import { propertyShareCatalog } from '../../../src/content/properties';
+
 /** Machine-readable dashboard map for browser agents (Grok / Cursor). */
+
+const propertyShareLine = propertyShareCatalog()
+  .map((page) => `${page.name} ${page.url}`)
+  .join('. ');
 
 export const AGENT_SITE_MAP = {
   name: 'Utah Mountain Luxury Management',
@@ -92,7 +98,7 @@ export const AGENT_SITE_MAP = {
     publicHouses:
       'GET /houses and /houses/river|ranch|lindon — the public guest site: a self-hosted photo gallery, room-by-room bed cards, a level diagram, amenities, and a sticky booking card that quotes and takes a request on the page. Every photo is labeled; the River House pictures are architectural renderings. Each house publishes its bedroom sentence. A house switcher keeps the chosen stay. A held night is drawn as unavailable. No door codes, no card. A group larger than the River House links to the two-house quote, which does not hold dates.',
     publicPropertyPages:
-      'GET /properties and /properties/:slug — one gallery page per property: photos, a short description, and Book Now, which opens that property\'s calendar and request form. Add a property in web/src/content/properties.ts. POST /api/book saves the request when the entry names a house. Nothing is charged. No door code.',
+      `GET /properties and /properties/:slug — one gallery page per property: photos, a short description, and Book Now, which opens that property's calendar and request form. Send a guest one of these exact links: ${propertyShareLine}. Aliases /properties/riverhouse/, /properties/provo-riverhouse/, /properties/ranch-house/, and /properties/lindon-house/ open the same pages. /properties/river-house/ is not a page. utahmountainluxury.com does not serve these pages. Add a property in web/src/content/properties.ts. POST /api/book saves the request when the entry names a house. Nothing is charged. No door code. Tool property_share_links returns the same URLs.`,
     publicBook:
       'GET /book — the same visual listing as /houses/:house/, addressed by the link every shared quote uses. `?house=` picks the house (River when absent) and `in`, `out`, `guests`, `children`, `addons`, `arrive`, `leave`, and `event` reopen the quote. GET /api/book/availability returns booked nights, closed nights, held nights, and host-approved guest prices with no guest names, cached for a minute in the isolate and marked `public, max-age=30` so a page view does not cost six KV reads. POST /api/book saves a request, holds both houses it names for 30 minutes, and emails the team plus a receipt to the guest. A second guest is refused those nights with 409 and held:true. It does not charge a card. The receipt carries the guest their own /request/:token link.',
     guestRequest:

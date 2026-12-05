@@ -5,6 +5,7 @@ import { parseConstructionStage } from '../construction/types';
 import { loadExtraCleaningFees } from '../kv';
 import { kvGet, storageReadPaused } from '../kv-json';
 import { authCookieHeader } from '../auth';
+import { propertyShareCatalog } from '../../../src/content/properties';
 import { occupiedNights } from '../../../src/lib/availability';
 import { CHANNEL_PAYOUT_BASIS_NOTE, receivedPayoutView } from '../../../src/lib/channel-payout';
 import { guardNight } from '../market/rate-engine';
@@ -89,6 +90,24 @@ export async function executeAgentTool(
     case 'shared_work': {
       const result = await applySharedWork(env, actor, args);
       return { result, step: { tool: name, action, summary: String(result.summary ?? result.error ?? 'Shared work') } };
+    }
+    case 'property_share_links': {
+      const house = typeof args.house === 'string' ? args.house : '';
+      const links = propertyShareCatalog();
+      const one = house ? links.find((page) => page.slug === house) : undefined;
+      if (house && !one) {
+        return {
+          result: { error: 'house must be river, ranch, or lindon' },
+          step: { tool: name, action: house, summary: 'Unknown house' },
+        };
+      }
+      const result = one
+        ? { ...one, send: false }
+        : { links, send: false };
+      return {
+        result,
+        step: { tool: name, action: house || 'list', summary: one?.url ?? links.map((page) => page.url).join(' ') },
+      };
     }
     default:
       return {

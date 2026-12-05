@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { APP_NAME } from '../lib/brand';
+import { propertyPages } from '../content/properties';
 import type { DashboardTab, ReportView, RiverView } from '../lib/bot-nav';
 import { formatMonthLabel, addMonths } from '../lib/months';
 import { BrandMark } from './BrandMark';
+import { CopyPropertyButton } from './CopyPropertyLink';
 
 const SCREEN_LABELS: Record<DashboardTab, string> = {
   portfolio: 'Overview',
@@ -29,6 +31,7 @@ export function Header({
   riverView,
   onMonthChange,
   onQuickCapture,
+  hideLindon = false,
 }: {
   month: string;
   activeTab?: DashboardTab;
@@ -36,9 +39,13 @@ export function Header({
   riverView?: RiverView;
   onMonthChange: (m: string) => void;
   onQuickCapture?: () => void;
+  /** An owner session does not get the Lindon link. */
+  hideLindon?: boolean;
 }) {
   const [askOpen, setAskOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const askRef = useRef<HTMLDivElement>(null);
+  const shareRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!askOpen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -59,6 +66,23 @@ export function Header({
       document.removeEventListener('mousedown', onPointer);
     };
   }, [askOpen]);
+  useEffect(() => {
+    if (!shareOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShareOpen(false);
+    };
+    const onPointer = (event: MouseEvent) => {
+      const target = event.target;
+      if (target instanceof Node && shareRef.current?.contains(target)) return;
+      setShareOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onPointer);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onPointer);
+    };
+  }, [shareOpen]);
   // Keyboard `[` and `]` step months when no form field has focus.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -149,6 +173,36 @@ export function Header({
           >
             ›
           </button>
+          <div className="relative" ref={shareRef}>
+            <button
+              type="button"
+              data-bot="share-links"
+              className="uml-kicker inline-flex items-center gap-1 rounded-full border border-[var(--uml-gold)] px-3 py-2 text-[var(--uml-gold)]"
+              aria-expanded={shareOpen}
+              aria-haspopup="menu"
+              onClick={() => setShareOpen((open) => !open)}
+            >
+              Copy link
+            </button>
+            {shareOpen ? (
+              <div
+                role="menu"
+                className="absolute right-0 z-20 mt-2 flex w-56 flex-col gap-1 rounded-2xl border border-[var(--uml-line)] bg-[var(--uml-bg)] p-2 shadow-xl"
+              >
+                {propertyPages()
+                  .filter((page) => !(hideLindon && page.slug === 'lindon'))
+                  .map((page) => (
+                    <CopyPropertyButton
+                      key={page.slug}
+                      slug={page.slug}
+                      label={page.name}
+                      bot={`copy-share-${page.slug}`}
+                      className="uml-side w-full"
+                    />
+                  ))}
+              </div>
+            ) : null}
+          </div>
           <a
             href="/houses/"
             target="_blank"

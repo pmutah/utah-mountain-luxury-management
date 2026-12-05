@@ -285,6 +285,7 @@ function Dashboard() {
           riverView={riverView}
           onMonthChange={setCurrentMonth}
           onQuickCapture={() => window.dispatchEvent(new CustomEvent('uml:quick-capture'))}
+          hideLindon={hideLindon}
         />
 
         {activeTab === 'river' && (

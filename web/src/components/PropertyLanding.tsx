@@ -20,6 +20,7 @@ import {
   propertyPages,
   type PropertyPage,
 } from '../content/properties';
+import { CopyPropertyButton } from './CopyPropertyLink';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const GUEST_EMAIL = 'utahmountainluxury@gmail.com';
@@ -58,7 +59,12 @@ function PropertyLinks() {
           <a href={propertyPagePath(page.slug)} className="font-display text-3xl text-[var(--uml-ink)]">
             {page.name}
           </a>
-          <p className="mt-1 text-sm text-[var(--uml-muted)]">{propertyPagePath(page.slug)}</p>
+          <CopyPropertyButton
+            slug={page.slug}
+            label="Copy link"
+            bot={`property-copy-${page.slug}`}
+            className="mt-3 inline-flex h-11 items-center rounded-full border border-[var(--uml-line)] px-4 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--uml-gold)]"
+          />
         </li>
       ))}
     </ul>
@@ -120,6 +126,12 @@ function PropertyView({ page, slug }: { page: PropertyPage; slug: string }) {
     <main className="min-h-screen" style={PAGE_STYLE} data-bot="property-landing" data-property={page.slug}>
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[var(--uml-line)] bg-[#07110f]/90 px-4 py-3 backdrop-blur">
         <p className="min-w-0 flex-1 truncate font-display text-2xl sm:text-3xl">{page.name}</p>
+        <CopyPropertyButton
+          slug={page.slug}
+          label="Copy link"
+          bot="property-copy-link"
+          className="inline-flex h-12 shrink-0 items-center rounded-full border border-[var(--uml-line)] px-4 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--uml-gold)]"
+        />
         <a
           href="#book"
           onClick={openBooking}
