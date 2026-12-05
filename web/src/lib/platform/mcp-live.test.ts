@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { onRequestGet as mcpGet, onRequestPost as mcpPost } from '../../../functions/api/mcp/index.ts';
 import { signSession } from '../../../functions/_lib/email-session.ts';
+import { addDays, denverToday } from '../market/dates.ts';
 
 const PASSWORD = 'pw';
 const ADMIN_COOKIE = `wpm_auth=${btoa(`wpm:${PASSWORD}`).replace(/=+$/, '')}`;
@@ -92,7 +93,35 @@ test('POST /api/mcp speaks JSON-RPC 2.0 initialize, tools/list, and tools/call a
   assert.equal(callBody.result.structuredContent.send, false);
 });
 
+/**
+ * A three-night stay both houses can still quote. The seed calendar and the Ranch booking in this
+ * test occupy fixed dates, and a check-in before today is refused, so the window walks forward from
+ * two days out until it misses all of those.
+ */
+function openStay(): { checkIn: string; checkOut: string } {
+  const blocked: Array<[string, string]> = [
+    ['2026-12-10', '2026-12-13'],
+    ['2026-12-18', '2026-12-21'],
+    ['2026-12-19', '2027-01-04'],
+    ['2026-12-23', '2026-12-26'],
+    ['2026-12-28', '2027-01-02'],
+    ['2026-12-30', '2027-01-03'],
+    ['2027-02-05', '2027-02-08'],
+    ['2027-06-12', '2027-06-19'],
+    ['2027-07-15', '2027-07-18'],
+  ];
+  let checkIn = addDays(denverToday(), 2);
+  for (let i = 0; i < 400; i += 1) {
+    const checkOut = addDays(checkIn, 3);
+    const hits = blocked.some(([start, end]) => checkIn < end && checkOut > start);
+    if (!hits) return { checkIn, checkOut };
+    checkIn = addDays(checkIn, 1);
+  }
+  throw new Error('no open three-night window in the next year');
+}
+
 test('quote_stay prices single-house and 30-guest two-house compound stays against live reservations', async () => {
+  const open = openStay();
   const env = {
     DASHBOARD_PASSWORD: PASSWORD,
     SETTINGS: fakeKv({
@@ -118,7 +147,7 @@ test('quote_stay prices single-house and 30-guest two-house compound stays again
       headers: { Cookie: ADMIN_COOKIE, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: 'quote_stay',
-        arguments: { house: 'river', checkIn: '2026-12-04', checkOut: '2026-12-07', guests: 10 },
+        arguments: { house: 'river', checkIn: open.checkIn, checkOut: open.checkOut, guests: 10 },
       }),
     }),
     env,
@@ -136,14 +165,14 @@ test('quote_stay prices single-house and 30-guest two-house compound stays again
   assert.equal(openBody.holdsDates, false);
   assert.equal(openBody.chargesCard, false);
 
-  // 30-guest two-house compound on Dec 4–7 (both open) vs Dec 10–13 (Ranch booked!)
+  // 30 guests need both houses. The February Ranch booking below is the one that must refuse.
   const openBoth = await mcpPost({
     request: new Request('https://x/api/mcp', {
       method: 'POST',
       headers: { Cookie: ADMIN_COOKIE, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: 'quote_stay',
-        arguments: { house: 'river', checkIn: '2026-12-04', checkOut: '2026-12-07', guests: 30 },
+        arguments: { house: 'river', checkIn: open.checkIn, checkOut: open.checkOut, guests: 30 },
       }),
     }),
     env,
