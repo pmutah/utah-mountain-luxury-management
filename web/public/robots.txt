@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /llms.txt
 Allow: /houses/
+Allow: /properties/
 Allow: /book/
 Allow: /api/agent/map
 Disallow: /api/

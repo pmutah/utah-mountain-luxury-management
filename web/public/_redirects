@@ -4,3 +4,5 @@
 /book/* /index.html 200
 /houses /houses/ 301
 /houses/* /index.html 200
+/properties /properties/ 301
+/properties/* /index.html 200
