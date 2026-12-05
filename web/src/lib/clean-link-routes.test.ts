@@ -129,8 +129,8 @@ test('a same-day turn is marked in the list', async () => {
   store.set(
     'reservations',
     JSON.stringify([
-      { id: 'a', guestName: 'One', propertyId: 'ranch', checkIn: '2026-11-10', checkOut: '2026-11-14', payout: 1, source: 'Airbnb', status: 'confirmed' },
-      { id: 'b', guestName: 'Two', propertyId: 'ranch', checkIn: '2026-11-14', checkOut: '2026-11-18', payout: 1, source: 'Airbnb', status: 'confirmed' },
+      { id: 'a', guestName: 'One', propertyId: 'ranch', checkIn: denverDay(1), checkOut: denverDay(3), payout: 1, source: 'Airbnb', status: 'confirmed' },
+      { id: 'b', guestName: 'Two', propertyId: 'ranch', checkIn: denverDay(3), checkOut: denverDay(6), payout: 1, source: 'Airbnb', status: 'confirmed' },
     ]),
   );
   const env = { SETTINGS: fakeKv(store), DASHBOARD_PASSWORD: PASSWORD };
@@ -151,7 +151,7 @@ test('a same-day turn is marked in the list', async () => {
     params: { token },
   });
   const body = (await opened.json()) as { jobs: Array<{ checkout: string; sameDay: boolean; steps: string[] }> };
-  const turn = body.jobs.find((row) => row.checkout === '2026-11-14');
+  const turn = body.jobs.find((row) => row.checkout === denverDay(3));
   assert.ok(turn);
   assert.equal(turn.sameDay, true);
   assert.match(turn.steps[0] ?? '', /Same-day turn/);
