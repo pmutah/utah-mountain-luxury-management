@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { loadQuoteCalendar } from '../lib/booked-nights';
-import { captureCampaignAttribution } from '../lib/campaign-attribution';
 import { denverToday } from '../lib/market/dates';
+import { useTurnstile } from '../lib/platform/useTurnstile';
 import type { YearPace } from '../lib/market/fill';
 import type { QuotedSheetNight } from '../lib/market/rate-sheet';
 import type { HouseId } from '../lib/market/types';
@@ -241,15 +241,12 @@ function PropertyBook({ page }: { page: PropertyPage }) {
   const [line, setLine] = useState('');
   const [statusPath, setStatusPath] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const bot = useTurnstile('book_request');
   const [calendar, setCalendar] = useState<'loading' | 'live' | 'off'>(house ? 'loading' : 'off');
   const [taken, setTaken] = useState<string[]>([]);
   const [blocked, setBlocked] = useState<string[]>([]);
   const [pace, setPace] = useState<YearPace>('unknown');
   const [sheet, setSheet] = useState<QuotedSheetNight[]>([]);
-
-  useEffect(() => {
-    captureCampaignAttribution();
-  }, []);
 
   useEffect(() => {
     if (!house) return;
@@ -312,7 +309,7 @@ function PropertyBook({ page }: { page: PropertyPage }) {
         checkOut,
         note: note.trim(),
         ...(party ? { guests: party } : {}),
-        attribution: captureCampaignAttribution(),
+        ...(bot.enforced && bot.token ? { turnstileToken: bot.token } : {}),
       }),
     }).catch(() => null);
     setSending(false);
@@ -322,6 +319,7 @@ function PropertyBook({ page }: { page: PropertyPage }) {
       return;
     }
     if (!response.ok) {
+      if (bot.enforced) bot.reset();
       setLine(body.error ?? 'That request was not saved. Nothing was charged.');
       return;
     }
@@ -404,9 +402,19 @@ function PropertyBook({ page }: { page: PropertyPage }) {
               data-bot="property-note"
             />
           </label>
+          {bot.enforced && (
+            <div data-bot="property-bot-check">
+              <div ref={bot.host} data-bot="property-bot-widget" />
+              {bot.failed && (
+                <p className="text-sm text-red-300" data-bot="property-bot-failed">
+                  The bot check could not load. Reload the page to try again.
+                </p>
+              )}
+            </div>
+          )}
           <button
             type="submit"
-            disabled={sending}
+            disabled={sending || (bot.enforced && !bot.token)}
             className="inline-flex h-14 w-full items-center justify-center rounded-full bg-[var(--uml-gold)] text-sm font-semibold uppercase tracking-[0.18em] text-[var(--uml-gold-ink)] disabled:opacity-60"
             data-bot="property-request"
           >
