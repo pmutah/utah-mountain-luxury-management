@@ -77,5 +77,5 @@ export const RIVER_SHARE_PHOTOS: RiverSharePhoto[] = [
 /** The Riverhouse uses the Airbnb set. Ranch and Lindon keep the gallery already on the house page. */
 export function sharePhotos(house: HouseId): RiverSharePhoto[] {
   if (house === 'river') return RIVER_SHARE_PHOTOS;
-  return houseGallery(house).map((photo) => ({ src: photo.src, alt: photo.alt, caption: photo.caption }));
+  return houseGallery(house).map((photo) => ({ src: photo.src, alt: photo.caption, caption: photo.caption }));
 }
