@@ -11,7 +11,9 @@
  * That is invisible from source, invisible from the test suite, and invisible from a production check —
  * production was healthy the whole time. So it needs its own check.
  *
- * Read-only. Needs `git` and nothing else, so it can run in CI before a deploy.
+ * Read-only. The branch being deployed must not be behind origin/main. Other local
+ * branches are reported and do not block the deploy: a diverged work checkout used to
+ * make every production deploy fail even when main itself was current.
  *
  *   node scripts/check-branches.mjs
  *   node scripts/check-branches.mjs --max=2
@@ -40,32 +42,51 @@ try {
   process.exit(1);
 }
 
-const problems = [];
+const head = git(['rev-parse', '--abbrev-ref', 'HEAD']);
+let headBehind = 0;
+try {
+  headBehind = Number(git(['rev-list', '--count', `HEAD..origin/${SHIPPING}`]));
+} catch {
+  try {
+    headBehind = Number(git(['rev-list', '--count', `HEAD..${SHIPPING}`]));
+  } catch {
+    headBehind = 0;
+  }
+}
+
+/*
+ * Only the branch about to deploy can stop the deploy. Other local branches are often
+ * diverged work checkouts; failing the whole deploy because one of them is behind meant a
+ * current `main` could not ship. They are still named, because a preview alias of an old
+ * branch can keep serving old code against live data.
+ */
+const stale = [];
 for (const branch of branches) {
-  if (branch === SHIPPING) continue;
+  if (branch === head || branch === SHIPPING) continue;
   let behind;
   try {
-    behind = Number(git(['rev-list', '--count', `${branch}..${SHIPPING}`]));
+    behind = Number(git(['rev-list', '--count', `${branch}..origin/${SHIPPING}`]));
   } catch {
-    // No common ancestor is a different problem, and not this check's business.
-    continue;
+    try {
+      behind = Number(git(['rev-list', '--count', `${branch}..${SHIPPING}`]));
+    } catch {
+      continue;
+    }
   }
-  if (behind > MAX) {
-    problems.push(`${branch} is ${behind} commit${behind === 1 ? '' : 's'} behind ${SHIPPING}`);
-  }
+  if (behind > MAX) stale.push(`${branch} is ${behind} commit${behind === 1 ? '' : 's'} behind ${SHIPPING}`);
 }
 
-if (problems.length === 0) {
-  console.log(
-    `Every branch is within ${MAX} commit${MAX === 1 ? '' : 's'} of ${SHIPPING}, so no alias can be serving stale code.`,
-  );
-  process.exit(0);
+if (stale.length > 0) {
+  console.log('Other local branches are behind main. A preview alias for one can still be old:');
+  for (const line of stale) console.log(`  - ${line}`);
+  console.log('');
 }
 
-console.error('A branch that is behind can still be a live preview running old code:');
-for (const line of problems) console.error(`  - ${line}`);
-console.error('');
-console.error('Fast-forward it, and deploy it if a preview alias exists for it:');
-console.error(`  git checkout <branch> && git merge --ff-only ${SHIPPING} && git push`);
-console.error('  npx wrangler pages deploy dist --project-name wilhite-portfolio --branch <branch>');
-process.exit(1);
+if (headBehind > MAX) {
+  console.error(`${head} is ${headBehind} commit${headBehind === 1 ? '' : 's'} behind origin/${SHIPPING}.`);
+  console.error('Update it before deploying. A deploy from here would publish older code.');
+  console.error(`  git fetch origin && git merge --ff-only origin/${SHIPPING}`);
+  process.exit(1);
+}
+
+console.log(`${head} is within ${MAX} commit${MAX === 1 ? '' : 's'} of origin/${SHIPPING}.`);
