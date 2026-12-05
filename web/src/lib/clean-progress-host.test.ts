@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { denverToday } from './market/dates.ts';
 
 type Store = Map<string, string>;
 
@@ -119,7 +120,7 @@ test('a turn list that cannot be read still returns the ticks', async () => {
   const store: Store = new Map();
   store.set(
     'cleanProgress',
-    JSON.stringify([{ house: 'river', checkout: '2026-11-14', done: ['beds'], updatedAt: new Date().toISOString() }]),
+    JSON.stringify([{ house: 'river', checkout: denverToday(), done: ['beds'], updatedAt: new Date().toISOString() }]),
   );
   const env = { SETTINGS: fakeKv(store, { failKey: 'reservations' }), DASHBOARD_PASSWORD: PASSWORD };
   const mod = await route();

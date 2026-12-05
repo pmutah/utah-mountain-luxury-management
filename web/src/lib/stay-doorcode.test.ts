@@ -17,6 +17,14 @@ import { onRequestGet } from '../../functions/api/stay-guide/[token]/index.ts';
 const PASSWORD = 'test-password';
 const STAY_ID = 'stay-test-doorcode-1';
 
+/** A calendar day in Denver, shifted from today, so a fixture does not expire when the real date moves. */
+function denverDay(offsetDays = 0) {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver' }).format(new Date());
+  const day = new Date(`${today}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + offsetDays);
+  return day.toISOString().slice(0, 10);
+}
+
 const GUIDE = {
   enabled: true,
   doorCode: '4821',
@@ -35,7 +43,7 @@ const GUIDE = {
   ],
 };
 
-async function ask(checkIn: string, ready: boolean, checkOut = '2026-12-30') {
+async function ask(checkIn: string, ready: boolean, checkOut = denverDay(20)) {
   const stay = {
     id: STAY_ID,
     propertyId: 'river',
@@ -71,7 +79,7 @@ async function ask(checkIn: string, ready: boolean, checkOut = '2026-12-30') {
 }
 
 test('the code stays hidden until the day before check-in', async () => {
-  const far = await ask('2026-12-01', true);
+  const far = await ask(denverDay(30), true, denverDay(34));
   assert.equal(far.access?.phase, 'before');
   assert.equal(far.access?.unlocked, false);
   assert.equal(far.access?.doorCode, null, 'the door code leaked before its window opened');
@@ -83,14 +91,14 @@ test('the code stays hidden inside the window until the rules are read', async (
    * This is the second gate, and the one a client could otherwise skip by calling the API directly:
    * being inside the window is not enough on its own.
    */
-  const unread = await ask('2026-11-08', false);
+  const unread = await ask(denverDay(-2), false, denverDay(5));
   assert.equal(unread.access?.phase, 'during');
   assert.equal(unread.access?.unlocked, true);
   assert.equal(unread.access?.doorCode, null, 'the code was shown without the rules being read');
 });
 
 test('both gates true reveals the code, and only then', async () => {
-  const open = await ask('2026-11-08', true);
+  const open = await ask(denverDay(-2), true, denverDay(5));
   assert.equal(open.access?.doorCode, '4821');
   assert.equal(open.access?.wifiPassword, 'fixture-wifi-secret-not-real');
 });

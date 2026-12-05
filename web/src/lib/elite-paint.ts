@@ -1,3 +1,4 @@
+import { propertyBySlug, propertyPagePath, propertyPages } from '../content/properties';
 import { OCCASIONS } from './elite-occasions';
 import { houseProfile } from './house-catalog';
 import { SLEEPS } from './house-stay';
@@ -56,6 +57,24 @@ export function firstPaintInner(pathname: string): string {
   if (page) {
     return shell('Utah Mountain Luxury', `<h1 style="font-weight:500;font-size:40px;margin:16px 0 8px">${esc(page.title)}</h1><p style="max-width:40rem;color:#c8c2b4">${esc(page.summary)}</p>`);
   }
+  if (path === '/properties') {
+    const links = propertyPages()
+      .map(
+        (property) =>
+          `<a href="${propertyPagePath(property.slug)}" style="display:block;margin-top:16px;color:#f4f1ea;text-decoration:none"><strong>${esc(property.name)}</strong></a>`,
+      )
+      .join('');
+    return shell('Utah Mountain Luxury', `<h1 style="font-weight:500;font-size:40px;margin:16px 0">Properties</h1>${links}`);
+  }
+  const propertySlug = /^\/properties\/([a-z0-9-]+)$/.exec(path)?.[1];
+  if (propertySlug) {
+    const property = propertyBySlug(propertySlug);
+    if (!property) return shell('Utah Mountain Luxury', '<h1 style="font-weight:500;font-size:40px;margin:16px 0">That property is not listed.</h1>');
+    return shell(
+      'Utah Mountain Luxury',
+      `<h1 style="font-weight:500;font-size:40px;margin:16px 0 8px">${esc(property.name)}</h1><p style="max-width:40rem;color:#c8c2b4">${esc(property.description)}</p>`,
+    );
+  }
   return shell(
     'Utah Mountain Luxury',
     `<h1 style="font-weight:500;font-size:44px;margin:16px 0 8px">Three houses for the people you travel with.</h1><p style="max-width:40rem;color:#c8c2b4">Book direct in Provo Canyon and Utah Valley. No platform fee.</p>${houseCards()}`,
@@ -70,4 +89,6 @@ export const PRERENDER_PATHS = [
   '/houses/lindon/',
   '/stays/',
   ...OCCASIONS.map((row) => `/stays/${row.slug}/`),
+  '/properties/',
+  ...propertyPages().map((property) => propertyPagePath(property.slug)),
 ];

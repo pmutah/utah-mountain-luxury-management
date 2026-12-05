@@ -1,6 +1,7 @@
 import { SLEEPS } from '../../src/lib/house-stay';
 import { firstPaintInner } from '../../src/lib/elite-paint';
 import { occasionBySlug } from '../../src/lib/elite-occasions';
+import { propertyBySlug, propertyPagePath, propertyPages } from '../../src/content/properties';
 import type { HouseId } from '../../src/lib/market/types';
 
 export type EdgeSeoMeta = {
@@ -183,6 +184,54 @@ export function resolveEdgeSeo(pathname: string, search: string, origin: string)
             position: index + 1,
             name: id === 'river' ? 'The River House' : id === 'ranch' ? 'The Ranch House' : 'The Lindon House',
             url: `${origin}/houses/${id}/`,
+          })),
+        },
+      ],
+    };
+  }
+
+  const propertySlug = /^\/properties\/([a-z0-9-]+)$/.exec(clean)?.[1];
+  if (propertySlug) {
+    const property = propertyBySlug(propertySlug);
+    if (!property) return null;
+    const imagePath = property.photos[0]?.src ?? '/houses/river/exterior-01.jpg';
+    const canonical = `${origin}${propertyPagePath(property.slug)}`;
+    return {
+      title: `${property.name} | Utah Mountain Luxury`,
+      description: property.description,
+      canonical,
+      image: `${origin}${imagePath}`,
+      imageAlt: property.photos[0]?.alt ?? property.name,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: property.name,
+          description: property.description,
+          url: canonical,
+        },
+      ],
+    };
+  }
+
+  if (clean === '/properties') {
+    const canonical = `${origin}/properties/`;
+    return {
+      title: 'Properties | Utah Mountain Luxury',
+      description: 'A gallery page for each Utah Mountain Luxury house.',
+      canonical,
+      image: `${origin}/houses/river/exterior-01.jpg`,
+      imageAlt: 'The River House in Provo Canyon, Utah',
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'ItemList',
+          name: 'Utah Mountain Luxury properties',
+          itemListElement: propertyPages().map((property, index) => ({
+            '@type': 'ListItem',
+            position: index + 1,
+            name: property.name,
+            url: `${origin}${propertyPagePath(property.slug)}`,
           })),
         },
       ],

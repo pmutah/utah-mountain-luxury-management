@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bookedDateLine, conciergeGuideAnswer, guideDeskAnswer, quotePageDateLine } from './guide-desk.ts';
+import { addDays, denverToday } from './market/dates.ts';
 
 test('a pet question does not invent a rule, and a party stays off the request', () => {
   const pets = guideDeskAnswer('Can we bring a dog?');
@@ -598,17 +599,20 @@ test('a house guide early or late question follows both calendars for a two-hous
 });
 
 test('an early arrival question names the request and does not send', () => {
+  const soonIn = addDays(denverToday(), 20);
+  const soonOut = addDays(soonIn, 2);
+  const heldIn = addDays(denverToday(), 40);
   const nora = conciergeGuideAnswer('Can we arrive early?', 'ranch', '2026-10-31', { taken: { ranch: [] }, closed: { ranch: [] } }, {
-    checkIn: '2026-11-16',
-    checkOut: '2026-11-18',
+    checkIn: soonIn,
+    checkOut: soonOut,
   });
   assert.match(nora ?? '', /Arrive at 1:00 PM is a request/);
   assert.match(nora ?? '', /Nothing is sent/);
   assert.equal((nora ?? '').includes('$'), false);
   assert.equal(/only answers from the published house guide/.test(nora ?? ''), false);
-  const held = conciergeGuideAnswer('Can we arrive early?', 'ranch', '2026-10-31', { taken: { ranch: ['2026-11-28'] }, closed: { ranch: [] } }, {
-    checkIn: '2026-11-29',
-    checkOut: '2026-12-01',
+  const held = conciergeGuideAnswer('Can we arrive early?', 'ranch', '2026-10-31', { taken: { ranch: [addDays(heldIn, -1)] }, closed: { ranch: [] } }, {
+    checkIn: heldIn,
+    checkOut: addDays(heldIn, 2),
   });
   assert.match(held ?? '', /not open for this stay/);
   const bothEarly = conciergeGuideAnswer(

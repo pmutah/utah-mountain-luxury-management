@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dateThisStay, emergencyLine, flexStayLine, guideClockHits, guideDirectionHits, guideNearbyHits, houseManual, hotTubLine, keepClockLines, keepParkingLines, manualGapLine, publicFlexLine, searchHouseManual, smokingRuleLine, stayGuideLookup, swimFacts, winterDriveLine } from './house-manual.ts';
+import { addDays, denverToday } from './market/dates.ts';
 
 test('the house guide search stays on published lines', () => {
   const river = houseManual('river').map((hit) => `${hit.title} ${hit.text}`).join('\n');
@@ -322,7 +323,9 @@ test('an early arrival or a later checkout uses the dates on the page', () => {
   const arriveText = arrive.hits.map((hit) => hit.text).join(' ');
   assert.match(arriveText, /December 1/);
   assert.equal(arriveText.includes('1:00 PM'), false);
-  const phone = stayGuideLookup('Can we arrive early?', 'ranch', { checkIn: '2026-11-16', checkOut: '2026-11-18' }, undefined, calendar);
+  const soonIn = addDays(denverToday(), 20);
+  const soonOut = addDays(soonIn, 2);
+  const phone = stayGuideLookup('Can we arrive early?', 'ranch', { checkIn: soonIn, checkOut: soonOut }, undefined, calendar);
   assert.equal(phone.kind, 'gap');
   assert.match(phone.text, /1:00 PM is a request/);
   assert.match(phone.text, /still opens the day before/);
@@ -340,20 +343,27 @@ test('an early arrival or a later checkout uses the dates on the page', () => {
   assert.match(bookedStay ?? '', /Those nights are already booked/);
   assert.equal((bookedStay ?? '').includes('1:00 PM is a request'), false);
   assert.equal((bookedStay ?? '').includes('2:00 PM is a request'), false);
-  const atOne = stayGuideLookup('Can we arrive at 1?', 'ranch', { checkIn: '2026-11-16', checkOut: '2026-11-18' }, undefined, calendar);
+  const atOne = stayGuideLookup('Can we arrive at 1?', 'ranch', { checkIn: soonIn, checkOut: soonOut }, undefined, calendar);
   assert.match(atOne.text, /Arrive at 1:00 PM is a request/);
   assert.equal(atOne.text.includes('$'), false);
-  const atTen = stayGuideLookup('Can we arrive at 10?', 'ranch', { checkIn: '2026-11-16', checkOut: '2026-11-18' }, undefined, calendar);
+  const atTen = stayGuideLookup('Can we arrive at 10?', 'ranch', { checkIn: soonIn, checkOut: soonOut }, undefined, calendar);
   const atTenText = `${atTen.text} ${atTen.hits.map((hit) => hit.text).join(' ')}`;
   assert.equal(atTenText.includes('1:00 PM is a request'), false);
   assert.match(atTenText, /4:00 PM/);
-  const atTwo = stayGuideLookup('Can we leave at 2?', 'ranch', { checkIn: '2026-11-16', checkOut: '2026-11-18' }, undefined, calendar);
+  const atTwo = stayGuideLookup('Can we leave at 2?', 'ranch', { checkIn: soonIn, checkOut: soonOut }, undefined, calendar);
   assert.match(atTwo.text, /Leave at 2:00 PM is a request/);
-  const atEleven = stayGuideLookup('Can we leave at 11?', 'ranch', { checkIn: '2026-11-16', checkOut: '2026-11-18' }, undefined, calendar);
+  const atEleven = stayGuideLookup('Can we leave at 11?', 'ranch', { checkIn: soonIn, checkOut: soonOut }, undefined, calendar);
   const atElevenText = `${atEleven.text} ${atEleven.hits.map((hit) => hit.text).join(' ')}`;
   assert.equal(atElevenText.includes('2:00 PM is a request'), false);
   assert.match(atElevenText, /11:00 AM/);
-  const heldOne = stayGuideLookup('Can we arrive at 1?', 'ranch', { checkIn: '2026-11-29', checkOut: '2026-12-01' }, undefined, calendar);
+  const heldIn = addDays(denverToday(), 40);
+  const heldOne = stayGuideLookup(
+    'Can we arrive at 1?',
+    'ranch',
+    { checkIn: heldIn, checkOut: addDays(heldIn, 2) },
+    undefined,
+    { taken: { ranch: [addDays(heldIn, -1)], river: [] }, closed: { ranch: [], river: [] } },
+  );
   assert.match(heldOne.text, /An early arrival is not open for this stay/);
   const shownOne = publicFlexLine(atOne.text);
   assert.match(shownOne ?? '', /1:00 PM is a request/);

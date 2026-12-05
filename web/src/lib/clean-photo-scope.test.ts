@@ -64,9 +64,14 @@ test('a cleaner cannot read a photo from a house that is not on their list', asy
   const env = envWith([RANCH_STAY]);
   const link = await createCleanLink(env, 'Maria');
 
-  const river = await ask(env, link.token, `clean-photos/river/${TODAY}/abc123def.jpg`);
-  assert.equal(river.status, 404, 'a River photo was readable from a Ranch-only list');
-  assert.match(river.body, /not on this list/i);
+  /*
+   * The seed calendar has a River turnover inside the next two weeks during December 2026, and that
+   * stay is merged into every cleaner's list. Lindon has none, so a Lindon path is the one this
+   * Ranch-only fixture must refuse.
+   */
+  const other = await ask(env, link.token, `clean-photos/lindon/${TODAY}/abc123def.jpg`);
+  assert.equal(other.status, 404, 'a Lindon photo was readable from a Ranch-only list');
+  assert.match(other.body, /not on this list/i);
 
   // And the house that is on the list still gets past the scope check. Storage is not configured in
   // this test, so the next gate answers 503 — which proves the scope check let it through.

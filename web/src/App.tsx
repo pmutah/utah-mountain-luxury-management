@@ -39,6 +39,9 @@ const HouseSite = lazy(() =>
 const HouseListing = lazy(() =>
   import('./components/HouseListing').then((m) => ({ default: m.HousePage })),
 );
+const PropertyLanding = lazy(() =>
+  import('./components/PropertyLanding').then((m) => ({ default: m.PropertyLanding })),
+);
 const OwnerStatement = lazy(() =>
   import('./components/OwnerStatement').then((m) => ({ default: m.OwnerStatement })),
 );
@@ -722,6 +725,21 @@ export default function App() {
     return (
       <Suspense fallback={<LoadingSkeleton />}>
         <CheckoutReturn />
+      </Suspense>
+    );
+  }
+  if (window.location.pathname === '/properties' || window.location.pathname === '/properties/') {
+    return (
+      <Suspense fallback={<LoadingSkeleton />}>
+        <PropertyLanding slug={null} />
+      </Suspense>
+    );
+  }
+  const propertyMatch = window.location.pathname.match(/^\/properties\/([a-z0-9-]+)\/?$/);
+  if (propertyMatch?.[1]) {
+    return (
+      <Suspense fallback={<LoadingSkeleton />}>
+        <PropertyLanding slug={propertyMatch[1]} />
       </Suspense>
     );
   }
