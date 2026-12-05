@@ -68,6 +68,34 @@
   <url><loc>https://wilhite-portfolio.pages.dev/stays/byu-and-uvu/</loc><priority>0.6</priority></url>
   <url><loc>https://wilhite-portfolio.pages.dev/stays/work-retreat/</loc><priority>0.6</priority></url>
   <url><loc>https://wilhite-portfolio.pages.dev/stays/provo-river/</loc><priority>0.6</priority></url>
+  <url>
+    <loc>https://wilhite-portfolio.pages.dev/properties/</loc>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://wilhite-portfolio.pages.dev/properties/river/</loc>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://wilhite-portfolio.pages.dev/houses/river/exterior-01.jpg</image:loc>
+      <image:caption>Architectural rendering of the front of The River House</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://wilhite-portfolio.pages.dev/properties/ranch/</loc>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://wilhite-portfolio.pages.dev/houses/ranch/outdoors-01.jpg</image:loc>
+      <image:caption>Hot tub under the pergola at night at The Ranch House</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://wilhite-portfolio.pages.dev/properties/lindon/</loc>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://wilhite-portfolio.pages.dev/houses/lindon/living-01.jpg</image:loc>
+      <image:caption>Living room with a floor-to-ceiling stone fireplace at The Lindon House</image:caption>
+    </image:image>
+  </url>
   <url><loc>https://wilhite-portfolio.pages.dev/book/</loc><priority>0.8</priority></url>
   <!--
     The policy pages are public and linked from every booking page footer, so a crawler that follows the footer should find them
