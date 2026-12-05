@@ -48,7 +48,7 @@ test('every token-addressed page is marked noindex in the response', () => {
 test('the public pages are not caught by the private pattern', () => {
   // The opposite failure: a noindex header on the booking site would remove it from search entirely.
   const isPrivate = privateMatcher();
-  for (const path of ['/', '/houses/', '/houses/river/', '/book/', '/terms', '/privacy', '/accessibility', '/llms.txt']) {
+  for (const path of ['/', '/houses/', '/houses/river/', '/properties/', '/properties/river/', '/book/', '/terms', '/privacy', '/accessibility', '/llms.txt']) {
     assert.equal(isPrivate(path), false, `${path} would be served noindex, hiding the public site from search`);
   }
 });
