@@ -18,6 +18,7 @@ import {
 import type { DashboardTab, ReportView, RiverView } from '../lib/bot-nav';
 import { api } from '../lib/api';
 import { applyTheme, cycleTheme, readThemeChoice, themeLabel, type ThemeChoice } from '../lib/theme';
+import { CopyPropertyButton } from './CopyPropertyLink';
 
 type Go = (tab: DashboardTab, report?: ReportView, river?: RiverView) => void;
 
@@ -254,6 +255,21 @@ export function SidebarNav({
               ) : null}
             </Fragment>
           ))}
+          {collapsed ? null : (
+            <div className="space-y-1 pt-1">
+              {properties
+                .filter((item) => !item.hidden)
+                .map((item) => (
+                  <CopyPropertyButton
+                    key={item.id}
+                    slug={item.id}
+                    label={`Copy ${item.label}`}
+                    bot={`copy-share-${item.id}`}
+                    className="uml-side w-full"
+                  />
+                ))}
+            </div>
+          )}
         </Section>
         <Section label="Finance" collapsed={collapsed}>
           {finance.map((item) => (

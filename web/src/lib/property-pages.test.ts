@@ -10,6 +10,8 @@ import {
   propertyPagePath,
   propertyPageProblems,
   propertyPages,
+  propertyShareInstructions,
+  propertyShareUrl,
 } from '../content/properties.ts';
 
 test('the property registry is a short, safe list with a page for each house', () => {
@@ -63,4 +65,39 @@ test('the share url is routed, redirected, and listed in the sitemap', () => {
     assert.match(sitemap, new RegExp(`/properties/${slug}/`));
     assert.equal(sitemap.includes(`/properties/${slug}<`), false);
   }
+});
+
+test('a share link is the live gallery address, and the agents are given that address', async () => {
+  assert.equal(propertyShareUrl('river'), 'https://wilhite-portfolio.pages.dev/properties/river/');
+  assert.equal(propertyShareUrl('ranch-house'), 'https://wilhite-portfolio.pages.dev/properties/ranch/');
+  assert.equal(propertyShareUrl('lindon-house'), 'https://wilhite-portfolio.pages.dev/properties/lindon/');
+  assert.equal(propertyShareUrl('river-house'), null);
+  const told = propertyShareInstructions();
+  assert.match(told, /https:\/\/wilhite-portfolio\.pages\.dev\/properties\/river\//);
+  assert.match(told, /\/properties\/river-house\/ is not a page/);
+  assert.match(told, /utahmountainluxury\.com does not serve/);
+  const muse = readFileSync(new URL('../../functions/_lib/muse/instructions.ts', import.meta.url), 'utf8');
+  const persona = readFileSync(new URL('../../functions/_lib/agent/system-prompt.ts', import.meta.url), 'utf8');
+  const tools = readFileSync(new URL('../../functions/_lib/agent/tool-registry.ts', import.meta.url), 'utf8');
+  assert.match(muse, /propertyShareInstructions/);
+  assert.match(persona, /propertyShareInstructions/);
+  assert.match(tools, /property_share_links/);
+  const header = readFileSync(new URL('../components/Header.tsx', import.meta.url), 'utf8');
+  const landing = readFileSync(new URL('../components/PropertyLanding.tsx', import.meta.url), 'utf8');
+  assert.match(header, /data-bot="share-links"/);
+  assert.match(header, /copy-share-\$\{page\.slug\}/);
+  assert.match(landing, /bot="property-copy-link"/);
+  const { executeAgentTool } = await import('../../functions/_lib/agent/execute-tool.ts');
+  const listed = await executeAgentTool({} as never, 'property_share_links', {});
+  const links = (listed.result as { links: Array<{ slug: string; url: string }> }).links;
+  assert.deepEqual(
+    links.map((page) => page.url),
+    [
+      'https://wilhite-portfolio.pages.dev/properties/river/',
+      'https://wilhite-portfolio.pages.dev/properties/ranch/',
+      'https://wilhite-portfolio.pages.dev/properties/lindon/',
+    ],
+  );
+  const one = await executeAgentTool({} as never, 'property_share_links', { house: 'ranch' });
+  assert.equal((one.result as { url: string }).url, 'https://wilhite-portfolio.pages.dev/properties/ranch/');
 });

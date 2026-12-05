@@ -144,7 +144,7 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
   {
     name: 'gmail_service',
     description:
-      'Search the connected pmutah@gmail.com mailbox, including Airbnb login codes, or draft a reply. Search returns subject and snippet.',
+      'Search the connected pmutah@gmail.com mailbox, including Airbnb login codes, or draft a reply. Search returns subject and snippet. A property gallery link goes in the body of draft_reply. Take the URL from property_share_links. Do not invent one.',
     parameters: {
       type: 'object',
       properties: {
@@ -233,6 +233,17 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
         sinceDays: { type: 'number', description: 'list: how many days of finished jobs to return (default 14)' },
       },
       required: ['action'],
+    },
+  },
+  {
+    name: 'property_share_links',
+    description:
+      'The live gallery link for The River House, The Ranch House, and The Lindon House. Returns the exact URL to send a guest. Do not invent a slug. utahmountainluxury.com does not serve these pages. To email one, draft it with gmail_service action draft_reply and put this URL in the body.',
+    parameters: {
+      type: 'object',
+      properties: {
+        house: { type: 'string', enum: ['river', 'ranch', 'lindon'], description: 'Omit to list every house.' },
+      },
     },
   },
 ];

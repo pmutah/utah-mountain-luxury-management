@@ -7,6 +7,7 @@ import { getAllReservations, getOccupancySummary } from '../reservations-store';
 import { loadApprovedRates, loadPricingAlerts, compareMarket, loadRiverUnitRates } from '../pricing-store';
 import { checkCalendarDiscrepancies } from '../calendar-store';
 import { gmailHealth, loadGmailTokens } from '../gmail-store';
+import { propertyShareInstructions } from '../../../src/content/properties';
 import { partFacts, partPromptLines } from '../../../src/lib/part-facts';
 import type { AgentChatContext, AgentEnv } from './types';
 
@@ -214,4 +215,6 @@ Creating a reservation is refused when those nights are already on that house's 
 The River House is 50% Brandon Pierce & Stephanie / 50% Todd Wilhite; Brandon is paid a 20% management fee (same split as the Ranch House). **An owner-share question about the Ranch or the River is a rental question: use manage_finances with get_profit_summary, never get_partner_contributions.** The split is: (revenue - cleaning) x 20% is Brandon's fee, and the rest after mortgage and operating is halved.
 The construction project tracks who fronted bills: set paidBy to brandon for Brandon & Stephanie or todd for Todd. Use get_partner_contributions with propertyId construction (not rental houses) to report what each side has fronted and who still needs to put in money to stay 50/50. That tool is construction only; for a rental house it returns nothing, which is not the same as the house earning nothing.
 Brandon & Stephanie household furnishings live on the Our expenses tab (propertyId household). Paste receipt text or a photo; those bills stay off rental P&L and are not a Todd split.
-For tax preparation, Schedule E lines, §469 7-day average stay qualification, §280A personal-use safe harbor, missing receipt counts, or 1099-NEC vendor candidates, call manage_finances with get_tax_packet (note: 2025 is locked to Ben Campbell's filed return; live worksheets run for 2026+). For engineering cost-segregation & bonus depreciation questions, call manage_finances with simulate_cost_seg. To check pasted bank or credit card lines against logged bills, call manage_finances with reconcile_statement.`;
+For tax preparation, Schedule E lines, §469 7-day average stay qualification, §280A personal-use safe harbor, missing receipt counts, or 1099-NEC vendor candidates, call manage_finances with get_tax_packet (note: 2025 is locked to Ben Campbell's filed return; live worksheets run for 2026+). For engineering cost-segregation & bonus depreciation questions, call manage_finances with simulate_cost_seg. To check pasted bank or credit card lines against logged bills, call manage_finances with reconcile_statement.
+${propertyShareInstructions()}
+Call property_share_links when you need the URL again. Do not guess it.`;
