@@ -74,6 +74,17 @@ function putsTo(key: string): number {
   return lastKv ? writesTo(lastKv, key) : 0;
 }
 
+/** The route keeps a stay when checkout is on or after today's UTC date. */
+function utcDay(offsetDays = 0) {
+  const day = new Date();
+  day.setUTCHours(12, 0, 0, 0);
+  day.setUTCDate(day.getUTCDate() + offsetDays);
+  return day.toISOString().slice(0, 10);
+}
+
+const SOON_IN = utcDay(14);
+const SOON_OUT = utcDay(17);
+
 function call(env: unknown, url = 'https://x/api/surveys/mint-links') {
   return onRequestPost!({
     request: new Request(url, { method: 'POST', headers: { Cookie: COOKIE } }),
@@ -95,7 +106,7 @@ test('it needs the host', async () => {
 
 test('an upcoming stay with no link gets one, and nothing is sent', async () => {
   const store: Store = new Map();
-  store.set('reservations', JSON.stringify([res('a1', '2026-12-01', '2026-12-04')]));
+  store.set('reservations', JSON.stringify([res('a1', SOON_IN, SOON_OUT)]));
   const body = (await (await call(envWith(store))).json()) as {
     minted: number;
     sent: number;
@@ -121,7 +132,7 @@ test('an upcoming stay with no link gets one, and nothing is sent', async () => 
 
 test('the token is written onto the booking, and the row keeps everything else', async () => {
   const store: Store = new Map();
-  store.set('reservations', JSON.stringify([res('a1', '2026-12-01', '2026-12-04', { payout: 4321, note: 'keep me' })]));
+  store.set('reservations', JSON.stringify([res('a1', SOON_IN, SOON_OUT, { payout: 4321, note: 'keep me' })]));
   await call(envWith(store));
 
   const saved = JSON.parse(store.get('reservations')!) as Array<Record<string, unknown>>;
@@ -135,7 +146,7 @@ test('the token is written onto the booking, and the row keeps everything else',
 
 test('running it twice mints nothing new and never moves a live link', async () => {
   const store: Store = new Map();
-  store.set('reservations', JSON.stringify([res('a1', '2026-12-01', '2026-12-04')]));
+  store.set('reservations', JSON.stringify([res('a1', SOON_IN, SOON_OUT)]));
 
   const first = (await (await call(envWith(store))).json()) as {
     minted: number;
@@ -169,10 +180,10 @@ test('a cancelled stay and a block get no link, and a past stay is skipped by de
   store.set(
     'reservations',
     JSON.stringify([
-      res('cancelled', '2026-12-01', '2026-12-04', { status: 'cancelled' }),
-      res('blocked', '2026-12-01', '2026-12-04', { status: 'blocked' }),
+      res('cancelled', SOON_IN, SOON_OUT, { status: 'cancelled' }),
+      res('blocked', SOON_IN, SOON_OUT, { status: 'blocked' }),
       res('past', '2025-01-01', '2025-01-04'),
-      res('live', '2026-12-01', '2026-12-04'),
+      res('live', SOON_IN, SOON_OUT),
     ]),
   );
   const body = (await (await call(envWith(store))).json()) as {
@@ -187,7 +198,7 @@ test('a cancelled stay and a block get no link, and a past stay is skipped by de
 
 test('a house whose app is off is named, so a dead link is not passed off as ready', async () => {
   const store: Store = new Map();
-  store.set('reservations', JSON.stringify([res('a1', '2026-12-01', '2026-12-04')]));
+  store.set('reservations', JSON.stringify([res('a1', SOON_IN, SOON_OUT)]));
   const body = (await (await call(envWith(store))).json()) as { guideOff: string[] };
   // No guest-guide config is stored in this fixture, so every house defaults to off.
   assert.ok(body.guideOff.includes('river'), 'the River House app is off and the response did not say so');
@@ -216,7 +227,7 @@ test('many stays are minted in a handful of writes, not one per stay', async () 
    */
   const store: Store = new Map();
   const stays = Array.from({ length: 20 }, (_, i) =>
-    res(`many-${i}`, '2026-12-01', '2026-12-04'),
+    res(`many-${i}`, SOON_IN, SOON_OUT),
   );
   store.set('reservations', JSON.stringify(stays));
 
