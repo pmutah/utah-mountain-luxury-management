@@ -11,7 +11,7 @@ import { addonMenuLine } from './upsells';
  * in the one line a guest reads first — a stale sleep count and the wrong number of king suites.
  */
 export const LISTING_TITLE: Record<HouseId, string> = {
-  river: `Sleeps ${SLEEPS.river} · On the Provo River · ${RIVER_UNIT_DETAIL.reduce((sum, unit) => sum + unit.bedrooms, 0)} Bedrooms`,
+  river: `Provo Riverhouse at Vivian Park · Sleeps ${SLEEPS.river} · ${RIVER_UNIT_DETAIL.reduce((sum, unit) => sum + unit.bedrooms, 0)} Bedrooms`,
   ranch: 'Sleeps 20 · Hot Tub · Lindon',
   lindon: 'Sleeps 12 · Family Home near BYU',
 };
@@ -47,8 +47,10 @@ export function listingOpenLine(): string {
 
 /** What is still open on our own site. Nothing here posts to Airbnb, VRBO, or Hospitable. */
 export function listingOpportunities(house: HouseId): Opportunity[] {
-  const count = houseGallery(house).length;
-  const usesRendering = house === 'river';
+  const photos = houseGallery(house);
+  const count = photos.length;
+  const renderings = photos.filter((photo) => /rendering/i.test(photo.caption)).length;
+  const onlyRenderings = count > 0 && renderings === count;
   return [
     {
       id: 'title',
@@ -58,16 +60,18 @@ export function listingOpportunities(house: HouseId): Opportunity[] {
     },
     {
       id: 'photos',
-      status: usesRendering || count <= 1 ? 'open' : 'ready',
-      title: usesRendering
+      status: onlyRenderings || count <= 1 ? 'open' : 'ready',
+      title: onlyRenderings
         ? 'Architectural renderings on our booking page'
         : count > 1
           ? `${count} self-hosted photos on our booking page`
           : 'One photo on our booking page',
-      detail: usesRendering
+      detail: onlyRenderings
         ? 'The direct page still uses a rendering. Finish photos come after the house is done.'
         : count > 1
-          ? `${count} self-hosted photos are live on our direct page. The channel listings still live in Hospitable.`
+          ? renderings > 0
+            ? `${count} self-hosted photos are live on our direct page. Drawings in that set are labeled as renderings. The channel listings still live in Hospitable.`
+            : `${count} self-hosted photos are live on our direct page. The channel listings still live in Hospitable.`
           : 'The direct page has one photo. The channel listings still live in Hospitable.',
     },
     {

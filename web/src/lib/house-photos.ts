@@ -1,4 +1,5 @@
 import type { HouseId } from './luxury';
+import { RIVER_SHARE_PHOTOS } from './river-share-photos';
 
 /** The caption that travels with the listing image. A rendering stays labeled. */
 export function stayPhotoCaption(house: string | null | undefined): string {
@@ -112,12 +113,15 @@ const GALLERY: Record<HouseId, GalleryPhoto[]> = {
     { file: 'amenities-04', caption: 'The arcade and the bar' },
     { file: 'outdoors-03', caption: 'The fenced yard, garden beds, and pergola' },
     { file: 'outdoors-04', caption: 'Fire pit seating on the patio' },
+    ...Array.from({ length: 38 }, (_, index) => ({
+      file: `amenities-${String(index + 5).padStart(2, '0')}`,
+      caption: 'Listing photo',
+    })),
   ].map(withRoom('ranch')),
   lindon: [
     { file: 'living-01', caption: 'Living room with a floor-to-ceiling stone fireplace' },
     { file: 'living-02', caption: 'Sectional seating for the whole family' },
     { file: 'living-03', caption: 'The living room opens to the kitchen' },
-    { file: 'kitchen-01', caption: 'Kitchen with white counters and gray cabinets' },
     { file: 'kitchen-02', caption: 'Dining table for six' },
     { file: 'bedrooms-01', caption: 'Bedroom with a wall-mounted air conditioner' },
     { file: 'baths-01', caption: 'Bath with a double vanity' },
@@ -125,6 +129,10 @@ const GALLERY: Record<HouseId, GalleryPhoto[]> = {
     { file: 'outdoors-01', caption: 'Private balcony with bistro seating' },
     { file: 'outdoors-02', caption: 'The Lindon Aquatics Center across the street' },
     { file: 'outdoors-03', caption: 'Utah Lake is minutes away' },
+    ...Array.from({ length: 37 }, (_, index) => ({
+      file: `amenities-${String(index + 1).padStart(2, '0')}`,
+      caption: 'Listing photo',
+    })),
   ].map(withRoom('lindon')),
   river: [
     { file: 'exterior-01', caption: 'Architectural rendering of the front of the house' },
@@ -132,7 +140,6 @@ const GALLERY: Record<HouseId, GalleryPhoto[]> = {
     { file: 'kitchen-01', caption: 'Architectural rendering of the kitchen and island' },
     { file: 'amenities-01', caption: 'Architectural rendering of the heated game garage' },
     { file: 'outdoors-01', caption: 'Barrel sauna and hot tub' },
-    { file: 'exterior-03', caption: 'The house from across the Provo River' },
     { file: 'outdoors-02', caption: 'The footbridge over the Provo River' },
     { file: 'outdoors-03', caption: 'Fall color along the river' },
   ].map(withRoom('river')),
@@ -158,9 +165,26 @@ function withRoom(house: HouseId) {
  * The cover is still included, because a gallery that omits the image already on the page looks broken when it
  * opens, and on a house with no photographs it is the only picture there is.
  */
+/**
+ * River's public gallery is the Airbnb set saved under `houses/river/share`.
+ * The seven labeled renderings above stay on disk for the floor-plan story; the share set already
+ * includes those drawings, labeled, plus the finished-house photos.
+ */
+function riverAirbnbGallery(): GalleryPhoto[] {
+  return RIVER_SHARE_PHOTOS.map((photo) => ({
+    src: photo.src,
+    caption: photo.caption,
+    room: (/floor plan|site plan/i.test(photo.caption)
+      ? 'amenities'
+      : /rendering/i.test(photo.caption)
+        ? 'exterior'
+        : 'living') as PhotoRoom,
+  }));
+}
+
 export function houseGallery(house: HouseId): GalleryPhoto[] {
   const cover = HOUSE_PHOTOS[house];
-  const listed = GALLERY[house] ?? [];
+  const listed = house === 'river' ? riverAirbnbGallery() : (GALLERY[house] ?? []);
   const out: GalleryPhoto[] = [];
   const seen = new Set<string>();
   for (const photo of listed) {

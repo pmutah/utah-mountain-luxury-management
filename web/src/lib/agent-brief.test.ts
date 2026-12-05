@@ -95,7 +95,7 @@ test('the night brief names the work and leaves the guest off it', () => {
   assert.match(text, /The River House: Only toilet paper/);
   assert.match(text, /The Ranch House: Put the hot tub cover back on/);
   assert.equal(text.includes('River checkout'), false);
-  assert.match(text, /River still uses a rendering/);
+  assert.equal(text.includes('River still uses a rendering'), false);
   assert.equal(text.includes('Ranch has one photo'), false);
   assert.equal(text.includes('Lindon has one photo'), false);
   assert.match(text, /Direct booking still emails a request/);

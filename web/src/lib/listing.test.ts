@@ -17,7 +17,7 @@ test('the booking titles name the sleep count and the best feature', () => {
 test('photos and card payment stay open, and the title is already on our page', () => {
   const river = listingOpportunities('river');
   assert.equal(river.find((item) => item.id === 'title')?.status, 'ready');
-  assert.equal(river.find((item) => item.id === 'photos')?.status, 'open');
+  assert.equal(river.find((item) => item.id === 'photos')?.status, 'ready');
   assert.match(river.find((item) => item.id === 'photos')?.detail ?? '', /rendering/);
   assert.equal(listingOpportunities('ranch').find((item) => item.id === 'photos')?.status, 'ready');
   assert.equal(listingOpportunities('lindon').find((item) => item.id === 'photos')?.status, 'ready');
@@ -33,7 +33,7 @@ test('photos and card payment stay open, and the title is already on our page', 
   assert.equal(text.includes('$'), false);
   assert.equal(listingOpportunities('ranch').find((item) => item.id === 'photos')?.detail.includes('rendering'), false);
   const open = listingOpenLine();
-  assert.match(open, /River still uses a rendering/);
+  assert.equal(open.includes('River still uses a rendering'), false);
   assert.equal(open.includes('Ranch has one photo'), false);
   assert.equal(open.includes('Lindon has one photo'), false);
   assert.match(open, /Direct booking still emails a request/);
