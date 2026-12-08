@@ -18,8 +18,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const reservationId = parsed.body.reservationId?.trim();
   try {
     const result = await importChannelContacts(env, reservationId || undefined);
-    const status = result.reason === 'Reservation not found.' ? 404 : 200;
-    return corsJson(request, result, status, { 'Cache-Control': 'no-store' });
+    const status = result.reason === 'Reservation not found.' ? 404 : result.ok ? 200 : 503;
+    return corsJson(
+      request,
+      result.ok ? result : { ...result, error: result.error ?? result.reason },
+      status,
+      { 'Cache-Control': 'no-store' },
+    );
   } catch (err) {
     if (storageReadPaused(err)) {
       return corsJson(

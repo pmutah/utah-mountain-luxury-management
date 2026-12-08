@@ -65,11 +65,15 @@ test('the only Hospitable writer is the publish route, and it is behind the swit
   };
   for (const root of roots) walk(root);
 
+  const priceWriters = writers.filter((file) => !file.endsWith('functions/_lib/channel-contacts.ts'));
   assert.deepEqual(
-    writers,
+    priceWriters,
     ['src/lib/market/rate-publish.ts'],
     `a Hospitable writer appeared somewhere unexpected: ${writers.join('; ')}`,
   );
+  const reader = readFileSync('functions/_lib/channel-contacts.ts', 'utf8');
+  assert.match(reader, /method:\s*'GET'/, 'the contact import must only read reservations');
+  assert.equal(/method:\s*'(POST|PUT|PATCH|DELETE)'/.test(reader), false, 'the contact import writes to Hospitable');
 
   const sender = readFileSync('src/lib/market/rate-publish.ts', 'utf8');
   assert.match(sender, /publishSwitch\(env\)/, 'the sender does not consult the switch');

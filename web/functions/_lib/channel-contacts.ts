@@ -59,6 +59,7 @@ async function fetchGuests(token: string, propertyIds: string[], platformId?: st
     let res: Response;
     try {
       res = await fetch(`${RESERVATIONS_URL}?${params}`, {
+        method: 'GET',
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
       });
     } catch (err) {
@@ -85,11 +86,8 @@ export async function importChannelContacts(
 ): Promise<ContactImportResult> {
   const token = tokenOf(env);
   if (!token) {
-    return {
-      ok: false,
-      updated: 0,
-      reason: 'Hospitable is not connected, so Airbnb and VRBO contacts could not be read.',
-    };
+    const reason = 'Hospitable is not connected, so Airbnb and VRBO contacts could not be read.';
+    return { ok: false, updated: 0, reason, error: reason };
   }
   if (!env.SETTINGS) return { ok: false, updated: 0, reason: 'Guest contact storage is unavailable.' };
 
