@@ -35,6 +35,7 @@ const HOST_ROUTES = [
   'expenses/[id]/photos/[photoId].ts',
   'surveys/index.ts',
   'surveys/send.ts',
+  'channel-contacts.ts',
   'surveys/mint-links.ts',
   'surveys/reset.ts',
   'esign/documents/index.ts',
