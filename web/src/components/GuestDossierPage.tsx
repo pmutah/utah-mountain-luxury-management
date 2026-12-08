@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api, formatCurrency, PROPERTIES } from '../lib/api';
 import { payoutPlatform, receivedPayoutView, usesChannelPayout } from '../lib/channel-payout';
 import { useViewer } from '../lib/platform/viewer';
@@ -59,6 +59,8 @@ export function GuestDossierPage({
   const [deliveryNotice, setDeliveryNotice] = useState<(Notice & { kind: 'quick' | 'portal'; link?: string }) | null>(null);
   const [issuedToken, setIssuedToken] = useState<string>();
   const [busy, setBusy] = useState('');
+  const [importNote, setImportNote] = useState('');
+  const contactImportTried = useRef(new Set<string>());
   const viewer = useViewer();
 
   useEffect(() => {
@@ -90,6 +92,7 @@ export function GuestDossierPage({
     confirmationCode: stay?.confirmationCode ?? survey?.confirmationCode ?? '',
   };
   const canEmail = Boolean(stay?.guestEmail?.trim() && data?.gmail?.connected);
+  const canText = Boolean(stay?.guestPhone?.trim() && data?.sms?.configured);
   const canWrite = Boolean(stay && !viewer.readOnly && stay.status !== 'cancelled' && stay.status !== 'blocked');
 
   async function reloadAfterPayout() {
@@ -97,6 +100,29 @@ export function GuestDossierPage({
     setData(result);
     setLoadError('');
   }
+
+  useEffect(() => {
+    if (!stay || !canWrite) return;
+    if (stay.guestEmail?.trim() && stay.guestPhone?.trim()) return;
+    if (stay.propertyId !== 'lindon' && stay.propertyId !== 'river') return;
+    const source = (stay.source ?? '').toLowerCase();
+    if (source.trim() && !/airbnb|vrbo|homeaway|hospitable/.test(source)) return;
+    if (contactImportTried.current.has(stay.id)) return;
+    contactImportTried.current.add(stay.id);
+    let active = true;
+    void api.importChannelContacts(stay.id).then((result) => {
+      if (!active) return;
+      if (result.updated > 0) {
+        setImportNote('');
+        setRevision((n) => n + 1);
+        return;
+      }
+      if (result.reason && result.reason !== 'Every stay already has an email and a phone.') setImportNote(result.reason);
+    }).catch((err: unknown) => {
+      if (active) setImportNote(err instanceof Error ? err.message : 'Airbnb and VRBO contacts could not be read.');
+    });
+    return () => { active = false; };
+  }, [stay, canWrite]);
 
   async function saveContacts(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -113,6 +139,44 @@ export function GuestDossierPage({
     } finally {
       setBusy('');
     }
+  }
+
+  async function sendQuick() {
+    if (!stay || !canWrite || busy) return;
+    const channels: Array<'sms' | 'email'> = [];
+    if (canText) channels.push('sms');
+    if (canEmail) channels.push('email');
+    if (channels.length === 0) {
+      await deliver('quick', 'none');
+      return;
+    }
+    setBusy('quick-send');
+    setDeliveryNotice(null);
+    const done: string[] = [];
+    const problems: string[] = [];
+    let link: string | undefined;
+    let token: string | undefined;
+    for (const channel of channels) {
+      try {
+        const result = await api.sendGuestSurvey({ reservationId, channel, form: 'quick' });
+        token = result.token;
+        link = result.link;
+        done.push(channel === 'sms' ? `texted ${stay.guestPhone}` : `emailed ${stay.guestEmail}`);
+      } catch (err) {
+        const failure = err as { link?: string; token?: string } | null;
+        if (failure?.token) token = failure.token;
+        if (failure?.link) link = failure.link;
+        problems.push(err instanceof Error ? err.message : 'The message could not be sent.');
+      }
+    }
+    if (token) setIssuedToken(token);
+    let fallback = '';
+    if (problems.length > 0 && link) fallback = (await copyLink(link)) ? ' Link copied.' : ' You can still copy the link below.';
+    const text = [done.length ? `Sent: ${done.join(' and ')}.` : '', problems.join(' '), fallback.trim()]
+      .filter(Boolean)
+      .join(' ');
+    setDeliveryNotice({ kind: 'quick', link, text, error: done.length === 0 });
+    setBusy('');
   }
 
   async function deliver(kind: 'quick' | 'portal', channel: 'email' | 'sms' | 'none') {
@@ -179,7 +243,7 @@ export function GuestDossierPage({
 
   const property = PROPERTIES[stay.propertyId]?.name ?? stay.propertyId;
   const party = guestPartySize(quick, answers, stay.note);
-  const occasion = quick?.answers.occasion || answers?.occasionNote || answers?.celebrationDetail || answers?.occasions?.join(', ') || answers?.celebration;
+  const occasion = answers?.occasionNote || answers?.celebrationDetail || answers?.occasions?.join(', ') || answers?.celebration;
   const guestTotal = typeof stay.guestTotal === 'number' && Number.isFinite(stay.guestTotal) && stay.guestTotal > 0
     ? formatCurrency(stay.guestTotal) : 'Not recorded';
   const cancelled = stay.status === 'cancelled';
@@ -239,6 +303,7 @@ export function GuestDossierPage({
               <Fact label="Phone">{phone}</Fact>
               <Fact label="Email">{stay.guestEmail?.trim() || 'Not on file'}</Fact>
             </dl>
+            {importNote && <p className={`mt-3 ${MUTED}`}>{importNote}</p>}
             {canWrite && (
               <details className="mt-4">
                 <summary className="cursor-pointer text-sm font-semibold">Edit contact details</summary>
@@ -255,18 +320,24 @@ export function GuestDossierPage({
 
           <section className={PANEL}>
             <h2 className="font-display text-2xl">Send Survey</h2>
-            <p className={`mt-2 ${MUTED}`}>Six quick questions. The guest’s stay is already selected, and the guest count is filled in when known.</p>
-            <p className={`mt-2 ${MUTED}`}>{quick ? 'Survey completed.' : 'No quick survey response yet.'}</p>
+            <p className={`mt-2 ${MUTED}`}>A short form: who’s coming, arrival and departure, food, plans, and anything else. The guest count is filled in when the booking already has it.</p>
+            <p className={`mt-2 ${MUTED}`}>{quick ? 'Survey completed.' : 'No survey response yet.'}</p>
             {canWrite && (
               <>
                 <p className={`mt-2 ${MUTED}`}>
-                  {canEmail ? `Send to ${stay.guestEmail}.` : `${stay.guestEmail?.trim() ? 'The guest mailbox is not connected.' : 'No guest email is on file.'} Send Survey prepares a link you can share.`}
+                  {canText && canEmail
+                    ? `Texts ${stay.guestPhone} and emails ${stay.guestEmail}.`
+                    : canText
+                      ? `Texts ${stay.guestPhone}.`
+                      : canEmail
+                        ? `Emails ${stay.guestEmail}.`
+                        : 'No reachable email or phone is on file. Send Survey prepares a link you can share.'}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" className="uml-gold-btn rounded-full px-4 py-2 text-sm disabled:opacity-50" data-bot="quick-survey-send" disabled={Boolean(busy)} onClick={() => void deliver('quick', canEmail ? 'email' : 'none')}>
-                    {busy.startsWith('quick-') ? 'Preparing…' : 'Send Survey'}
+                  <button type="button" className="uml-gold-btn rounded-full px-4 py-2 text-sm disabled:opacity-50" data-bot="quick-survey-send" disabled={Boolean(busy)} onClick={() => void sendQuick()}>
+                    {busy.startsWith('quick-') ? 'Sending…' : 'Send Survey'}
                   </button>
-                  {canEmail && <button type="button" className="uml-nav" data-bot="quick-survey-copy" disabled={Boolean(busy)} onClick={() => void deliver('quick', 'none')}>Copy survey link</button>}
+                  <button type="button" className="uml-nav" data-bot="quick-survey-copy" disabled={Boolean(busy)} onClick={() => void deliver('quick', 'none')}>Copy survey link</button>
                 </div>
               </>
             )}
@@ -312,7 +383,7 @@ export function GuestDossierPage({
           </section>
           <section className={PANEL}>
             <h2 className="font-display text-2xl">Guest app link</h2>
-            <p className={`mt-2 ${MUTED}`}>This opens the full stay guide, separate from the six-question survey.</p>
+            <p className={`mt-2 ${MUTED}`}>This opens the full stay guide, separate from the short survey.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {canWrite && <>
                 <button type="button" className="uml-nav" data-bot="survey-copy-link" disabled={Boolean(busy)} onClick={() => void deliver('portal', 'none')}>Copy guest app link</button>

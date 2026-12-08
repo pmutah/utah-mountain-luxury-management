@@ -49,6 +49,29 @@ export function hospitableMissing(): string[] {
   return ['ranch'];
 }
 
+const HOUSE_BY_PROPERTY = new Map<string, HouseId>();
+for (const [house, id] of Object.entries(WHOLE_HOUSE)) {
+  if (id) HOUSE_BY_PROPERTY.set(id, house as HouseId);
+}
+for (const id of Object.values(PARTS)) HOUSE_BY_PROPERTY.set(id, 'river');
+
+/** The house a Hospitable property uuid belongs to. A River part is the River House. An unknown uuid is not guessed. */
+export function houseForHospitableProperty(uuid: string): HouseId | null {
+  return HOUSE_BY_PROPERTY.get(uuid) ?? null;
+}
+
+/** Property uuids to ask Hospitable about for one house. The Ranch House has none. */
+export function hospitablePropertyIdsForHouse(house: string): string[] {
+  if (house === 'lindon') return WHOLE_HOUSE.lindon ? [WHOLE_HOUSE.lindon] : [];
+  if (house === 'river') return [WHOLE_HOUSE.river, ...Object.values(PARTS)].filter((id): id is string => Boolean(id));
+  return [];
+}
+
+/** Every property this account can read contacts for. */
+export function hospitableContactPropertyIds(): string[] {
+  return [...HOUSE_BY_PROPERTY.keys()];
+}
+
 /** One line naming what is mapped, for a status read. */
 export function hospitableMapLine(): string {
   const whole = Object.entries(WHOLE_HOUSE).map(([house]) => house);

@@ -26,7 +26,6 @@ function isSurveyChannel(value: unknown): value is SurveyChannel {
 async function sendQuickSurvey(request: Request, env: AgentEnv, reservationId: string, channel: SurveyChannel) {
   const headers = { 'Cache-Control': 'no-store' };
   if (!env.SETTINGS) return corsJson(request, { error: 'Guest survey storage is unavailable.' }, 503, headers);
-  if (channel === 'sms') return corsJson(request, { error: 'Email the survey or copy its link.' }, 400, headers);
 
   return withPausedGuard(request, async () => {
     // A dossier identifies an exact reservation. Never fall back to a name or a different confirmation code.
@@ -53,7 +52,7 @@ async function sendQuickSurvey(request: Request, env: AgentEnv, reservationId: s
         [
           `Hi ${firstName},`,
           '',
-          `Could you answer six quick questions for your stay at ${property} (${stay.checkIn} to ${stay.checkOut})?`,
+          `Could you fill out a short form before your stay at ${property} (${stay.checkIn} to ${stay.checkOut})? It covers who's coming, arrival and departure, food, plans, and anything we should know.`,
           '',
           link,
           '',
@@ -61,6 +60,21 @@ async function sendQuickSurvey(request: Request, env: AgentEnv, reservationId: s
           'Utah Mountain Luxury',
         ].join('\n'),
       ).catch(() => ({ error: 'The guest email could not be sent.' }));
+      if (sent.error) {
+        return corsJson(request, { error: sent.error, link, token: survey.token }, 502, headers);
+      }
+    } else if (channel === 'sms') {
+      const phone = stay.guestPhone?.trim() ?? '';
+      if (!phone) {
+        return corsJson(request, { error: 'No guest phone is on file.', link, token: survey.token }, 400, headers);
+      }
+      const firstName = stay.guestName.trim().split(/\s+/)[0] || 'there';
+      const property = PROPERTIES[stay.propertyId]?.name ?? stay.propertyId;
+      const sent = await sendTwilioSms(
+        env,
+        phone,
+        `${firstName} — Utah Mountain Luxury. A short form before your stay at ${property}: ${link}`,
+      );
       if (sent.error) {
         return corsJson(request, { error: sent.error, link, token: survey.token }, 502, headers);
       }

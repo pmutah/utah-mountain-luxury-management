@@ -20,8 +20,11 @@ function daysUntil(iso: string) {
 function checklist(answers?: GuestPreferenceAnswers, quick?: QuickSurveySubmission) {
   if (!answers && !quick) return ['No preference card on file yet.'];
   const lines: string[] = [];
-  if (quick?.answers.favoriteDrinks) lines.push(`Favorite drinks: ${quick.answers.favoriteDrinks}.`);
-  if (quick?.answers.favoriteCandy) lines.push(`Favorite candy: ${quick.answers.favoriteCandy}.`);
+  if (quick?.answers.party) lines.push(`Group: ${quick.answers.party}.`);
+  if (quick?.answers.arrivalLeave) lines.push(`Arrival and departure: ${quick.answers.arrivalLeave}.`);
+  if (quick?.answers.food) lines.push(`Food: ${quick.answers.food}.`);
+  if (quick?.answers.plans) lines.push(`Plans: ${quick.answers.plans}.`);
+  if (quick?.answers.anythingElse) lines.push(quick.answers.anythingElse.endsWith('.') ? quick.answers.anythingElse : `${quick.answers.anythingElse}.`);
   if (!answers) return lines.length ? lines : ['Quick guest survey completed.'];
   if (answers.houseTemp) lines.push(`Set the thermostat to ${answers.houseTemp}.`);
   if (answers.favoriteAlcohol || answers.alcoholPrefs) {

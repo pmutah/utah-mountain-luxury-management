@@ -28,6 +28,7 @@ export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env }) =
       fetchedAt: synced.fetchedAt,
       reservationSync: synced.reservationSync,
       discrepancyCount: synced.discrepancies.length,
+      channelContacts: synced.channelContacts,
       portals,
       line: [
         cleaningError ? `The stays synced, but the turnover cleaning expenses did not: ${cleaningError}` : '',

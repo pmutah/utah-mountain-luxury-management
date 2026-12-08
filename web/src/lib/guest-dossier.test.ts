@@ -159,6 +159,40 @@ test('quick survey email uses the saved guest address and returns the link if Gm
   assert.equal(fetch.mock.callCount(), 2);
 });
 
+test('quick survey text uses the saved phone and returns the link if Twilio fails', async (t) => {
+  const f = fixture();
+  f.store.set('reservations', JSON.stringify([{ ...stay, guestPhone: '8015550101' }]));
+  let rejected = false;
+  const fetch = t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    assert.match(String(url), /api\.twilio\.com\/2010-04-01\/Accounts\/ACFIXTURE\/Messages\.json$/);
+    const params = new URLSearchParams(String(options.body));
+    assert.equal(params.get('To'), '+18015550101');
+    assert.equal(params.get('From'), '+18015550199');
+    assert.match(params.get('Body') ?? '', /short form before your stay at The River House/);
+    assert.ok((params.get('Body') ?? '').includes(`${ORIGIN}/stay/${TOKEN}/survey`));
+    return rejected
+      ? Response.json({ message: 'provider refused' }, { status: 503 })
+      : Response.json({ sid: 'SMFIXTURE' });
+  });
+  const body = { reservationId: stay.id, channel: 'sms', form: 'quick', guestPhone: '8015550198' };
+  const deliver = () => {
+    const ctx = context(f, '/api/surveys/send', { cookie: COOKIE, body });
+    ctx.env = {
+      ...ctx.env,
+      TWILIO_ACCOUNT_SID: 'ACFIXTURE',
+      TWILIO_AUTH_TOKEN: 'token-fixture',
+      TWILIO_SMS_FROM: '+18015550199',
+    };
+    return send(ctx);
+  };
+  assert.equal((await deliver()).status, 200);
+  rejected = true;
+  const failure = await deliver();
+  assert.equal(failure.status, 502);
+  assert.equal((await failure.json() as { link: string }).link, `${ORIGIN}/stay/${TOKEN}/survey`);
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
 test('the public form uses the current stay and does not expose contact, notes, or financial details', async () => {
   const f = fixture();
   const res = await getPreferences(context(f, `/api/stay-preferences/${TOKEN}?form=quick`));
@@ -185,7 +219,7 @@ test('the six-question form handles bad counts, optional answers, retries, and l
     assert.equal((await submit(context(f, path, { body: { partySize } }))).status, 400);
   }
   assert.equal(f.surveyWrites(), 0);
-  const answers = { partySize: 5, occasion: '  Reunion ', favoriteCandy: 'Mints', favoriteMovies: 'A western', favoriteDrinks: 'Cider', houseExcitement: 'The river' };
+  const answers = { partySize: 5, party: '  4 adults, 1 child ', arrivalLeave: 'Arrive at 5, leave at 11', food: 'No nuts', plans: 'The river', anythingElse: 'A ground-floor room' };
   assert.equal((await submit(context(f, path, { body: { ...answers, confirmationCode: 'not-an-answer' } }))).status, 200);
   assert.equal((await submit(context(f, path, { body: { partySize: 1 } }))).status, 200);
   assert.equal(f.surveyWrites(), 1);
@@ -193,7 +227,7 @@ test('the six-question form handles bad counts, optional answers, retries, and l
   assert.equal((await get.json() as { completed: boolean }).completed, true);
   const dossier = await list(context(f, `/api/surveys?reservationId=${stay.id}`, { cookie: COOKIE }));
   const saved = (await dossier.json() as { surveys: GuestSurveyRecord[] }).surveys[0]!;
-  assert.deepEqual(saved.quickSurvey?.answers, { ...answers, occasion: 'Reunion' });
+  assert.deepEqual(saved.quickSurvey?.answers, { ...answers, party: '4 adults, 1 child' });
   assert.deepEqual(saved.answers, survey.answers);
   assert.equal(saved.completedAt, survey.completedAt);
 });

@@ -1,6 +1,7 @@
 import { kvGet, kvPut, newId } from './kv-json';
 import type { SettingsEnv } from './kv';
 import type { CalendarBlock, ICalEvent, ICalFeedConfig, PropertyId } from './agent/types';
+import { importChannelContacts, type ContactImportResult } from './channel-contacts';
 import { syncReservationsFromIcal } from './ical-reservation-sync';
 import { getAllReservations } from './reservations-store';
 
@@ -104,11 +105,27 @@ export async function syncIcalAndReservations(env: SettingsEnv): Promise<{
   fetchedAt: string;
   reservationSync: Awaited<ReturnType<typeof syncReservationsFromIcal>>;
   discrepancies: Awaited<ReturnType<typeof checkCalendarDiscrepancies>>;
+  channelContacts: ContactImportResult;
 }> {
   const { events, fetchedAt } = await syncIcalFeeds(env);
   const reservationSync = await syncReservationsFromIcal(env, events);
   const discrepancies = await checkCalendarDiscrepancies(env);
-  return { events, fetchedAt, reservationSync, discrepancies };
+  /*
+   * iCal does not carry a guest email or phone. After the dates land, copy those from confirmed
+   * Airbnb and VRBO reservations when Hospitable is connected. A failure here must not fail the
+   * calendar sync: the stays are already saved.
+   */
+  let channelContacts: ContactImportResult;
+  try {
+    channelContacts = await importChannelContacts(env);
+  } catch (err) {
+    channelContacts = {
+      ok: false,
+      updated: 0,
+      error: err instanceof Error ? err.message : 'Airbnb and VRBO contacts could not be read.',
+    };
+  }
+  return { events, fetchedAt, reservationSync, discrepancies, channelContacts };
 }
 
 /** Sync when feeds are configured and cache is older than 30 minutes. */

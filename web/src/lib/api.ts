@@ -1556,6 +1556,17 @@ export const api = {
       version,
       async () => (await request<Reservation>(`/api/reservations/${encodeURIComponent(id)}`)).version,
     ),
+  importChannelContacts: (reservationId: string) =>
+    request<{
+      ok: boolean;
+      updated: number;
+      reason?: string;
+      error?: string;
+      reservation?: Reservation;
+    }>('/api/channel-contacts', {
+      method: 'POST',
+      body: JSON.stringify({ reservationId }),
+    }),
   sendGuestSurvey: (body: {
     reservationId?: string;
     confirmationCode?: string;

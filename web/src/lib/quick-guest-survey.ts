@@ -3,12 +3,16 @@ import { preferencePartyCount, type PreferenceCardInput } from './preference-cho
 
 export const QUICK_SURVEY_PARTY_QUESTION = 'How many people will be staying?';
 export const QUICK_SURVEY_TEXT_MAX = 300;
+/**
+ * The pre-stay form the host texts or emails. Five short lines plus the guest count.
+ * The longer preference card (arrival slots, coffee, pillows) stays on the guest app and is not this form.
+ */
 export const QUICK_SURVEY_TEXT_FIELDS = [
-  { key: 'occasion', label: 'What’s the occasion for your trip?', placeholder: 'Birthday, anniversary, family reunion, or just relaxing' },
-  { key: 'favoriteDrinks', label: 'What are your favorite drinks?' },
-  { key: 'favoriteCandy', label: 'What’s your favorite candy?' },
-  { key: 'favoriteMovies', label: 'What are your favorite movies?' },
-  { key: 'houseExcitement', label: 'What are you most excited about at the house?' },
+  { key: 'party', label: 'Who’s in your group?', placeholder: 'Adults, kids, and ages' },
+  { key: 'arrivalLeave', label: 'When will you arrive and leave?', placeholder: 'Check-in is 4:00 PM. Checkout is 11:00 AM.' },
+  { key: 'food', label: 'Any food limits or preferences?', placeholder: 'Allergies, or none' },
+  { key: 'plans', label: 'What are you hoping to do?', placeholder: 'Skiing, the river, a quiet weekend' },
+  { key: 'anythingElse', label: 'Anything else we should know?', placeholder: 'Access needs, a celebration, or other requests' },
 ] as const;
 
 export type QuickSurveyTextKey = (typeof QUICK_SURVEY_TEXT_FIELDS)[number]['key'];
