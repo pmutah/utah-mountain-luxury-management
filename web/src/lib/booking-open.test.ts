@@ -17,9 +17,14 @@ test('a blank booking page opens on a stay the quote accepts', () => {
   assert.equal(holiday.reason ?? '', '');
 
   const christmas = openingStay('river', '2026-12-18');
+  assert.equal(christmas.checkIn, '2026-12-18');
+  assert.equal(christmas.checkOut, '2026-12-20');
   const peak = quoteStay('river', christmas.checkIn, christmas.checkOut, [], { asOf: '2026-12-18', pace: 'unknown' });
   assert.equal(peak.ok, true);
-  assert.equal(peak.nights.length >= 5, true);
+  assert.equal(peak.nights.length, 2);
+  const holidayArrival = quoteStay('river', '2026-12-19', '2026-12-21', [], { asOf: '2026-12-18', pace: 'unknown' });
+  assert.equal(holidayArrival.ok, false);
+  assert.equal(holidayArrival.minNights, 5);
   assert.equal(`${thanksgiving.checkIn} ${christmas.checkIn}`.includes('$'), false);
 });
 
