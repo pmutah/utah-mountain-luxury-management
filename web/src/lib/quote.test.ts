@@ -155,6 +155,29 @@ test('a direct price that is not lower does not claim a savings', () => {
   assert.equal(directSavings(50, 80), null);
 });
 
+test('playoff arrivals on Dec 17 and Dec 18 can book 2 nights, and Christmas arrivals stay at 5', () => {
+  const asOf = { asOf: '2026-12-12', pace: 'short' as const };
+  const thursday = quoteStay('river', '2026-12-17', '2026-12-19', [], asOf);
+  assert.equal(thursday.ok, true);
+  assert.equal(thursday.minNights, 2);
+  assert.equal(thursday.nights[0]?.direct, 1720);
+  assert.equal(thursday.nights[1]?.direct, 1960);
+  const friday = quoteStay('river', '2026-12-18', '2026-12-20', [], asOf);
+  assert.equal(friday.ok, true);
+  assert.equal(friday.minNights, 2);
+  assert.equal(friday.nights[0]?.direct, 1960);
+  assert.equal(friday.nights[1]?.direct, 2760);
+  assert.equal(directNight('river', '2026-12-19', [], '2026-12-12', 'short').direct, 2760);
+  assert.equal(directNight('river', '2026-12-20', [], '2026-12-12', 'short').direct, 2760);
+  const christmas = quoteStay('river', '2026-12-19', '2026-12-21', [], asOf);
+  assert.equal(christmas.ok, false);
+  assert.equal(christmas.minNights, 5);
+  assert.match(christmas.reason ?? '', /at least 5 nights/);
+  const january = quoteStay('river', '2027-01-02', '2027-01-04', [], asOf);
+  assert.equal(january.ok, false);
+  assert.equal(january.minNights, 5);
+});
+
 test('a River stay that crosses seasons names each one and does not quote a price', () => {
   const crossed = seasonSpan('river', '2026-11-28', '2026-12-02');
   assert.match(crossed ?? '', /Thanksgiving, then Shoulder, then Early ski season/);

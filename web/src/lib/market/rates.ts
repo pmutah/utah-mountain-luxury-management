@@ -24,6 +24,21 @@ export type NightAsk = {
   closed: boolean;
 };
 
+/**
+ * Playoff weekend only. A guest who arrives Thursday Dec 17 or Friday Dec 18, 2026 can book 2 nights
+ * (the BYU–Indiana game is Friday night). Arrivals on Dec 19 through Jan 2 keep the Christmas 5-night rule.
+ * The nights inside the stay are not lowered: a Saturday arrival still reads the holiday minimum.
+ */
+const PLAYOFF_TWO_NIGHT_ARRIVALS = new Set(['2026-12-17', '2026-12-18']);
+
+/** Shortest stay this arrival can book. The playoff arrivals are the only exception to the rate card. */
+export function arrivalMinNights(house: HouseId, checkIn: string, nights: readonly string[]): number {
+  if (house === 'river' && PLAYOFF_TWO_NIGHT_ARRIVALS.has(checkIn)) return 2;
+  let minimum = 1;
+  for (const night of nights) minimum = Math.max(minimum, nightAsk(house, night).minNights);
+  return minimum;
+}
+
 export function nightAsk(house: HouseId, iso: string): NightAsk {
   if (house === 'river') {
     const season = riverSeasonOn(iso);

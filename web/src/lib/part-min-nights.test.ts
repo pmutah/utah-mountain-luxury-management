@@ -34,6 +34,11 @@ test('the rate card really does ask five nights over Christmas', () => {
   assert.equal(nightAsk('river', '2026-11-17').minNights, 2);
 });
 
+test('a playoff arrival can book two nights, and a later Christmas arrival cannot', () => {
+  assert.equal(check('2026-12-18', '2026-12-20', ['garage-suite']).ok, true);
+  assert.equal(check('2026-12-19', '2026-12-21', ['garage-suite']).ok, false);
+});
+
 test('a part cannot undercut the Christmas minimum', () => {
   const refused = check('2026-12-23', '2026-12-25', ['garage-suite']);
   assert.equal(refused.ok, false, 'a two-night Christmas part booking was allowed');
@@ -65,7 +70,9 @@ test('the minimum comes from the rate card, not from a number written here', () 
    * `5` would drift the moment the season table moved.
    */
   const source = readFileSync(new URL('./river-unit-request.ts', import.meta.url), 'utf8');
-  assert.match(source, /nightAsk\('river', night\)\.minNights/, 'the gate no longer reads the minimum from the rate card');
+  assert.match(source, /arrivalMinNights\('river', checkIn, nights\)/, 'the gate no longer uses the shared stay minimum');
+  const rates = readFileSync(new URL('./market/rates.ts', import.meta.url), 'utf8');
+  assert.match(rates, /nightAsk\(house, night\)\.minNights/, 'the stay minimum no longer reads the rate card');
   assert.equal(/at least 5 nights/.test(source), false, 'a five-night figure is written into the gate');
 });
 

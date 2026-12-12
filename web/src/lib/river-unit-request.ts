@@ -1,7 +1,7 @@
 import { RIVER_UNIT_DETAIL, RIVER_UNITS, isRiverUnitId, type RiverUnitId, type UnitSpan } from './river-units';
 import { sellableUnits, unitRateState, type RiverUnitRates } from './river-unit-rates';
 import { SLEEPS } from './house-stay';
-import { nightAsk } from './market/rates';
+import { arrivalMinNights } from './market/rates';
 import { addDays } from './market/dates';
 
 /**
@@ -108,7 +108,7 @@ function takenNights(spans: readonly UnitSpan[], units: readonly RiverUnitId[], 
  */
 function houseMinimumNights(checkIn: string, checkOut: string): { reason: { ok: false; reason: string; code: 'min-nights' } | null } {
   const nights = nightsBetween(checkIn, checkOut);
-  const minimum = Math.max(...nights.map((night) => nightAsk('river', night).minNights), 1);
+  const minimum = arrivalMinNights('river', checkIn, nights);
   if (nights.length > 0 && nights.length < minimum) {
     return {
       reason: {

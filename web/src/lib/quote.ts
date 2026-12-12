@@ -3,7 +3,7 @@ import { petFeeFor } from './house-rules';
 import { addDays, isWeekendNight } from './market/dates';
 import { promotionForNight, type YearPace } from './market/fill';
 import { approvalBase, approvedGuestRate, type QuotedSheetNight } from './market/rate-sheet';
-import { nightAsk } from './market/rates';
+import { arrivalMinNights, nightAsk } from './market/rates';
 import { riverSeasonOn } from './market/seasons';
 import type { HouseId } from './market/types';
 import { AIRBNB_KEEP } from './revenue-goals';
@@ -124,6 +124,16 @@ export function directNight(
     taken: new Set(taken),
     pace,
   });
+  const playoff = playoffDirectGuest(house, iso);
+  if (playoff !== null) {
+    return {
+      date: iso,
+      guest: ask.guest,
+      direct: playoff,
+      season: ask.season,
+      promotionPercent: 0,
+    };
+  }
   return {
     date: iso,
     guest: ask.guest,
@@ -131,6 +141,26 @@ export function directNight(
     season: ask.season,
     promotionPercent: decision.percent,
   };
+}
+
+/**
+ * Guest lodging on the direct page for the playoff weekend, matched to Airbnb's price after its 20% special.
+ * Thursday list $2,150 → $1,720. Friday list $2,450 → $1,960. Saturday and Sunday list $3,450 → $2,760.
+ * VRBO's 25% last-minute lodging is a few dollars lower on the weekdays and is not a second direct price.
+ * Every figure is above the $1,500 host floor. Direct has no platform fee, so this is what the guest pays.
+ */
+const PLAYOFF_DIRECT_GUEST: Record<string, number> = {
+  '2026-12-17': 1720,
+  '2026-12-18': 1960,
+  '2026-12-19': 2760,
+  '2026-12-20': 2760,
+};
+
+function playoffDirectGuest(house: HouseId, iso: string): number | null {
+  if (house !== 'river') return null;
+  const price = PLAYOFF_DIRECT_GUEST[iso];
+  if (price === undefined || price < 1500) return null;
+  return price;
 }
 
 function stayNights(checkIn: string, checkOut: string): string[] {
@@ -200,7 +230,7 @@ export function quoteStay(
   const asks = dates.map((date) => nightAsk(house, date));
   const sheet = options?.sheet ?? [];
   const nights = dates.map((date) => directNight(house, date, taken, asOf, pace, sheet));
-  const minNights = Math.max(...asks.map((ask) => ask.minNights));
+  const minNights = arrivalMinNights(house, checkIn, dates);
   const lodging = nights.reduce((sum, night) => sum + night.direct, 0);
   const channelLodging = nights.reduce((sum, night) => sum + night.guest, 0);
   const cleaning = CLEANING[house];
