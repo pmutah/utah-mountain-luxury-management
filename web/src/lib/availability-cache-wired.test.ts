@@ -82,8 +82,8 @@ test('submitting dates refreshes the cached calendar and sees an intervening hol
     propertyId: 'river', checkIn, checkOut: addDays(checkIn, 1),
     expiresAt: new Date(Date.now() + 60_000).toISOString(),
   }]));
-  // Each Pages request has a separate request-local read cache over the same KV binding.
-  const res = await onRequestGet(context({ SETTINGS: kv.binding }, 'https://x/api/book/availability?search=1'));
+  // Simulate a warm isolate serving another request with the same bindings object.
+  const res = await onRequestGet(context(env, 'https://x/api/book/availability?search=1'));
   assert.equal(res.headers.get('cache-control'), 'no-store');
   assert.deepEqual((await res.json() as { held: { river: string[] } }).held.river, [checkIn]);
   const cached = await onRequestGet(context(env));

@@ -329,6 +329,22 @@ test('a missing settings binding does not pretend the defaults were saved', asyn
   assert.equal((await json(res)).code, 'unavailable');
 });
 
+test('a warm public reader sees another isolate promote a feature after a cached miss', async () => {
+  const { env } = memory();
+  const request = new Request('https://wilhite-portfolio.pages.dev/api/public/site-control');
+  const read = async () => (await publicGet(ctx(env, request))).json() as Promise<{
+    version: number; liveFlags: Record<string, boolean>;
+  }>;
+  assert.equal((await read()).version, 1);
+  const writer = { SETTINGS: env.SETTINGS };
+  const change = { action: 'toggle_feature', moduleId: 'availability-heatmap', enabled: true, expectedVersion: 1 };
+  assert.equal((await runGovernanceAction(writer, 'host', change)).ok, true);
+  const next = await read();
+  assert.equal(next.version, 2);
+  assert.equal(next.liveFlags['availability-heatmap'], true);
+  assert.equal((await runGovernanceAction(env, 'host', change)).code, 'stale');
+});
+
 test('all 24 switches independently promote and disable without restarting the loop', async () => {
   const host = { ...memory().env, DASHBOARD_PASSWORD: PASSWORD };
   const initial = defaultGovernanceState();

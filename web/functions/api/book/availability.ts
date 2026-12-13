@@ -58,7 +58,9 @@ export const onRequestGet: PagesFunction<SettingsEnv> = async ({ request, env })
      * worst case is a guest briefly seeing a just-taken night as free.
      */
     // Explicit date searches refresh the shared snapshot, including holds placed after page load.
-    payload = (await cachedCalendar(cacheKey(from), () => buildCalendar(env, from), Date.now(), search)).value;
+    // Keep per-request memoization inside this build, not on the isolate's reusable bindings.
+    const build = () => buildCalendar({ SETTINGS: env.SETTINGS, LEDGER_DB: env.LEDGER_DB }, from);
+    payload = (await cachedCalendar(cacheKey(from), build, Date.now(), search)).value;
   } catch (err) {
     if (storageReadPaused(err)) {
       return corsJson(request, {

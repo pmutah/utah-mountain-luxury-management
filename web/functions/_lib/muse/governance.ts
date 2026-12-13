@@ -530,7 +530,9 @@ const MAX_HISTORY = 40;
 const MAX_AUDIT = 120;
 
 export async function loadGovernanceState(env: SettingsEnv): Promise<SiteGovernanceState> {
-  const stored = await kvGet<SiteGovernanceState | null>(env, KV_GOVERNANCE, null);
+  // A warm isolate can reuse env. Never reuse a previous request's cached revision
+  // (including a cached missing key) for public flags or a version-checked write.
+  const stored = await kvGet<SiteGovernanceState | null>({ SETTINGS: env.SETTINGS }, KV_GOVERNANCE, null);
   if (stored === null) return defaultGovernanceState();
   if (!Array.isArray(stored.modules) || !Number.isInteger(stored.version)) {
     throw new Error('Invalid governance revision. No settings were changed.');
@@ -542,7 +544,7 @@ export async function loadGovernanceState(env: SettingsEnv): Promise<SiteGoverna
 }
 
 export async function loadGovernanceHistory(env: SettingsEnv): Promise<GovernanceRevisionSnapshot[]> {
-  const stored = await kvGet<GovernanceRevisionSnapshot[]>(env, KV_GOVERNANCE_HISTORY, []);
+  const stored = await kvGet<GovernanceRevisionSnapshot[]>({ SETTINGS: env.SETTINGS }, KV_GOVERNANCE_HISTORY, []);
   return Array.isArray(stored) ? stored : [];
 }
 
