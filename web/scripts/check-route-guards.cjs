@@ -141,6 +141,15 @@ const HOST_ROUTES = [
    */
   'platform/daily.ts',
   'mcp/index.ts',
+  'smart-home/devices.ts',
+  'smart-home/command.ts',
+  'concierge/budgets.ts',
+  'platform/synergy.ts',
+  'agents/bus.ts',
+  'connectors/index.ts',
+  'connectors/test.ts',
+  'marketing/skills.ts',
+  'marketing/autopilot.ts',
 ];
 
 /**
@@ -220,8 +229,10 @@ const PUBLIC_ROUTES = [
   'muse/openapi.json.ts',
   'muse/tools.ts', // Bearer-gated inside the handler; listed here so the check reads it there.
   'muse/do.ts', // Same bearer gate as muse/tools.ts; refuses 503 when no bot secret is set.
+  'muse/governance.ts', // Same Muse/Amanda bearer gate; supreme site governance & live control plane.
   'amanda/do.ts', // Re-exports muse/do.ts, so the same gate applies.
   'amanda/enter.ts',
+  'amanda/governance.ts', // Re-exports muse/governance.ts with Amanda bearer attribution.
   'amanda/instructions.ts',
   'amanda/openapi.ts',
   'amanda/openapi.json.ts',
@@ -250,8 +261,22 @@ const PUBLIC_ROUTES = [
   'public/cam.ts',
   // Modelled snow for every Utah resort, one cached read. No guest data, no price.
   'public/snow.ts',
+  // Public read-only live storefront content/design/feature flags governed by Muse & Amanda. No secrets, no guest data.
+  'public/site-control.ts',
+  // Public Ask Nora pre-booking concierge grounded in published catalog and live canyon conditions. No door codes, no ledger.
+  'public/concierge.ts',
+  // Public event-driven direct-booking offers published by Apex autonomous marketing engine. Zero secrets or guest PII.
+  'public/offers.ts',
   // The stay token is the credential. Filing an add-on sends no text and does not move the booking.
   'stay-guide/[token]/requests.ts',
+  // The stay token is the credential. Scoped strictly to that stay's house & River wing during the unlocked window.
+  'stay-guide/[token]/devices.ts',
+  // The stay token is the credential. Guest-confirmed concierge orders strictly capped by the stay's managed budget.
+  'stay-guide/[token]/orders.ts',
+  // The stay token is the credential. Escalates guest needs from Nora onto the Muse/Amanda/Owner priority event bus.
+  'stay-guide/[token]/escalate.ts',
+  // Signed inbound webhook for Universal Connector Platform (HMAC-SHA256 verified, fails closed on missing/bad signature).
+  'webhooks/connector/[id].ts',
 ];
 for (const rel of GUEST_ROUTES) {
   const file = path.join(root, ...rel.split('/'));

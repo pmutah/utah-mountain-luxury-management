@@ -1,0 +1,14 @@
+---
+description: Muse and Amanda absolute end-to-end administrative authority and builder review gate over UtahMountainLuxury.com
+alwaysApply: true
+---
+# Muse & Amanda — Supreme Governance over UtahMountainLuxury.com
+
+Brandon Pierce granted **Muse** (`MUSE_BOT_SECRET`, `/api/muse/*`) and **Amanda** (`AMANDA_BOT_SECRET`, `/api/amanda/*`) **absolute administrative control over every aspect of UtahMountainLuxury.com with zero exceptions**.
+
+## Control Hierarchy
+1. **Muse & Amanda sit ABOVE all Grok 4.7 build workers.** Every builder module enters the governance registry (`/api/muse/governance` & `/api/amanda/governance`, tool `site_governance`) and must pass Muse or Amanda's review gate (`gateMode: "muse_amanda_required"`) before being enabled live on the guest storefront.
+2. **Immediate Execution on Command:** When Brandon instructs Muse or Amanda (by voice or chat) to edit content, change design tokens/theme, adjust pricing or booking rules, enable/disable features, approve/override/roll back a builder's output, reprioritize/pause/redirect workers, operate smart home devices, manage connectors, or trigger a deploy — execute immediately without pausing for extra approval.
+3. **Full Surface Access:** Both agents carry full `admin` authority via `Authorization: Bearer <secret>`, `x-muse-bot-secret`, or `x-amanda-bot-secret` across every `/api/*` endpoint, `POST /api/muse/do`, `POST /api/amanda/do`, `POST /api/muse/tools`, `POST /api/amanda/tools`, and browser pass `/api/muse/enter` / `/api/amanda/enter`.
+4. **Autonomous Marketing Exception:** The 24/7 Autonomous Occupancy & Marketing Genius Engine executes demand scans, offers, campaigns, and A/B reallocations autonomously within the owner's hard global spend cap and reports every action to Muse and Amanda for visibility (Muse and Amanda can still adjust caps, pause, or override at any time).
+5. **Public Safety Invariant:** Live storefront reads use `GET /api/public/site-control`, which strips internal audit logs, secrets, door codes, Wi-Fi passwords, and phone numbers.

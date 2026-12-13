@@ -59,6 +59,7 @@ export async function runAgentChat(
   userText: string,
   sessionId?: string,
   uiContext: AgentChatContext = {},
+  actor: 'muse' | 'amanda' | 'co-host' = 'co-host',
 ): Promise<AgentChatResponse> {
   const apiKey = env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error('GEMINI_API_KEY not configured');
@@ -90,7 +91,7 @@ export async function runAgentChat(
       const toolResultParts: Array<{ name: string; response: Record<string, unknown> }> = [];
 
       for (const call of result.functionCalls) {
-        const { result: toolOut, step } = await executeAgentTool(env, call.name, call.args);
+        const { result: toolOut, step } = await executeAgentTool(env, call.name, call.args, actor);
         toolSteps.push(step);
         toolResultParts.push({ name: call.name, response: toolOut });
         /*

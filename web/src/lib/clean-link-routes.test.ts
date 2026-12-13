@@ -1,6 +1,6 @@
 /**
- * The cleaner link. It is the whole credential, so these tests pin what it must never carry: a door
- * code, a guest name, a payout, or another cleaner's link.
+ * The cleaner link must never carry guest names, payouts, another cleaner's link,
+ * or door codes outside an individual turnover's access window.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -57,7 +57,9 @@ test('minting a clean link needs the host', async () => {
   assert.equal(res.status, 401);
 });
 
-test('a minted link opens the job list and never carries a door code or a guest name', async () => {
+test('a minted link with only future jobs omits door codes and guest names', async (t) => {
+  // Keep unrelated seeded turnovers out of the day-before and day-of window.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2031-01-15T19:00:00Z') });
   const store: Store = new Map();
   // A stay with a name and a payout, plus a River guide that holds a code.
   store.set(
@@ -98,7 +100,7 @@ test('a minted link opens the job list and never carries a door code or a guest 
   assert.equal(text.includes('Maria'), false, 'the host label reached the cleaner');
 
   const body = JSON.parse(text) as {
-    jobs: Array<{ house: string; houseName: string; checkout: string; steps: string[]; arrive: string }>;
+    jobs: Array<{ house: string; houseName: string; checkout: string; steps: string[]; arrive: string; door: unknown }>;
     note: string;
     storageReads: string;
     lang: string;
@@ -107,6 +109,7 @@ test('a minted link opens the job list and never carries a door code or a guest 
   assert.equal(body.lang, 'en');
   const job = body.jobs.find((row) => row.house === 'river' && row.checkout === ahead(4));
   assert.ok(job, 'the River turnover was not listed');
+  assert.equal(job.door, null);
   assert.equal(job.houseName, 'The River House');
   assert.ok(job.steps.length >= 6);
   assert.match(job.arrive, /Vivian Park/);

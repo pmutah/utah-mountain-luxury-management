@@ -41,12 +41,15 @@ export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env }) =
 
 export const onRequestPatch: PagesFunction<AgentEnv> = async ({ request, env }) => {
   if (!hostOnly(request, env)) return hostDenied(request, env);
-  const body = (await request.json()) as { id: string; status?: string; notes?: string };
+  const parsed = await readJsonBody<{ id?: string; status?: string; notes?: string }>(request);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.body;
   if (!body.id) return corsJson(request, { error: 'id required' }, 400);
+  const taskId = body.id;
   const read = await readOrRefuse(
     request,
     () =>
-      updateOpsTask(env, body.id, {
+      updateOpsTask(env, taskId, {
         status: body.status as 'pending' | 'done' | 'cancelled' | undefined,
         notes: body.notes,
       }),

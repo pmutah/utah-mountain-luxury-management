@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Eye, FileText, HardHat, Loader2, Trash2, Upload } from 'lucide-react';
 import {
   api,
@@ -9,6 +9,13 @@ import {
   type Expense,
 } from '../lib/api';
 import { ConstructionPartnerLedger } from './ConstructionPartnerLedger';
+import type { ConstructionParityEntry } from '../lib/construction-parity';
+import { isPartnerLoggedExpense } from '../lib/paid-by';
+import { formatPaidDate, paidDateFromExpense } from '../lib/paid-date';
+
+const ConstructionParityDesk = lazy(() =>
+  import('./ConstructionParityDesk').then((m) => ({ default: m.ConstructionParityDesk })),
+);
 import {
   constructionDocsUnreadLine,
   constructionListUnreadable,
@@ -21,7 +28,6 @@ import {
   sumInvoicedDocuments,
 } from '../lib/construction-invoice';
 import { isMobileDevice, isPdfContentType } from '../lib/device';
-import { formatPaidDate } from '../lib/paid-date';
 import { ReceiptViewerModal } from './ReceiptViewerModal';
 
 type DocFilter = 'all' | 'plan' | 'bid' | 'invoice' | 'photo';
@@ -89,6 +95,21 @@ export function ConstructionProjectView({
   const [firebaseStorage, setFirebaseStorage] = useState<boolean | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const parityEntries = useMemo<ConstructionParityEntry[]>(() => {
+    if (expensesUnreadable) return [];
+    return expenses
+      .filter((e) => e.propertyId === 'construction' && isPartnerLoggedExpense(e))
+      .map((e) => ({
+        id: e.id,
+        phase: e.stage || e.category || 'Unphased',
+        amountCents: Math.round(e.amount * 100),
+        paidBy: e.paidBy === 'todd' ? 'todd' : e.paidBy === 'brandon' ? 'brandon_stephanie' : 'joint',
+        hasReceipt: Boolean(e.receiptUrl || e.receiptStoragePath),
+        dateIso: paidDateFromExpense(e) || e.createdAt?.slice(0, 10) || '',
+        note: e.note || e.vendor,
+      }));
+  }, [expenses, expensesUnreadable]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -343,6 +364,10 @@ export function ConstructionProjectView({
         onError={onError}
         onToast={onToast}
       />
+
+      <Suspense fallback={null}>
+        <ConstructionParityDesk entries={parityEntries} />
+      </Suspense>
 
       {recommendations.length > 0 && (
         <section className="bg-slate-900 rounded-[40px] border border-slate-800 p-6">

@@ -50,8 +50,13 @@ test('no source file hardcodes a River sleep count of its own', () => {
     const dir = join(process.cwd(), root);
     for (const file of walk(dir)) {
       if (file.endsWith('.test.ts')) continue;
-      const text = readFileSync(file, 'utf8');
-      const rel = file.slice(process.cwd().length + 1);
+      // Drive minutes and restock par levels are not bed counts. Ignore only
+      // numeric house entries in these two maps, never the surrounding file.
+      const text = readFileSync(file, 'utf8').replace(
+        /\b(?:minutes|par):\s*\{(?:\s*(?:ranch|lindon|river):\s*\d+\s*,?)+\s*\}/g,
+        '',
+      );
+      const rel = file.slice(process.cwd().length + 1).replaceAll('\\', '/');
       // A literal River sleep count in prose or in code, other than the constant itself.
       const hits = [
         /\bsleeps 2[45]\b/i,

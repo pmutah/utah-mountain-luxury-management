@@ -366,6 +366,28 @@ export const READ_ROUTES: BotRoute[] = [
     writes: false,
     note: 'POST runs one of them. Bulk delete is refused. Expenses, bookings, and receipts are not changed.',
   },
+  {
+    path: '/api/muse/governance',
+    method: 'get',
+    operationId: 'getMuseSiteGovernance',
+    summary: 'Full UtahMountainLuxury.com governance state, 19-worker builder roster, feature gate, live overrides, and rollback history.',
+    writes: false,
+  },
+  {
+    path: '/api/amanda/governance',
+    method: 'get',
+    operationId: 'getAmandaSiteGovernance',
+    summary: 'Same supreme governance state for Amanda.',
+    writes: false,
+  },
+  {
+    path: '/api/public/site-control',
+    method: 'get',
+    operationId: 'getPublicSiteControl',
+    summary: 'Public read-only projection of live storefront content/design overrides, booking policy, and active module flags governed by Muse and Amanda.',
+    writes: false,
+    public: true,
+  },
 ];
 
 /** Responses that change a record. Listed apart so a reader sees the difference at a glance. */
@@ -515,6 +537,20 @@ export const WRITE_ROUTES: BotRoute[] = [
     summary: 'Seam webhook. A bad signature is refused and the books are not written.',
     writes: true,
     public: true,
+  },
+  {
+    path: '/api/muse/governance',
+    method: 'post',
+    operationId: 'executeMuseGovernance',
+    summary: 'Execute any live site governance command immediately: review/approve/override/rollback worker modules, edit content/design/booking/pricing rules, steer autonomous loop queue, or trigger deploy.',
+    writes: true,
+  },
+  {
+    path: '/api/amanda/governance',
+    method: 'post',
+    operationId: 'executeAmandaGovernance',
+    summary: 'Same immediate supreme site governance execution for Amanda.',
+    writes: true,
   },
 ];
 

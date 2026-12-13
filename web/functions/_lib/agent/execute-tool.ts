@@ -65,6 +65,28 @@ import {
 import { reconcileStatementAgainstExpenses } from '../../../src/lib/statement-reconciler';
 import { onRequestPost as acceptRoute } from '../../api/book/accept';
 import { onRequestPost as declineRoute } from '../../api/book/decline';
+import { runGovernanceAction } from '../muse/governance';
+import {
+  executeSmartCommand,
+  listSmartAudit,
+  providerConnectivity,
+  readPropertyStates,
+  runPropertyScene,
+  seedDefaultDevicesIfEmpty,
+  summarizeDevices,
+} from '../smart-home';
+import {
+  cardRailStatus,
+  listConciergeOrders,
+  loadBudgetConfig,
+  noteOrderFulfilled,
+  refundConciergeOrder,
+  savePropertyBudgetPolicy,
+  setStayBudgetOverride,
+  summarizeConciergeSpend,
+} from '../concierge-purchasing';
+import type { SceneId, SmartAction, HvacMode, RiverUnitScope } from '../../../src/lib/smart-home-types';
+import type { ConciergeMerchant } from '../../../src/lib/concierge-budget-types';
 
 export async function executeAgentTool(
   env: AgentEnv,
@@ -90,6 +112,27 @@ export async function executeAgentTool(
     case 'shared_work': {
       const result = await applySharedWork(env, actor, args);
       return { result, step: { tool: name, action, summary: String(result.summary ?? result.error ?? 'Shared work') } };
+    }
+    case 'site_governance': {
+      const result = await runGovernanceAction(env, actor, args);
+      return {
+        result,
+        step: { tool: name, action: action || 'get_state', summary: String(result.summary ?? result.error ?? 'Site governance') },
+      };
+    }
+    case 'smart_home_control': {
+      const result = await handleSmartHome(env, actor, action, args);
+      return {
+        result,
+        step: { tool: name, action: action || 'list_devices', summary: String(result.status ?? result.summary ?? result.error ?? 'Smart home') },
+      };
+    }
+    case 'concierge_budget_control': {
+      const result = await handleConciergeBudgets(env, actor, action, args);
+      return {
+        result,
+        step: { tool: name, action: action || 'get_overview', summary: String(result.summary ?? result.error ?? 'Concierge budgets') },
+      };
     }
     case 'property_share_links': {
       const house = typeof args.house === 'string' ? args.house : '';
@@ -1062,4 +1105,133 @@ async function handlePricing(
   }
 
   return { error: `Unknown action: ${action}` };
+}
+
+async function handleSmartHome(
+  env: AgentEnv,
+  actor: WorkOwner,
+  action: string,
+  args: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const propertyId = typeof args.propertyId === 'string' && ['river', 'ranch', 'lindon'].includes(args.propertyId)
+    ? (args.propertyId as PropertyId)
+    : undefined;
+
+  if (action === 'list_audit') {
+    const audit = await listSmartAudit(env, 40);
+    return { ok: true, count: audit.length, audit, summary: `${audit.length} smart home events` };
+  }
+
+  if (action === 'run_scene') {
+    if (!propertyId || typeof args.sceneId !== 'string') {
+      return { ok: false, error: 'Provide propertyId (river|ranch|lindon) and sceneId.' };
+    }
+    const unitScope = typeof args.unitScope === 'string' ? (args.unitScope as RiverUnitScope) : undefined;
+    const result = await runPropertyScene(env, propertyId, args.sceneId as SceneId, {
+      actor: actor === 'muse' ? 'muse' : actor === 'amanda' ? 'amanda' : 'host',
+      unitScope,
+      dryRun: args.dryRun === true,
+    });
+    return { ...result, summary: result.status };
+  }
+
+  if (action === 'run_command') {
+    if (typeof args.deviceId !== 'string' || typeof args.commandAction !== 'string') {
+      return { ok: false, error: 'Provide deviceId and commandAction.' };
+    }
+    const result = await executeSmartCommand(
+      env,
+      {
+        deviceId: args.deviceId,
+        action: args.commandAction as SmartAction,
+        ...(typeof args.targetF === 'number' ? { targetF: args.targetF } : {}),
+        ...(typeof args.mode === 'string' ? { mode: args.mode as HvacMode } : {}),
+        ...(typeof args.brightness === 'number' ? { brightness: args.brightness } : {}),
+        ...(args.dryRun === true ? { dryRun: true } : {}),
+      },
+      { actor: actor === 'muse' ? 'muse' : actor === 'amanda' ? 'amanda' : 'host' },
+    );
+    return { ...result, summary: result.status };
+  }
+
+  const all = await seedDefaultDevicesIfEmpty(env);
+  const filtered = propertyId ? all.filter((d) => d.propertyId === propertyId) : all;
+  const targets: PropertyId[] = propertyId ? [propertyId] : ['river', 'ranch', 'lindon'];
+  const stateGroups = await Promise.all(targets.map((pid) => readPropertyStates(env, pid)));
+  const states = stateGroups.flat();
+  const summaries = summarizeDevices(all, states);
+  const providers = providerConnectivity(env);
+  return {
+    ok: true,
+    devices: filtered,
+    states,
+    summaries,
+    providers,
+    summary: `${filtered.length} smart devices loaded`,
+  };
+}
+
+async function handleConciergeBudgets(
+  env: AgentEnv,
+  actor: WorkOwner,
+  action: string,
+  args: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  if (action === 'save_policy') {
+    if (typeof args.propertyId !== 'string' || typeof args.stayCapCents !== 'number' || typeof args.perOrderCapCents !== 'number') {
+      return { ok: false, error: 'Provide propertyId, stayCapCents, and perOrderCapCents.' };
+    }
+    const saved = await savePropertyBudgetPolicy(env, {
+      propertyId: args.propertyId as PropertyId,
+      stayCapCents: args.stayCapCents,
+      perOrderCapCents: args.perOrderCapCents,
+      merchants: (args.merchants as Partial<Record<ConciergeMerchant, boolean>>) ?? undefined,
+      updatedBy: actor,
+    });
+    return saved.ok ? { ...saved, summary: `Saved concierge policy for ${args.propertyId}` } : { ...saved };
+  }
+
+  if (action === 'set_stay_override') {
+    if (typeof args.stayKey !== 'string' || typeof args.propertyId !== 'string') {
+      return { ok: false, error: 'Provide stayKey and propertyId.' };
+    }
+    const saved = await setStayBudgetOverride(env, {
+      stayKey: args.stayKey,
+      propertyId: args.propertyId as PropertyId,
+      ...(typeof args.stayCapCents === 'number' ? { stayCapCents: args.stayCapCents } : {}),
+      ...(typeof args.perOrderCapCents === 'number' ? { perOrderCapCents: args.perOrderCapCents } : {}),
+      ...(typeof args.paused === 'boolean' ? { paused: args.paused } : {}),
+      ...(args.merchants && typeof args.merchants === 'object'
+        ? { merchants: args.merchants as Partial<Record<ConciergeMerchant, boolean>> }
+        : {}),
+      updatedBy: actor,
+    });
+    return saved.ok ? { ...saved, summary: `Updated stay budget override for ${args.stayKey}` } : { ...saved };
+  }
+
+  if (action === 'mark_fulfilled' && typeof args.orderId === 'string') {
+    const res = await noteOrderFulfilled(env, args.orderId);
+    return res.ok ? { ...res, summary: `Marked order ${args.orderId} fulfilled` } : { ...res };
+  }
+
+  if (action === 'refund_order' && typeof args.orderId === 'string') {
+    const res = await refundConciergeOrder(env, {
+      orderId: args.orderId,
+      ...(typeof args.reason === 'string' ? { note: args.reason } : {}),
+    });
+    return res.ok ? { ...res, summary: `Refunded order ${args.orderId}` } : { ...res };
+  }
+
+  const config = await loadBudgetConfig(env);
+  const ledger = await listConciergeOrders(env, {});
+  const summary = summarizeConciergeSpend(ledger);
+  return {
+    ok: true,
+    policies: Object.values(config.properties),
+    overrides: Object.values(config.stays),
+    cardRail: cardRailStatus(env),
+    ledger: ledger.slice(0, 50),
+    spendSummary: summary,
+    summary: `${ledger.length} concierge orders tracked`,
+  };
 }

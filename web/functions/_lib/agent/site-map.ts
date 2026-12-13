@@ -173,6 +173,24 @@ export const AGENT_SITE_MAP = {
       'GET /api/amanda/enter?token=SECRET — 30-day dashboard cookie for Amanda. Same pass as /api/muse/enter.',
     museEnter:
       'GET /api/muse/enter?token=MUSE_BOT_SECRET — sets a 30-day dashboard cookie and redirects. Muse or Amanda can also type the API key in the Sign in box.',
+    museGovernance:
+      'GET/POST/PATCH /api/muse/governance and /api/amanda/governance — Bearer MUSE_BOT_SECRET or AMANDA_BOT_SECRET (or x-muse-bot-secret / x-amanda-bot-secret). Supreme site governance control plane giving Muse and Amanda absolute end-to-end authority over UtahMountainLuxury.com with zero exceptions: review/approve/override/disable/roll back any Grok 4.7 builder module before storefront integration, steer/pause/reprioritize the autonomous loop queue, edit live website content/banners/design tokens/booking rules/pricing policy, roll back to any prior revision snapshot, or trigger a live deploy immediately.',
+    publicSiteControl:
+      'GET /api/public/site-control — public, read-only, sanitized live storefront control projection governed by Muse and Amanda. Returns live content overrides, design tokens, booking rules, and active module feature flags. Strips phone numbers and carries zero secrets, zero audit logs, zero worker metadata, and zero guest data.',
+    publicConcierge:
+      'POST /api/public/concierge — public Ask Nora pre-booking luxury concierge grounded in published property catalog, live canyon conditions, and availability. Carries zero door codes, zero Wi-Fi passwords, zero ledger rows, and zero private stay data.',
+    smartHome:
+      'GET/POST/PATCH/DELETE /api/smart-home/devices and POST /api/smart-home/command — host, Muse, and Amanda unified smart home control plane across Seam, Home Assistant, SmartThings, and Tuya for all three properties and River House modular wings. GET/POST /api/stay-guide/:token/devices is the stay-token-scoped guest view restricted to the guest own property and River wing during their unlocked stay.',
+    conciergePurchasing:
+      'GET/POST/PATCH /api/concierge/budgets — host, Muse, and Amanda control plane for Nora managed-budget purchasing caps, merchant allowlists, per-stay caps, order ledger, and instant pause/kill switch. GET/POST /api/stay-guide/:token/orders is the stay-token-scoped guest approval flow where Nora proposes curated orders (Amazon, Walmart, Uber Eats, local grocery) and never charges or dispatches anything without explicit guest confirmation inside the hard cap.',
+    platformSynergy:
+      'GET/POST /api/platform/synergy — host, Muse, and Amanda live pulse and cascade dispatcher for the Three-Sided Unified Hospitality OS (Owner Master Control, Guest Experience PWA, and Public Storefront). Scoped by caller role (owners cannot see Lindon and cannot write). Dispatches and replays booking/stay/smart-home/concierge/marketing synergy cascades.',
+    agentMeshBus:
+      'GET/POST/PATCH /api/agents/bus — host, Muse, and Amanda unified communication loop and priority event bus across Muse, Amanda, Nora, Apex, and Brandon phone (Twilio SMS only for P0 urgent escalations and P3 daily Muse phone briefings; supports live thread takeover onto stayThread:<token> and unified cross-agent state queries). POST /api/stay-guide/:token/escalate is the stay-token-scoped route Nora uses to escalate guest needs onto the priority bus.',
+    connectorsHub:
+      'GET/POST/PATCH/DELETE /api/connectors and POST /api/connectors/test — host, Muse, and Amanda Universal Integration & Connector Platform for OAuth2, masked API keys, inbound HMAC webhooks, sandbox testing, and custom REST apps without code rewrites. POST /api/webhooks/connector/:id is the HMAC-SHA256 signed inbound webhook receiver.',
+    marketingSkills:
+      'GET/POST/PATCH /api/marketing/skills and GET/POST/PUT /api/marketing/autopilot — host, Muse, and Amanda control plane for Apex 24/7 Autonomous Occupancy & 9-Skill Marketing Engine (event-driven demand scanning, vacancy-filling offers, multi-channel ad/email/SMS orchestration, A/B experimentation, ROI reinvestment, retargeting, local SEO/reviews, partnership outreach, and daily briefings) operating autonomously with zero approval gates inside the owner hard global spend cap. GET /api/public/offers serves public read-only active event/shoulder offers with zero secrets or PII.',
     guestSurveys:
       'GET /api/surveys — upcoming stays and survey responses. Add ?reservationId= for the authorized record for one stay; open it in the dashboard at #/guests/stay/:reservationId. The thread is Utah Mountain Luxury guest app messages, not Airbnb or Vrbo chat.',
     surveyLinks:

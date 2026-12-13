@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { connectorTemplateById } from '../connector-types.ts';
 import { pushHold, pushSendState, type PushGate } from './push.ts';
 
 /*
@@ -65,7 +66,12 @@ test('the only Hospitable writer is the publish route, and it is behind the swit
   };
   for (const root of roots) walk(root);
 
-  const priceWriters = writers.filter((file) => !file.endsWith('functions/_lib/channel-contacts.ts'));
+  const template = connectorTemplateById('hospitable');
+  assert.equal(template?.defaultBaseUrl, 'https://public.api.hospitable.com/v2');
+  assert.deepEqual(template?.actions.map(action => action.method), ['GET', 'GET']);
+  const metadata = readFileSync('src/lib/connector-types.ts', 'utf8');
+  assert.doesNotMatch(metadata, /\bfetch\s*\(/, 'connector templates must not make requests');
+  const priceWriters = writers.filter((file) => file !== 'functions/_lib/channel-contacts.ts' && file !== 'src/lib/connector-types.ts');
   assert.deepEqual(
     priceWriters,
     ['src/lib/market/rate-publish.ts'],

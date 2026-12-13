@@ -147,7 +147,9 @@ test('a minted link returns Todd’s Ranch and River statement and stamps the vi
   assert.equal(typeof saved[0]!.lastViewedAt, 'string');
 });
 
-test('the owner portal supports quarter and trailing-12 periods, includes On-the-Books ahead without guest names or Lindon, and reconciles transfer math', async () => {
+test('the owner portal supports quarter and trailing-12 periods, includes On-the-Books ahead without guest names or Lindon, and reconciles transfer math', async (t) => {
+  // The upcoming section uses Denver today, independently of the report month.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-01T19:00:00Z') });
   const { createOwnerLink } = await import('../../functions/_lib/owner-store.ts');
   const { ownerTransferBalanceLine } = await import('./owner-portal.ts');
   const store: Store = new Map();

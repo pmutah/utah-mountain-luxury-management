@@ -2,6 +2,7 @@ import { isAuthConfigured, isAuthenticated, unauthorized } from './_lib/auth';
 import { cronAuthorized, emailSessionValid, refuseReadOnly } from './_lib/roles';
 import { isMuseAuthorized, isPublicMusePath } from './_lib/muse/auth';
 import { SECURITY_HEADERS } from '../src/lib/platform/back-office';
+import { hospitableRedirect } from '../src/lib/domain-cutover';
 import { staticCacheControl } from './_lib/static-cache';
 
 /**
@@ -80,8 +81,15 @@ function withSecurity(response: Response, privatePage = false): Response {
 export const onRequest: PagesFunction<{
   DASHBOARD_PASSWORD?: string;
   MUSE_BOT_SECRET?: string;
+  AMANDA_BOT_SECRET?: string;
 }> = async (context) => {
   const url = new URL(context.request.url);
+  const redirectTarget = url.pathname.startsWith('/api/') ? null : hospitableRedirect(url.hostname, url.pathname);
+  if (redirectTarget) {
+    const destination = new URL(redirectTarget, url.origin);
+    destination.search = url.search;
+    return withSecurity(Response.redirect(destination.toString(), 301));
+  }
   if (!url.pathname.startsWith('/api/')) {
     const response = withSecurity(await context.next(), isPrivatePage(url.pathname));
     const cache = response.status === 200 ? staticCacheControl(url.pathname) : null;
@@ -103,6 +111,7 @@ export const onRequest: PagesFunction<{
      */
     PUBLIC_BOOK.has(url.pathname) ||
     url.pathname.startsWith('/api/hooks/') ||
+    url.pathname.startsWith('/api/webhooks/connector/') ||
     url.pathname === '/api/funnel' ||
     /*
      * A guest's forecast. The stay token in the path is the whole credential, the same as the guide beside it, and the answer is
@@ -114,6 +123,12 @@ export const onRequest: PagesFunction<{
     url.pathname === '/api/public/cam' ||
     // Modelled snow for every Utah resort, one cached read. No guest data.
     url.pathname === '/api/public/snow' ||
+    // Read-only live storefront content/design/feature flags governed by Muse and Amanda. Zero secrets or guest data.
+    url.pathname === '/api/public/site-control' ||
+    // Public Ask Nora pre-booking luxury concierge. Zero ledger, zero door codes, zero guest PII.
+    url.pathname === '/api/public/concierge' ||
+    // Public event-driven direct-booking offers published by Apex autonomous marketing engine. Zero secrets or guest PII.
+    url.pathname === '/api/public/offers' ||
     BOOK_REQUEST_PAGE.test(url.pathname) ||
     OWNER_PAGE.test(url.pathname) ||
     CLEAN_PAGE.test(url.pathname) ||

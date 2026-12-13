@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { quoteStay } from '../lib/quote';
 import { formatWhole } from '../lib/luxury';
 import { BrandMark } from './BrandMark';
@@ -15,6 +15,315 @@ import { CanyonConditionsBar } from './CanyonConditionsBar';
 import { UtahItineraryStudio } from './UtahItineraryStudio';
 import { RiverWingMap } from './RiverWingMap';
 import { OpenDatesFinder } from './OpenDatesFinder';
+import { isFeatureLive, useSiteControl } from '../lib/site-control-client';
+import type { DatasetSeason } from '../lib/seasonal-experience';
+
+const SpatialHouseTour = lazy(() =>
+  import('./SpatialHouseTour').then((m) => ({ default: m.SpatialHouseTour })),
+);
+const VirtualStagingStudio = lazy(() =>
+  import('./VirtualStagingStudio').then((m) => ({ default: m.VirtualStagingStudio })),
+);
+const DayInTheLifeTimeline = lazy(() =>
+  import('./DayInTheLifeTimeline').then((m) => ({ default: m.DayInTheLifeTimeline })),
+);
+const MountainSoundscape = lazy(() =>
+  import('./MountainSoundscape').then((m) => ({ default: m.MountainSoundscape })),
+);
+const AvailabilityHeatmap = lazy(() =>
+  import('./AvailabilityHeatmap').then((m) => ({ default: m.AvailabilityHeatmap })),
+);
+const SavingsWaterfall = lazy(() =>
+  import('./SavingsWaterfall').then((m) => ({ default: m.SavingsWaterfall })),
+);
+const LuxuryAmenityShowcase = lazy(() =>
+  import('./LuxuryAmenityShowcase').then((m) => ({ default: m.LuxuryAmenityShowcase })),
+);
+const MultiGenMobilityMap = lazy(() =>
+  import('./MultiGenMobilityMap').then((m) => ({ default: m.MultiGenMobilityMap })),
+);
+const OutfitterConcierge = lazy(() =>
+  import('./OutfitterConcierge').then((m) => ({ default: m.OutfitterConcierge })),
+);
+const VivianParkStarfield = lazy(() =>
+  import('./VivianParkStarfield').then((m) => ({ default: m.VivianParkStarfield })),
+);
+const LuxuryBrochureExport = lazy(() =>
+  import('./LuxuryBrochureExport').then((m) => ({ default: m.LuxuryBrochureExport })),
+);
+const LuxuryConciergeDrawer = lazy(() =>
+  import('./LuxuryConciergeDrawer').then((m) => ({ default: m.LuxuryConciergeDrawer })),
+);
+const SeasonAtmosphereSwitcher = lazy(() =>
+  import('./SeasonAtmosphereSwitcher').then((m) => ({ default: m.SeasonAtmosphereSwitcher })),
+);
+const MountainTerrainExplorer = lazy(() =>
+  import('./MountainTerrainExplorer').then((m) => ({ default: m.MountainTerrainExplorer })),
+);
+const GuestJourneyRail = lazy(() =>
+  import('./GuestJourneyRail').then((m) => ({ default: m.GuestJourneyRail })),
+);
+const LuxuryFloatingBar = lazy(() =>
+  import('./LuxuryFloatingBar').then((m) => ({ default: m.LuxuryFloatingBar })),
+);
+const PropertyLookbookBanner = lazy(() =>
+  import('./PropertyLookbookBanner').then((m) => ({ default: m.PropertyLookbookBanner })),
+);
+const GroupVotePlanner = lazy(() =>
+  import('./GroupVotePlanner').then((m) => ({ default: m.GroupVotePlanner })),
+);
+const MoodAtmosphereStudio = lazy(() =>
+  import('./MoodAtmosphereStudio').then((m) => ({ default: m.MoodAtmosphereStudio })),
+);
+const ArPropertyPreview = lazy(() =>
+  import('./ArPropertyPreview').then((m) => ({ default: m.ArPropertyPreview })),
+);
+const PersonalizedWelcomeReel = lazy(() =>
+  import('./PersonalizedWelcomeReel').then((m) => ({ default: m.PersonalizedWelcomeReel })),
+);
+const CanyonPackingStudio = lazy(() =>
+  import('./CanyonPackingStudio').then((m) => ({ default: m.CanyonPackingStudio })),
+);
+const CanyonDiningGuide = lazy(() =>
+  import('./CanyonDiningGuide').then((m) => ({ default: m.CanyonDiningGuide })),
+);
+const CanyonLogisticsDesk = lazy(() =>
+  import('./CanyonLogisticsDesk').then((m) => ({ default: m.CanyonLogisticsDesk })),
+);
+const LiveEventOffersStrip = lazy(() =>
+  import('./LiveEventOffersStrip').then((m) => ({ default: m.LiveEventOffersStrip })),
+);
+const FamilyAdventureDeck = lazy(() =>
+  import('./FamilyAdventureDeck').then((m) => ({ default: m.FamilyAdventureDeck })),
+);
+const SundanceCultureGuide = lazy(() =>
+  import('./SundanceCultureGuide').then((m) => ({ default: m.SundanceCultureGuide })),
+);
+const SkiTripConcierge = lazy(() =>
+  import('./SkiTripConcierge').then((m) => ({ default: m.SkiTripConcierge })),
+);
+const CanyonSafetyGuide = lazy(() =>
+  import('./CanyonSafetyGuide').then((m) => ({ default: m.CanyonSafetyGuide })),
+);
+const GroupChecklistStudio = lazy(() =>
+  import('./GroupChecklistStudio').then((m) => ({ default: m.GroupChecklistStudio })),
+);
+const ProvoRiverGuideStudio = lazy(() =>
+  import('./ProvoRiverGuideStudio').then((m) => ({ default: m.ProvoRiverGuideStudio })),
+);
+const PreArrivalIntakeStudio = lazy(() =>
+  import('./PreArrivalIntakeStudio').then((m) => ({ default: m.PreArrivalIntakeStudio })),
+);
+const ScenicDrivesStudio = lazy(() =>
+  import('./ScenicDrivesStudio').then((m) => ({ default: m.ScenicDrivesStudio })),
+);
+const StayPolicyClarityCard = lazy(() =>
+  import('./StayPolicyClarityCard').then((m) => ({ default: m.StayPolicyClarityCard })),
+);
+const DirectSavingsTrustCard = lazy(() =>
+  import('./DirectSavingsTrustCard').then((m) => ({ default: m.DirectSavingsTrustCard })),
+);
+const CelebrationDiningPlanner = lazy(() =>
+  import('./CelebrationDiningPlanner').then((m) => ({ default: m.CelebrationDiningPlanner })),
+);
+const GatheringLayoutPlanner = lazy(() =>
+  import('./GatheringLayoutPlanner').then((m) => ({ default: m.GatheringLayoutPlanner })),
+);
+const ArrivalErrandsPlanner = lazy(() =>
+  import('./ArrivalErrandsPlanner').then((m) => ({ default: m.ArrivalErrandsPlanner })),
+);
+const GameNightDeck = lazy(() =>
+  import('./GameNightDeck').then((m) => ({ default: m.GameNightDeck })),
+);
+const TraditionKeeperStudio = lazy(() =>
+  import('./TraditionKeeperStudio').then((m) => ({ default: m.TraditionKeeperStudio })),
+);
+const CarpoolCoordinatorStudio = lazy(() =>
+  import('./CarpoolCoordinatorStudio').then((m) => ({ default: m.CarpoolCoordinatorStudio })),
+);
+const UtahPassesGuide = lazy(() =>
+  import('./UtahPassesGuide').then((m) => ({ default: m.UtahPassesGuide })),
+);
+const CelebrationVendorsGuide = lazy(() =>
+  import('./CelebrationVendorsGuide').then((m) => ({ default: m.CelebrationVendorsGuide })),
+);
+const GearCareGuideCard = lazy(() =>
+  import('./GearCareGuideCard').then((m) => ({ default: m.GearCareGuideCard })),
+);
+const UtahEventsGuide = lazy(() =>
+  import('./UtahEventsGuide').then((m) => ({ default: m.UtahEventsGuide })),
+);
+const MorningCoffeeGuide = lazy(() =>
+  import('./MorningCoffeeGuide').then((m) => ({ default: m.MorningCoffeeGuide })),
+);
+const KitchenAllergyBoard = lazy(() =>
+  import('./KitchenAllergyBoard').then((m) => ({ default: m.KitchenAllergyBoard })),
+);
+const AltitudeComfortGuide = lazy(() =>
+  import('./AltitudeComfortGuide').then((m) => ({ default: m.AltitudeComfortGuide })),
+);
+const CanyonScavengerStudio = lazy(() =>
+  import('./CanyonScavengerStudio').then((m) => ({ default: m.CanyonScavengerStudio })),
+);
+const IndoorOutingsGuide = lazy(() =>
+  import('./IndoorOutingsGuide').then((m) => ({ default: m.IndoorOutingsGuide })),
+);
+const CanyonAlmanacCard = lazy(() =>
+  import('./CanyonAlmanacCard').then((m) => ({ default: m.CanyonAlmanacCard })),
+);
+const TeenAdventureGuide = lazy(() =>
+  import('./TeenAdventureGuide').then((m) => ({ default: m.TeenAdventureGuide })),
+);
+const BackyardGrillPlanner = lazy(() =>
+  import('./BackyardGrillPlanner').then((m) => ({ default: m.BackyardGrillPlanner })),
+);
+const UtahHarvestGuide = lazy(() =>
+  import('./UtahHarvestGuide').then((m) => ({ default: m.UtahHarvestGuide })),
+);
+const CouplesRetreatGuide = lazy(() =>
+  import('./CouplesRetreatGuide').then((m) => ({ default: m.CouplesRetreatGuide })),
+);
+const UtahLakePaddleGuide = lazy(() =>
+  import('./UtahLakePaddleGuide').then((m) => ({ default: m.UtahLakePaddleGuide })),
+);
+const UtahGolfGuide = lazy(() =>
+  import('./UtahGolfGuide').then((m) => ({ default: m.UtahGolfGuide })),
+);
+const UtahLiveArtsGuide = lazy(() =>
+  import('./UtahLiveArtsGuide').then((m) => ({ default: m.UtahLiveArtsGuide })),
+);
+const WasatchBucketListGuide = lazy(() =>
+  import('./WasatchBucketListGuide').then((m) => ({ default: m.WasatchBucketListGuide })),
+);
+const UtahCyclingGuide = lazy(() =>
+  import('./UtahCyclingGuide').then((m) => ({ default: m.UtahCyclingGuide })),
+);
+const UtahTrailRidesGuide = lazy(() =>
+  import('./UtahTrailRidesGuide').then((m) => ({ default: m.UtahTrailRidesGuide })),
+);
+const UtahVerticalAdventuresGuide = lazy(() =>
+  import('./UtahVerticalAdventuresGuide').then((m) => ({ default: m.UtahVerticalAdventuresGuide })),
+);
+const UtahBloomsFallsGuide = lazy(() =>
+  import('./UtahBloomsFallsGuide').then((m) => ({ default: m.UtahBloomsFallsGuide })),
+);
+const ProvoRiverAnglingGuide = lazy(() =>
+  import('./ProvoRiverAnglingGuide').then((m) => ({ default: m.ProvoRiverAnglingGuide })),
+);
+const UtahSnowPlayGuide = lazy(() =>
+  import('./UtahSnowPlayGuide').then((m) => ({ default: m.UtahSnowPlayGuide })),
+);
+const UtahMuseumsCampusGuide = lazy(() =>
+  import('./UtahMuseumsCampusGuide').then((m) => ({ default: m.UtahMuseumsCampusGuide })),
+);
+const UtahParkExtensionsGuide = lazy(() =>
+  import('./UtahParkExtensionsGuide').then((m) => ({ default: m.UtahParkExtensionsGuide })),
+);
+const UtahRunningFitnessGuide = lazy(() =>
+  import('./UtahRunningFitnessGuide').then((m) => ({ default: m.UtahRunningFitnessGuide })),
+);
+const UtahOhvBackcountryGuide = lazy(() =>
+  import('./UtahOhvBackcountryGuide').then((m) => ({ default: m.UtahOhvBackcountryGuide })),
+);
+const UtahSweetTreatsGuide = lazy(() =>
+  import('./UtahSweetTreatsGuide').then((m) => ({ default: m.UtahSweetTreatsGuide })),
+);
+const UtahDrinksTastingGuide = lazy(() =>
+  import('./UtahDrinksTastingGuide').then((m) => ({ default: m.UtahDrinksTastingGuide })),
+);
+const UtahPicnicOverlooksGuide = lazy(() =>
+  import('./UtahPicnicOverlooksGuide').then((m) => ({ default: m.UtahPicnicOverlooksGuide })),
+);
+const UtahThermalSpringsGuide = lazy(() =>
+  import('./UtahThermalSpringsGuide').then((m) => ({ default: m.UtahThermalSpringsGuide })),
+);
+const UtahLocalShoppingGuide = lazy(() =>
+  import('./UtahLocalShoppingGuide').then((m) => ({ default: m.UtahLocalShoppingGuide })),
+);
+const UtahHeritageTrainsGuide = lazy(() =>
+  import('./UtahHeritageTrainsGuide').then((m) => ({ default: m.UtahHeritageTrainsGuide })),
+);
+const UtahGeologyCavesGuide = lazy(() =>
+  import('./UtahGeologyCavesGuide').then((m) => ({ default: m.UtahGeologyCavesGuide })),
+);
+const UtahScenicLiftsGuide = lazy(() =>
+  import('./UtahScenicLiftsGuide').then((m) => ({ default: m.UtahScenicLiftsGuide })),
+);
+const UtahWildlifeBirdingGuide = lazy(() =>
+  import('./UtahWildlifeBirdingGuide').then((m) => ({ default: m.UtahWildlifeBirdingGuide })),
+);
+const UtahGamedayTournamentsGuide = lazy(() =>
+  import('./UtahGamedayTournamentsGuide').then((m) => ({ default: m.UtahGamedayTournamentsGuide })),
+);
+const UtahCourtsDiscgolfGuide = lazy(() =>
+  import('./UtahCourtsDiscgolfGuide').then((m) => ({ default: m.UtahCourtsDiscgolfGuide })),
+);
+const UtahBoatingMarinasGuide = lazy(() =>
+  import('./UtahBoatingMarinasGuide').then((m) => ({ default: m.UtahBoatingMarinasGuide })),
+);
+const UtahFilmLocationsGuide = lazy(() =>
+  import('./UtahFilmLocationsGuide').then((m) => ({ default: m.UtahFilmLocationsGuide })),
+);
+const UtahFarmsRodeoGuide = lazy(() =>
+  import('./UtahFarmsRodeoGuide').then((m) => ({ default: m.UtahFarmsRodeoGuide })),
+);
+const UtahAerialFlightGuide = lazy(() =>
+  import('./UtahAerialFlightGuide').then((m) => ({ default: m.UtahAerialFlightGuide })),
+);
+const UtahMakerStudiosGuide = lazy(() =>
+  import('./UtahMakerStudiosGuide').then((m) => ({ default: m.UtahMakerStudiosGuide })),
+);
+const TripItineraryStudio = lazy(() =>
+  import('./TripItineraryStudio').then((m) => ({ default: m.TripItineraryStudio })),
+);
+const GroupExpenseSplitter = lazy(() =>
+  import('./GroupExpenseSplitter').then((m) => ({ default: m.GroupExpenseSplitter })),
+);
+const EveningRitualGuide = lazy(() =>
+  import('./EveningRitualGuide').then((m) => ({ default: m.EveningRitualGuide })),
+);
+const WellnessRecoveryGuide = lazy(() =>
+  import('./WellnessRecoveryGuide').then((m) => ({ default: m.WellnessRecoveryGuide })),
+);
+const CanyonPhotoSpotsGuide = lazy(() =>
+  import('./CanyonPhotoSpotsGuide').then((m) => ({ default: m.CanyonPhotoSpotsGuide })),
+);
+const CanyonProvisionsGuide = lazy(() =>
+  import('./CanyonProvisionsGuide').then((m) => ({ default: m.CanyonProvisionsGuide })),
+);
+const UtahExcursionsGuide = lazy(() =>
+  import('./UtahExcursionsGuide').then((m) => ({ default: m.UtahExcursionsGuide })),
+);
+const WarmSeasonTrailsGuide = lazy(() =>
+  import('./WarmSeasonTrailsGuide').then((m) => ({ default: m.WarmSeasonTrailsGuide })),
+);
+const CanyonNatureGuide = lazy(() =>
+  import('./CanyonNatureGuide').then((m) => ({ default: m.CanyonNatureGuide })),
+);
+const AirportTransferStudio = lazy(() =>
+  import('./AirportTransferStudio').then((m) => ({ default: m.AirportTransferStudio })),
+);
+const DarkSkyAlmanacCard = lazy(() =>
+  import('./DarkSkyAlmanacCard').then((m) => ({ default: m.DarkSkyAlmanacCard })),
+);
+const SnowDayCompanionCard = lazy(() =>
+  import('./SnowDayCompanionCard').then((m) => ({ default: m.SnowDayCompanionCard })),
+);
+const RoomAssignmentPlanner = lazy(() =>
+  import('./RoomAssignmentPlanner').then((m) => ({ default: m.RoomAssignmentPlanner })),
+);
+const AccessibilityGuideCard = lazy(() =>
+  import('./AccessibilityGuideCard').then((m) => ({ default: m.AccessibilityGuideCard })),
+);
+const FamilyKidsGuideCard = lazy(() =>
+  import('./FamilyKidsGuideCard').then((m) => ({ default: m.FamilyKidsGuideCard })),
+);
+const WorkationGuideCard = lazy(() =>
+  import('./WorkationGuideCard').then((m) => ({ default: m.WorkationGuideCard })),
+);
+const PetStayGuideCard = lazy(() =>
+  import('./PetStayGuideCard').then((m) => ({ default: m.PetStayGuideCard })),
+);
 import { loadQuoteCalendar, type PublicUnit } from '../lib/booked-nights';
 import { applyPublicShare, GROUP_TRIP, housePageSearch, publicShare, readHouseDates, readHouseParty, type PublicHouse } from '../lib/house-page';
 import { readStayLink } from '../lib/stay-link';
@@ -49,6 +358,8 @@ const SHORT_NAME: Record<HouseId, string> = { river: 'River', ranch: 'Ranch', li
  * booking, and the printable guide for a stay already confirmed.
  */
 export function HousePage({ house }: { house: PublicHouse }) {
+  const siteControl = useSiteControl();
+  const [terrainSeason, setTerrainSeason] = useState<DatasetSeason | undefined>(undefined);
   /*
    * A shared quote link can carry more than dates: the add-ons that were checked, an arrival time, a later checkout,
    * and whether the stay is a party. `/book/?house=…` links already sent by email, the gap-fill studio, and the group
@@ -185,6 +496,9 @@ export function HousePage({ house }: { house: PublicHouse }) {
   const license = houseLicenseLine();
   const [activeSection, setActiveSection] = useState<string>('photos');
   const [reserveSheet, setReserveSheet] = useState(false);
+  const [conciergeTab, setConciergeTab] = useState<
+    'outfitters' | 'itinerary' | 'ski' | 'river' | 'trails' | 'paddle' | 'golf' | 'live_arts' | 'bucket_list' | 'cycling' | 'trail_rides' | 'vertical' | 'blooms_falls' | 'angling' | 'snow_play' | 'museums_campus' | 'park_extensions' | 'running_fitness' | 'ohv_backcountry' | 'sweet_treats' | 'drinks_tasting' | 'picnic_overlooks' | 'thermal_springs' | 'local_shopping' | 'heritage_trains' | 'geology_caves' | 'scenic_lifts' | 'wildlife_birding' | 'gameday_tournaments' | 'courts_discgolf' | 'boating_marinas' | 'film_locations' | 'farms_rodeo' | 'aerial_flight' | 'maker_studios' | 'passes' | 'gear' | 'events' | 'indoor' | 'almanac' | 'nature' | 'drives' | 'excursions' | 'travel' | 'carpool' | 'errands' | 'rooms' | 'layout' | 'traditions' | 'games' | 'scavenger' | 'meals' | 'grill' | 'coffee' | 'allergy' | 'harvest' | 'vendors' | 'altitude' | 'mobility' | 'kids' | 'teens' | 'pets' | 'couples' | 'workation' | 'photos' | 'darksky' | 'snowday' | 'provisions' | 'evenings' | 'wellness' | 'logistics' | 'prearrival' | 'adventures' | 'dining' | 'culture' | 'checklist' | 'packing' | 'safety' | 'policies' | 'direct'
+  >('outfitters');
 
   useEffect(() => {
     const ids = ['photos', 'rooms', 'amenities', 'canyon', 'itinerary', 'faq', 'availability'];
@@ -361,8 +675,17 @@ export function HousePage({ house }: { house: PublicHouse }) {
           <HouseGallery house={house.id} />
         </div>
 
-        <div className="mt-5">
+        <div className="mt-5 space-y-4">
           <CanyonConditionsBar house={house.id} targetDate={checkIn} />
+          <Suspense fallback={null}>
+            <LiveEventOffersStrip
+              house={house.id}
+              onPickDates={(pick) => {
+                setCheckIn(pick.checkIn);
+                setCheckOut(pick.checkOut);
+              }}
+            />
+          </Suspense>
         </div>
 
         <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -530,9 +853,521 @@ export function HousePage({ house }: { house: PublicHouse }) {
               ))}
             </section>
 
+            <Suspense fallback={null}>
+              {isFeatureLive(siteControl, 'cinematic-ux-motion-system', true) ? (
+                <GuestJourneyRail
+                  page="house"
+                  houseId={house.id}
+                  datesChosen={Boolean(checkIn && checkOut)}
+                  guestsChosen={Boolean(guestCount)}
+                  className="mt-6"
+                />
+              ) : null}
+            </Suspense>
+
             <section id="itinerary" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
               <UtahItineraryStudio house={house.id} houseName={house.name} checkIn={checkIn} />
             </section>
+
+            <Suspense fallback={null}>
+              {isFeatureLive(siteControl, 'spatial-3d-tour', true) ? (
+                <section id="spatial-tour" className="mt-8 space-y-6 scroll-mt-20 border-t border-white/10 pt-6">
+                  <SpatialHouseTour house={house.id} />
+                  {isFeatureLive(siteControl, 'moonshot-innovations', true) ? (
+                    <>
+                      <ArPropertyPreview house={house.id} />
+                      <MoodAtmosphereStudio house={house.id} />
+                      <PersonalizedWelcomeReel house={house.id} />
+                    </>
+                  ) : null}
+                </section>
+              ) : null}
+
+              {isFeatureLive(siteControl, 'virtual-staging-twilight', true) ? (
+                <section id="twilight-studio" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
+                  <VirtualStagingStudio house={house.id} />
+                </section>
+              ) : null}
+
+              {isFeatureLive(siteControl, 'cinematic-timeline-soundscape', true) ? (
+                <section id="day-timeline" className="mt-8 space-y-6 scroll-mt-20 border-t border-white/10 pt-6">
+                  <DayInTheLifeTimeline house={house.id} checkIn={checkIn || undefined} />
+                  <MountainSoundscape preset={house.id === 'river' ? 'provo-river' : house.id === 'ranch' ? 'fireside' : 'alpine-breeze'} />
+                </section>
+              ) : null}
+
+              {isFeatureLive(siteControl, 'canyon-3d-map-seasons', true) ? (
+                <section id="canyon-terrain" className="mt-8 space-y-6 scroll-mt-20 border-t border-white/10 pt-6">
+                  <SeasonAtmosphereSwitcher
+                    house={house.id}
+                    checkIn={checkIn || undefined}
+                    onSeasonChange={(next) => setTerrainSeason(next)}
+                  />
+                  <MountainTerrainExplorer house={house.id} season={terrainSeason} />
+                </section>
+              ) : null}
+
+              {isFeatureLive(siteControl, 'availability-heatmap', true) ? (
+                <section id="year-heatmap" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
+                  <AvailabilityHeatmap
+                    house={house.id}
+                    calendar={calendar}
+                    taken={taken}
+                    closed={closed}
+                    held={held}
+                    approved={approved}
+                    pace={paceMap}
+                    asOf={denverToday()}
+                    selectedCheckIn={checkIn || undefined}
+                    selectedCheckOut={checkOut || undefined}
+                    showPrices={false}
+                    onPickStay={(pick) => {
+                      setCheckIn(pick.checkIn);
+                      setCheckOut(pick.checkOut);
+                    }}
+                  />
+                </section>
+              ) : null}
+
+              {isFeatureLive(siteControl, 'savings-waterfall', true) && checkIn && checkOut ? (
+                <section id="savings-waterfall" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
+                  <SavingsWaterfall
+                    house={house.id}
+                    checkIn={checkIn}
+                    checkOut={checkOut}
+                    taken={taken[house.id]}
+                    closed={[...(closed[house.id] ?? []), ...(held[house.id] ?? [])]}
+                    asOf={denverToday()}
+                    pace={paceMap[house.id]}
+                    sheet={approved[house.id]}
+                    guests={guestCount ?? house.sleeps}
+                    children={childCount ?? undefined}
+                    dogs={dogCount ?? undefined}
+                    calendarLive={calendar === 'live'}
+                  />
+                </section>
+              ) : null}
+
+              {isFeatureLive(siteControl, 'visual-amenity-showcase', true) ? (
+                <section id="wellness-showcase" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
+                  <LuxuryAmenityShowcase house={house.id} />
+                </section>
+              ) : null}
+
+              {isFeatureLive(siteControl, 'multigen-mobility-map', true) ? (
+                <section id="mobility-map" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
+                  <MultiGenMobilityMap house={house.id} />
+                </section>
+              ) : null}
+
+              {isFeatureLive(siteControl, 'group-consensus-split', true) ? (
+                <section id="group-consensus" className="mt-8 space-y-6 scroll-mt-20 border-t border-[var(--uml-line)] pt-6">
+                  <GroupVotePlanner
+                    scope={house.id}
+                    quoteCents={mobileQuote !== null ? Math.round(mobileQuote * 100) : null}
+                    onSelectWinningDates={(pick) => {
+                      setCheckIn(pick.checkIn);
+                      setCheckOut(pick.checkOut);
+                    }}
+                  />
+                  <GroupExpenseSplitter
+                    house={house.id}
+                    quotedTotalCents={mobileQuote !== null ? Math.round(mobileQuote * 100) : null}
+                  />
+                </section>
+              ) : null}
+
+              {isFeatureLive(siteControl, 'private-chef-outfitters', true) ? (
+                <section id="outfitters" className="mt-8 space-y-5 scroll-mt-20 border-t border-[var(--uml-line)] pt-6" data-bot="canyon-concierge-hub">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="uml-kicker mr-2">Canyon concierge</span>
+                    {(
+                      [
+                        ['outfitters', 'Chef & Outfitters'],
+                        ['itinerary', 'Day-by-Day Builder'],
+                        ['ski', 'Ski Week'],
+                        ['river', 'Provo River'],
+                        ['trails', 'Trails, Bike & Golf'],
+                        ['nature', 'Wildlife & Foliage'],
+                        ['drives', 'Scenic Drives'],
+                        ['excursions', 'Day Trips & Parks'],
+                        ['travel', 'SLC vs PVU & AWD'],
+                        ['errands', 'Arrival Errands & Stops'],
+                        ['carpool', 'Carpool, AWD & EV'],
+                        ['passes', 'Permits & Passes'],
+                        ['gear', 'Gear Care & Staging'],
+                        ['events', '12-Month Events Almanac'],
+                        ['indoor', 'Rainy-Day Indoor Plan B'],
+                        ['almanac', 'Canyon History Almanac'],
+                        ['rooms', 'Bedroom Chart'],
+                        ['layout', 'Gathering & Weather Plan'],
+                        ['traditions', 'Reunion Traditions'],
+                        ['games', 'Game-Night Bracket'],
+                        ['scavenger', 'Scavenger & Bingo'],
+                        ['meals', 'Group Meals & Cook Rotation'],
+                        ['grill', 'Grill & Cookout'],
+                        ['coffee', 'Coffee & Bakeries'],
+                        ['allergy', 'Allergy & Cooler Split'],
+                        ['harvest', 'Markets & Orchards'],
+                        ['vendors', 'Cake, Florals & Catering'],
+                        ['altitude', 'Altitude & Dry-Air Comfort'],
+                        ['mobility', 'Seniors & Strollers'],
+                        ['kids', 'Toddlers & Kids Safety'],
+                        ['teens', 'Teens & Young Adults'],
+                        ['couples', 'Couples & Anniversaries'],
+                        ['paddle', 'Lakes & Paddleboards'],
+                        ['golf', 'Mountain Golf & Disc Golf'],
+                        ['live_arts', 'Live Music & Amphitheaters'],
+                        ['bucket_list', 'Hot Springs & Scenic Trains'],
+                        ['cycling', 'Cycling & River Parkway'],
+                        ['trail_rides', 'Horseback & Winter Sleighs'],
+                        ['vertical', 'Ziplines & Rock Climbing'],
+                        ['blooms_falls', 'Waterfalls, Wildflowers & Foliage'],
+                        ['angling', 'Provo River Fly Fishing'],
+                        ['snow_play', 'Tubing, Skating & Snow Play'],
+                        ['museums_campus', 'Museums & BYU Campus'],
+                        ['park_extensions', 'National Park & Mighty 5 Trips'],
+                        ['running_fitness', 'Running & Morning Fitness'],
+                        ['ohv_backcountry', 'OHV, UTV & Snowmobile Trails'],
+                        ['sweet_treats', 'Cocoa, Bakeries & Sweet Treats'],
+                        ['drinks_tasting', 'Breweries, Zero-Proof & DABS'],
+                        ['picnic_overlooks', 'Canyon Picnics & Sunset Overlooks'],
+                        ['thermal_springs', 'Hot Springs & Geothermal Craters'],
+                        ['local_shopping', 'Local Boutiques & Art Galleries'],
+                        ['heritage_trains', 'Heber Creeper & Heritage Sites'],
+                        ['geology_caves', 'Timpanogos Cave, Fossils & Geology'],
+                        ['scenic_lifts', 'Scenic Gondolas & Mountain Coasters'],
+                        ['wildlife_birding', 'Birding, Wildlife & Wetlands'],
+                        ['gameday_tournaments', 'BYU Game Day & Youth Tournaments'],
+                        ['courts_discgolf', 'Pickleball, Tennis & Disc Golf'],
+                        ['boating_marinas', 'Boating & Marinas'],
+                        ['film_locations', 'Film Locations & Movie Night'],
+                        ['farms_rodeo', 'Family Farms & Rodeos'],
+                        ['aerial_flight', 'Paragliding, Balloons & Gliders'],
+                        ['maker_studios', 'Artisan Workshops & Maker Studios'],
+                        ['pets', 'Dog-Friendly & Trails'],
+                        ['workation', 'Remote Work & Timezones'],
+                        ['photos', 'Photo Spots'],
+                        ['darksky', 'Dark Sky & Moon'],
+                        ['snowday', 'Storm & Indoor'],
+                        ['provisions', 'Coffee & Provisions'],
+                        ['evenings', 'Evening Hearth'],
+                        ['wellness', 'Altitude & Spa Reset'],
+                        ['logistics', 'Arrival & Ski'],
+                        ['prearrival', 'Pre-Arrival & Nora'],
+                        ['adventures', 'Family Adventures'],
+                        ['dining', 'Canyon Dining'],
+                        ['culture', 'Sundance Arts'],
+                        ['checklist', 'Grocery & Carpool'],
+                        ['packing', 'Packing List'],
+                        ['safety', 'Mountain Safety'],
+                        ['policies', 'House Rules & Hold'],
+                        ['direct', 'Direct vs OTA Trust'],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setConciergeTab(id)}
+                        data-bot={`concierge-tab-${id}`}
+                        className={`rounded-full px-3 py-1.5 text-xs tracking-[0.1em] uppercase transition ${
+                          conciergeTab === id
+                            ? 'uml-gold-btn'
+                            : 'border border-[var(--uml-line)] text-[var(--uml-muted)] hover:text-[var(--uml-ink)]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {conciergeTab === 'outfitters' && <OutfitterConcierge house={house.id} guests={guestCount ?? undefined} />}
+                  {conciergeTab === 'itinerary' && <TripItineraryStudio house={house.id} />}
+                  {conciergeTab === 'ski' && <SkiTripConcierge house={house.id} />}
+                  {conciergeTab === 'river' && <ProvoRiverGuideStudio house={house.id} />}
+                  {conciergeTab === 'trails' && <WarmSeasonTrailsGuide house={house.id} />}
+                  {conciergeTab === 'nature' && (
+                    <CanyonNatureGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'drives' && <ScenicDrivesStudio house={house.id} />}
+                  {conciergeTab === 'excursions' && <UtahExcursionsGuide house={house.id} />}
+                  {conciergeTab === 'travel' && <AirportTransferStudio house={house.id} />}
+                  {conciergeTab === 'errands' && <ArrivalErrandsPlanner house={house.id} />}
+                  {conciergeTab === 'carpool' && <CarpoolCoordinatorStudio house={house.id} />}
+                  {conciergeTab === 'passes' && <UtahPassesGuide house={house.id} />}
+                  {conciergeTab === 'gear' && <GearCareGuideCard house={house.id} />}
+                  {conciergeTab === 'events' && <UtahEventsGuide house={house.id} />}
+                  {conciergeTab === 'coffee' && (
+                    <MorningCoffeeGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'allergy' && <KitchenAllergyBoard house={house.id} />}
+                  {conciergeTab === 'altitude' && (
+                    <AltitudeComfortGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'scavenger' && <CanyonScavengerStudio house={house.id} />}
+                  {conciergeTab === 'indoor' && (
+                    <IndoorOutingsGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'almanac' && <CanyonAlmanacCard house={house.id} />}
+                  {conciergeTab === 'teens' && (
+                    <TeenAdventureGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'grill' && <BackyardGrillPlanner house={house.id} />}
+                  {conciergeTab === 'harvest' && (
+                    <UtahHarvestGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'couples' && (
+                    <CouplesRetreatGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'paddle' && (
+                    <UtahLakePaddleGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'golf' && (
+                    <UtahGolfGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'live_arts' && (
+                    <UtahLiveArtsGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'bucket_list' && (
+                    <WasatchBucketListGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'cycling' && (
+                    <UtahCyclingGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'trail_rides' && (
+                    <UtahTrailRidesGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'vertical' && (
+                    <UtahVerticalAdventuresGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'blooms_falls' && (
+                    <UtahBloomsFallsGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'angling' && (
+                    <ProvoRiverAnglingGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'snow_play' && (
+                    <UtahSnowPlayGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'museums_campus' && (
+                    <UtahMuseumsCampusGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'park_extensions' && (
+                    <UtahParkExtensionsGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'running_fitness' && (
+                    <UtahRunningFitnessGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'ohv_backcountry' && (
+                    <UtahOhvBackcountryGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'sweet_treats' && (
+                    <UtahSweetTreatsGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'drinks_tasting' && (
+                    <UtahDrinksTastingGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'picnic_overlooks' && (
+                    <UtahPicnicOverlooksGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'thermal_springs' && (
+                    <UtahThermalSpringsGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'local_shopping' && (
+                    <UtahLocalShoppingGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'heritage_trains' && (
+                    <UtahHeritageTrainsGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'geology_caves' && (
+                    <UtahGeologyCavesGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'scenic_lifts' && (
+                    <UtahScenicLiftsGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'wildlife_birding' && (
+                    <UtahWildlifeBirdingGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'gameday_tournaments' && (
+                    <UtahGamedayTournamentsGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'courts_discgolf' && (
+                    <UtahCourtsDiscgolfGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'boating_marinas' && (
+                    <UtahBoatingMarinasGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'film_locations' && (
+                    <UtahFilmLocationsGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'farms_rodeo' && (
+                    <UtahFarmsRodeoGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'aerial_flight' && (
+                    <UtahAerialFlightGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'maker_studios' && (
+                    <UtahMakerStudiosGuide
+                      house={house.id}
+                      month={checkIn ? Number(checkIn.slice(5, 7)) || undefined : undefined}
+                    />
+                  )}
+                  {conciergeTab === 'rooms' && <RoomAssignmentPlanner house={house.id} />}
+                  {conciergeTab === 'layout' && <GatheringLayoutPlanner house={house.id} />}
+                  {conciergeTab === 'traditions' && <TraditionKeeperStudio house={house.id} />}
+                  {conciergeTab === 'games' && <GameNightDeck house={house.id} />}
+                  {conciergeTab === 'meals' && <CelebrationDiningPlanner house={house.id} />}
+                  {conciergeTab === 'vendors' && <CelebrationVendorsGuide house={house.id} />}
+                  {conciergeTab === 'mobility' && <AccessibilityGuideCard house={house.id} />}
+                  {conciergeTab === 'kids' && <FamilyKidsGuideCard house={house.id} />}
+                  {conciergeTab === 'pets' && <PetStayGuideCard house={house.id} />}
+                  {conciergeTab === 'workation' && <WorkationGuideCard house={house.id} />}
+                  {conciergeTab === 'photos' && <CanyonPhotoSpotsGuide house={house.id} />}
+                  {conciergeTab === 'darksky' && (
+                    <DarkSkyAlmanacCard house={house.id} dateIso={checkIn || undefined} />
+                  )}
+                  {conciergeTab === 'snowday' && <SnowDayCompanionCard house={house.id} />}
+                  {conciergeTab === 'provisions' && <CanyonProvisionsGuide house={house.id} />}
+                  {conciergeTab === 'evenings' && <EveningRitualGuide house={house.id} />}
+                  {conciergeTab === 'wellness' && <WellnessRecoveryGuide house={house.id} />}
+                  {conciergeTab === 'logistics' && <CanyonLogisticsDesk house={house.id} checkIn={checkIn || undefined} />}
+                  {conciergeTab === 'prearrival' && <PreArrivalIntakeStudio house={house.id} />}
+                  {conciergeTab === 'adventures' && <FamilyAdventureDeck house={house.id} />}
+                  {conciergeTab === 'dining' && <CanyonDiningGuide house={house.id} />}
+                  {conciergeTab === 'culture' && <SundanceCultureGuide house={house.id} />}
+                  {conciergeTab === 'checklist' && <GroupChecklistStudio house={house.id} />}
+                  {conciergeTab === 'packing' && <CanyonPackingStudio house={house.id} />}
+                  {conciergeTab === 'safety' && <CanyonSafetyGuide house={house.id} />}
+                  {conciergeTab === 'policies' && <StayPolicyClarityCard house={house.id} />}
+                  {conciergeTab === 'direct' && (
+                    <DirectSavingsTrustCard
+                      house={house.id}
+                      directQuoteCents={mobileQuote !== null ? Math.round(mobileQuote * 100) : null}
+                    />
+                  )}
+                </section>
+              ) : null}
+
+              {isFeatureLive(siteControl, 'vivian-park-starfield', true) ? (
+                <section id="night-sky" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
+                  <VivianParkStarfield house={house.id} date={checkIn || undefined} />
+                </section>
+              ) : null}
+
+              {isFeatureLive(siteControl, 'pdf-luxury-brochure', true) ? (
+                <section id="house-lookbook" className="mt-8 space-y-6 scroll-mt-20 border-t border-white/10 pt-6">
+                  <PropertyLookbookBanner house={house.id} holdHref="#dates" />
+                  <LuxuryBrochureExport house={house.id} />
+                </section>
+              ) : null}
+            </Suspense>
 
             <section className="mt-8 border-t border-white/10 pt-6" data-bot="house-rules">
               <h2 className="font-display text-3xl">House rules</h2>
@@ -640,6 +1475,29 @@ export function HousePage({ house }: { house: PublicHouse }) {
           <p>Questions go to utahmountainluxury@gmail.com.</p>
         </div>
       </footer>
+
+      <Suspense fallback={null}>
+        {isFeatureLive(siteControl, 'cinematic-ux-motion-system', true) ? (
+          <LuxuryFloatingBar
+            page="house"
+            houseId={house.id}
+            checkIn={checkIn || undefined}
+            checkOut={checkOut || undefined}
+            guests={guestCount ?? null}
+            datesChosen={Boolean(checkIn && checkOut)}
+            guestsChosen={Boolean(guestCount)}
+          />
+        ) : null}
+        {isFeatureLive(siteControl, 'ask-nora-concierge', true) ? (
+          <LuxuryConciergeDrawer
+            house={house.id}
+            checkIn={checkIn || undefined}
+            checkOut={checkOut || undefined}
+            guests={guestCount ?? undefined}
+            children={childCount ?? undefined}
+          />
+        ) : null}
+      </Suspense>
     </div>
   );
 }

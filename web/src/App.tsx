@@ -12,6 +12,7 @@ import { setViewer } from './lib/platform/viewer';
 import { TabErrorBoundary } from './components/TabErrorBoundary';
 import { rescueLegacyLink, servedPath } from './lib/public-paths';
 import { publicHouse } from './lib/house-page';
+import { parseExperiencePath } from './lib/experience-hubs';
 import { LoginGate } from './components/LoginGate';
 import { Header } from './components/Header';
 const PortfolioOverview = lazy(() =>
@@ -40,6 +41,9 @@ const HouseListing = lazy(() =>
 );
 const PropertyLanding = lazy(() =>
   import('./components/PropertyLanding').then((m) => ({ default: m.PropertyLanding })),
+);
+const ExperienceHubPage = lazy(() =>
+  import('./components/ExperienceHubPage').then((m) => ({ default: m.ExperienceHubPage })),
 );
 const OwnerStatement = lazy(() =>
   import('./components/OwnerStatement').then((m) => ({ default: m.OwnerStatement })),
@@ -389,6 +393,7 @@ function Dashboard() {
               }
               calendar={booksPaused ? 'off' : data || history?.reservations?.length ? 'live' : loading ? 'loading' : 'off'}
               booksPaused={booksPaused}
+              hideLindon={hideLindon}
             />
           </main>
         ) : activeTab === 'guests' ? (
@@ -741,6 +746,13 @@ export default function App() {
     return (
       <Suspense fallback={<LoadingSkeleton />}>
         <HouseSite />
+      </Suspense>
+    );
+  }
+  if (parseExperiencePath(window.location.pathname) !== null) {
+    return (
+      <Suspense fallback={<LoadingSkeleton />}>
+        <ExperienceHubPage pathname={window.location.pathname} />
       </Suspense>
     );
   }

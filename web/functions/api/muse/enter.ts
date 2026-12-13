@@ -10,6 +10,7 @@ function safeNext(raw: string | null): string {
 export const onRequestGet: PagesFunction<{
   DASHBOARD_PASSWORD?: string;
   MUSE_BOT_SECRET?: string;
+  AMANDA_BOT_SECRET?: string;
 }> = async ({ request, env }) => {
   const url = new URL(request.url);
   const token = url.searchParams.get('token')?.trim() || providedMuseSecret(request);

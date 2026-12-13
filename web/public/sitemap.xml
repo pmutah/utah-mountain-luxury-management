@@ -12,6 +12,11 @@
   <url><loc>https://wilhite-portfolio.pages.dev/properties/river/</loc><priority>0.8</priority></url>
   <url><loc>https://wilhite-portfolio.pages.dev/properties/ranch/</loc><priority>0.8</priority></url>
   <url><loc>https://wilhite-portfolio.pages.dev/properties/lindon/</loc><priority>0.8</priority></url>
+  <url><loc>https://wilhite-portfolio.pages.dev/experiences/</loc><priority>0.85</priority></url>
+  <url><loc>https://wilhite-portfolio.pages.dev/experiences/sundance-ski-lodging/</loc><priority>0.85</priority></url>
+  <url><loc>https://wilhite-portfolio.pages.dev/experiences/provo-canyon-family-reunions/</loc><priority>0.85</priority></url>
+  <url><loc>https://wilhite-portfolio.pages.dev/experiences/utah-wedding-group-stays/</loc><priority>0.85</priority></url>
+  <url><loc>https://wilhite-portfolio.pages.dev/experiences/provo-river-fly-fishing/</loc><priority>0.85</priority></url>
   <url><loc>https://wilhite-portfolio.pages.dev/book/</loc><priority>0.8</priority></url>
   <!--
     The policy pages are public and linked from every booking page footer, so a crawler that follows the footer should find them

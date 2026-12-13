@@ -247,4 +247,9 @@ export interface AgentEnv {
   UML_TWILIO_SMS_FROM?: string;
   TWILIO_SMS_FROM?: string;
   SURVEY_NOTIFY_EMAILS?: string;
+  CF_DEPLOY_HOOK_URL?: string;
+  SEAM_API_KEY?: string;
+  SMARTTHINGS_PAT?: string;
+  TUYA_CLIENT_ID?: string;
+  TUYA_CLIENT_SECRET?: string;
 }

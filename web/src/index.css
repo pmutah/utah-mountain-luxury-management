@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./styles/luxury-cinema.css";
 
 @theme {
   --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
@@ -274,6 +275,11 @@ html[data-season="river"] {
 
 html[data-season="ski"] {
   --uml-gold: #e6d7a8;
+}
+
+html[data-season="spring"] {
+  --uml-gold: #c9d6a3;
+  --uml-glacier: #4a9f94;
 }
 
 .uml-live-pulse {

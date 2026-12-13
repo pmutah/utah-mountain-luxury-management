@@ -20,6 +20,7 @@
  * server.
  */
 
+import { isMuseAuthorized } from './muse/auth';
 import { readSession, sessionSecret } from './email-session';
 import { emailAllowlist, isAllowedEmail } from './email-allowlist';
 
@@ -124,14 +125,10 @@ export function resolveCaller(request: Request, env: unknown): Caller {
     return typeof value === 'string' ? value : undefined;
   };
 
-  // A bot bearer. Checked first, exactly as `hostOnly` does, so a deployment with no password is still usable by the bots.
-  const authorization = request.headers.get('Authorization') ?? '';
-  const bearer = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
-  if (bearer) {
-    const muse = field('MUSE_BOT_SECRET');
-    const amanda = field('AMANDA_BOT_SECRET');
-    if ((muse && bearer === muse) || (amanda && bearer === amanda)) return { kind: 'host', role: 'admin', via: 'bearer' };
-  }
+  // A bot bearer or x-muse-bot-secret / x-amanda-bot-secret header. Checked first, exactly as `hostOnly` does,
+  // so both Muse and Amanda always resolve to full admin authority across every /api/* route.
+  const secrets = { MUSE_BOT_SECRET: field('MUSE_BOT_SECRET'), AMANDA_BOT_SECRET: field('AMANDA_BOT_SECRET') };
+  if (isMuseAuthorized(request, secrets)) return { kind: 'host', role: 'admin', via: 'bearer' };
 
   const secret = sessionSecret({ SESSION_SECRET: field('SESSION_SECRET') });
   if (secret) {

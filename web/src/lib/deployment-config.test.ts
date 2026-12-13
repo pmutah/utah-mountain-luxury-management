@@ -88,6 +88,14 @@ const NOT_CONFIGURED: Record<string, string> = {
     'the worker cron secret. Not a host bearer: the app accepts it only on /api/platform/daily, so a leaked cron secret cannot read the books. Without it the worker logs that the morning run was not called.',
   HOST_DIGEST_TO:
     'the number the morning text goes to. Unset means the run composes the text and sends nothing, which is the intended state until the owner names a number.',
+  CF_DEPLOY_HOOK_URL: 'Optional Pages deploy hook. Without it site governance queues the request instead of calling Cloudflare.',
+  STRIPE_ISSUING_KEY: 'Without the card rail, concierge purchases stay in the sandbox queue without a charge.',
+  AMAZON_BUSINESS_REFRESH_TOKEN: 'Without Amazon Business access the concierge hands off a cart instead of ordering.',
+  WALMART_API_KEY: 'Walmart fulfillment needs both retailer access and the card rail; otherwise the order stays queued.',
+  GROCERY_DELIVERY_KEY: 'The grocery provider is optional. Without it the order stays queued for fulfillment.',
+  OUTFITTER_ORDER_KEY: 'The optional local outfitter integration cannot submit an order without provider access.',
+  UBER_DIRECT_CLIENT_ID: 'Courier dispatch requires both halves of the Uber Direct client credentials.',
+  UBER_DIRECT_CLIENT_SECRET: 'Without the matching Uber Direct secret, courier dispatch remains disconnected.',
 };
 
 /** Every `env.X` the runtime actually reads. */
