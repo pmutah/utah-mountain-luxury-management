@@ -23,6 +23,7 @@ export type EventCompareHouse = {
 type EventNights = {
   taken?: Partial<Record<HouseId, readonly string[]>>;
   closed?: Partial<Record<HouseId, readonly string[]>>;
+  held?: Partial<Record<HouseId, readonly string[]>>;
 };
 
 export type EventCompare = {
@@ -64,10 +65,11 @@ function eventStay(
   asOf: string,
   taken: readonly string[],
   closed: readonly string[],
+  held: readonly string[] = [],
 ) {
-  const stay = shortestStay(house, start, taken, asOf, 'unknown', undefined, closed);
+  const stay = shortestStay(house, start, taken, asOf, 'unknown', undefined, closed, undefined, held);
   if (stay) return { stay, hold: null as string | null };
-  const hold = checkInHold(start, house, taken, closed, asOf);
+  const hold = checkInHold(start, house, taken, closed, asOf, held);
   return { stay: null, hold };
 }
 
@@ -93,14 +95,14 @@ export function bothHouseNextEventLine(asOf: string, nights: { taken: readonly s
 export function eventPlans(
   house: HouseId,
   asOf: string,
-  nights?: { taken?: readonly string[]; closed?: readonly string[] },
+  nights?: { taken?: readonly string[]; closed?: readonly string[]; held?: readonly string[] },
 ): string[] {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf)) return [];
   const lines: string[] = [];
   for (const event of upcoming(asOf)) {
     const start = startOn(house, event, asOf);
     if (!start) continue;
-    const { stay, hold } = eventStay(house, start, asOf, nights?.taken ?? [], nights?.closed ?? []);
+    const { stay, hold } = eventStay(house, start, asOf, nights?.taken ?? [], nights?.closed ?? [], nights?.held ?? []);
     const label = eventLabel(event);
     const line = stay
       ? `${label}. The rate card can quote a stay starting ${longDate(start)}, ${nightsLabel(stay.nights)}. This does not say the house is open. Nothing is charged yet.`
@@ -129,6 +131,7 @@ export function eventPlanCompare(asOf: string, nights?: EventNights): EventCompa
           asOf,
           nights?.taken?.[house] ?? [],
           nights?.closed?.[house] ?? [],
+          nights?.held?.[house] ?? [],
         );
         return {
           house,
@@ -148,13 +151,13 @@ export function eventPlanCompare(asOf: string, nights?: EventNights): EventCompa
 export function nextQuotedEvent(
   house: HouseId,
   asOf: string,
-  nights?: { taken?: readonly string[]; closed?: readonly string[] },
+  nights?: { taken?: readonly string[]; closed?: readonly string[]; held?: readonly string[] },
 ): { label: string; nights: number } | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf)) return null;
   for (const event of upcoming(asOf)) {
     const start = startOn(house, event, asOf);
     if (!start) continue;
-    const stay = shortestStay(house, start, nights?.taken ?? [], asOf, 'unknown', undefined, nights?.closed ?? []);
+    const stay = shortestStay(house, start, nights?.taken ?? [], asOf, 'unknown', undefined, nights?.closed ?? [], undefined, nights?.held ?? []);
     if (!stay) continue;
     return { label: eventLabel(event), nights: stay.nights };
   }

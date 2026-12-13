@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { loadQuoteCalendar } from '../lib/booked-nights';
+import { guideCalendar, loadQuoteCalendar } from '../lib/booked-nights';
 import { guideDeskAnswer, type DeskCalendar, type DeskPageStay } from '../lib/guide-desk';
 import type { HouseId } from '../lib/market/types';
 
@@ -26,7 +26,7 @@ export function GuideDesk({
     loadQuoteCalendar()
       .then((rows) => {
         if (cancel) return;
-        setCalendar(rows ? { taken: rows.nights, closed: rows.closed } : null);
+        setCalendar(guideCalendar(rows));
         setCalendarReady(true);
       })
       .catch(() => {

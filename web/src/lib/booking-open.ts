@@ -12,7 +12,7 @@ export function nextOpenFriday(today: string): string {
   return cursor;
 }
 
-const BLOCKED = /already booked|closed on the calendar|already passed|first stays/i;
+const BLOCKED = /already booked|closed on the calendar|already passed|first stays|held while another guest/i;
 
 /** Check-in and checkout for a blank booking page. The stay is one the quote accepts. Nothing is held. */
 export function openingStay(
@@ -20,16 +20,15 @@ export function openingStay(
   asOf: string,
   taken: readonly string[] = [],
   closed: readonly string[] = [],
+  held: readonly string[] = [],
 ): { checkIn: string; checkOut: string } {
   let checkIn = nextOpenFriday(asOf);
-  let last = { checkIn, checkOut: addDays(checkIn, 2) };
   for (let week = 0; week < 18; week += 1) {
     let nights = 2;
     for (let step = 0; step < 8; step += 1) {
       const checkOut = addDays(checkIn, nights);
-      const quote = quoteStay(house, checkIn, checkOut, taken, { asOf, pace: 'unknown', closed });
-      last = { checkIn, checkOut };
-      if (quote.ok) return last;
+      const quote = quoteStay(house, checkIn, checkOut, taken, { asOf, pace: 'unknown', closed, held });
+      if (quote.ok) return { checkIn, checkOut };
       const reason = quote.reason ?? '';
       if (quote.minNights > nights && quote.minNights <= 28 && !BLOCKED.test(reason)) {
         nights = quote.minNights;
@@ -41,5 +40,5 @@ export function openingStay(
     if (next <= checkIn) break;
     checkIn = next;
   }
-  return last;
+  return { checkIn: '', checkOut: '' };
 }

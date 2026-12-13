@@ -42,15 +42,17 @@ export function openArrivals(
   guests?: number,
   children?: number,
   from?: string,
+  held: readonly string[] = [],
 ): OpenArrival[] {
   if (guests !== undefined && !partyFits(house, guests, children).ok) return [];
   const found: OpenArrival[] = [];
   const horizon = addDays(asOf, 180);
   const blocked = new Set(closed);
+  const heldNights = new Set(held);
   let cursor = from && /^\d{4}-\d{2}-\d{2}$/.test(from) && from > asOf ? from : asOf;
   while (cursor < horizon && found.length < limit) {
     const ask = nightAsk(house, cursor);
-    if (ask.closed || taken.includes(cursor) || blocked.has(cursor)) {
+    if (ask.closed || taken.includes(cursor) || blocked.has(cursor) || heldNights.has(cursor)) {
       cursor = addDays(cursor, 1);
       continue;
     }
@@ -60,6 +62,7 @@ export function openArrivals(
       asOf,
       pace,
       closed,
+      held,
       ...(guests !== undefined ? { guests, ...(children !== undefined ? { children } : {}) } : {}),
     };
     let quote = quoteStay(house, cursor, addDays(cursor, nights), taken, options);

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { SLEEPS } from './house-stay.ts';
 import { LISTING_TITLE, listingOpenLine, listingOpportunities } from './listing.ts';
 
 test('the booking titles name the sleep count and the best feature', () => {
-  assert.match(LISTING_TITLE.river, /Sleeps 22/);
+  assert.match(LISTING_TITLE.river, new RegExp(`Sleeps ${SLEEPS.river}`));
   /*
    * The title used to claim "7 King Suites" and is now built from the unit table, which reports nine bedrooms — the eight
    * king suites plus the loft, per the owner's count on 2026-11-10.
@@ -11,7 +12,9 @@ test('the booking titles name the sleep count and the best feature', () => {
   assert.match(LISTING_TITLE.river, /9 Bedrooms/, 'the River title does not name the bedroom count');
   assert.doesNotMatch(LISTING_TITLE.river, /King Suites/, 'the River title still claims a suite count, which is what drifted');
   assert.match(LISTING_TITLE.ranch, /Hot Tub/);
+  assert.match(LISTING_TITLE.ranch, new RegExp(`Sleeps ${SLEEPS.ranch}`));
   assert.match(LISTING_TITLE.lindon, /near BYU/);
+  assert.match(LISTING_TITLE.lindon, new RegExp(`Sleeps ${SLEEPS.lindon}`));
 });
 
 test('photos and card payment stay open, and the title is already on our page', () => {

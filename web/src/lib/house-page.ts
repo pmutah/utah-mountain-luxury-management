@@ -1,5 +1,5 @@
 import { PROPERTIES } from './api';
-import { compoundOffer } from './compound';
+import { compoundOffer, compoundSplitLine } from './compound';
 import { houseFaq } from './guest-content';
 import { HOUSE_PHOTOS, houseGallery } from './house-photos';
 import { houseStay, nearbyGroups, partyFits, SLEEPS, STAY_EMERGENCY } from './house-stay';
@@ -129,7 +129,24 @@ export function companionStayNote(): string {
 }
 
 export const GROUP_TRIP =
-  'A party larger than the River House can quote Ranch and River together. Twenty-five stay at the River House and the rest stay at the Ranch House. Each house keeps an adult. The booking page does not hold either house.';
+  `A party larger than the River House can quote Ranch and River together. ${SLEEPS.river} stay at the River House and the rest stay at the Ranch House. Each house keeps an adult. The booking page does not hold either house.`;
+
+/**
+ * The two-house pitch for this party.
+ *
+ * Zero children is not a group trip, and neither is a party that already fits one house. The line is shown only when
+ * Ranch and River together can actually take the party, with an adult in each house. The River count comes from
+ * `SLEEPS`, the same number the quote uses.
+ */
+export function groupTripNote(guests: number | null, children?: number | null): string | null {
+  if (guests === null || !Number.isInteger(guests) || guests < 1) return null;
+  const kids = children == null || children === 0 ? undefined : children;
+  const split = compoundSplitLine(guests, kids);
+  if (!split) return null;
+  const note = `${split} The booking page does not hold either house.`;
+  if (note.includes('$') || /\bis open\b/.test(note) || /door\s*code|wi-?fi|password/i.test(note)) return null;
+  return note;
+}
 
 export const GROUP_TRIP_HREF = '/book/?house=river&guests=30';
 
@@ -161,6 +178,7 @@ export function groupQuoteLink(
     asOf: string;
     taken: Partial<Record<HouseId, readonly string[]>>;
     closed?: Partial<Record<HouseId, readonly string[]>>;
+    held?: Partial<Record<HouseId, readonly string[]>>;
   },
   party?: { guests: number; children?: number },
 ): { href: string; label: string; quoted: boolean } {
@@ -169,7 +187,18 @@ export function groupQuoteLink(
   const children = party?.children && party.children > 0 ? party.children : undefined;
   const href = groupHref(checkIn, checkOut, guests, children);
   if (nights && dated) {
-    const offer = compoundOffer(checkIn, checkOut, guests, children, nights.taken, nights.asOf, () => 'unknown', nights.closed);
+    const offer = compoundOffer(
+      checkIn,
+      checkOut,
+      guests,
+      children,
+      nights.taken,
+      nights.asOf,
+      () => 'unknown',
+      nights.closed,
+      undefined,
+      nights.held,
+    );
     if (offer.show && offer.ok) return { href, label: 'Quote both houses', quoted: true };
     if (!offer.show && guests <= SLEEPS.river) {
       return { href, label: groupLabel('This party fits one house.'), quoted: false };

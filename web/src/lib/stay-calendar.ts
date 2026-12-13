@@ -4,7 +4,7 @@ import { nightAsk } from './market/rates';
 import type { QuotedSheetNight } from './market/rate-sheet';
 import type { HouseId } from './market/types';
 import { eventNameOn } from './market/events';
-import { directNight, guestPromoMark } from './quote';
+import { directNight, guestPromoMark, HELD_STAY_REASON } from './quote';
 import { shortestStay } from './shortest-stay';
 
 export type StayPick = {
@@ -248,14 +248,16 @@ export function checkInHold(
   taken: readonly string[],
   closed: readonly string[] = [],
   asOf: string,
+  held: readonly string[] = [],
 ): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || !/^\d{4}-\d{2}-\d{2}$/.test(asOf)) return null;
   if (iso < asOf) return 'That check-in has already passed.';
   const ask = nightAsk(house, iso);
   if (ask.closed) return 'The River House takes its first stays on November 1, 2026.';
   if (closed.includes(iso)) return 'Those nights are closed on the calendar.';
+  if (held.includes(iso)) return HELD_STAY_REASON;
   if (taken.includes(iso)) return 'Those nights are already booked.';
-  if (shortestStay(house, iso, taken, asOf, 'unknown', undefined, closed) === null) return 'That night cannot start a stay.';
+  if (shortestStay(house, iso, taken, asOf, 'unknown', undefined, closed, undefined, held) === null) return 'That night cannot start a stay.';
   return null;
 }
 

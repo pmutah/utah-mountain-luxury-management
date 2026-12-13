@@ -43,6 +43,7 @@ async function buildCalendar(env: SettingsEnv, from: string): Promise<unknown> {
 /** Public booked nights only. No guest names, payouts, or contact details. */
 export const onRequestGet: PagesFunction<SettingsEnv> = async ({ request, env }) => {
   const from = denverToday();
+  const search = new URL(request.url).searchParams.get('search') === '1';
   let payload;
   try {
     /*
@@ -56,7 +57,8 @@ export const onRequestGet: PagesFunction<SettingsEnv> = async ({ request, env })
      * A booking request re-reads the calendar before it holds anything, so a stale minute here cannot double-book; the
      * worst case is a guest briefly seeing a just-taken night as free.
      */
-    payload = (await cachedCalendar(cacheKey(from), () => buildCalendar(env, from))).value;
+    // Explicit date searches refresh the shared snapshot, including holds placed after page load.
+    payload = (await cachedCalendar(cacheKey(from), () => buildCalendar(env, from), Date.now(), search)).value;
   } catch (err) {
     if (storageReadPaused(err)) {
       return corsJson(request, {
@@ -78,7 +80,7 @@ export const onRequestGet: PagesFunction<SettingsEnv> = async ({ request, env })
    * fetched, which is the right trade for availability: a minute old is honest, and a failed fetch should not blank the
    * calendar a guest is looking at.
    */
-  return corsJson(request, payload, 200, { 'Cache-Control': 'public, max-age=30, stale-while-revalidate=60' });
+  return corsJson(request, payload, 200, { 'Cache-Control': search ? 'no-store' : 'public, max-age=30, stale-while-revalidate=60' });
 };
 
 export const onRequestOptions: PagesFunction = async ({ request }) => corsJson(request, null, 204);

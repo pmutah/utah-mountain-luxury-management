@@ -36,6 +36,11 @@ function asNights(value: unknown): Record<HouseId, string[]> | null {
 
 export type QuoteTurn = { house: HouseId; checkOut: string };
 
+/** Only a calendar that was actually read may offer dates. Loading, unread, and off are not an empty free calendar. */
+export function calendarCanOfferStays(state: string): boolean {
+  return state === 'ready' || state === 'live';
+}
+
 export type QuoteCalendar = {
   nights: Record<HouseId, string[]>;
   closed: Record<HouseId, string[]>;
@@ -192,11 +197,25 @@ export function reservationsIfRead(body: unknown): StaySpan[] | null {
 }
 
 /** Booked nights and a pace word. A failed read is not an empty calendar. Guest names are not requested. */
-export async function loadQuoteCalendar(): Promise<QuoteCalendar | null> {
-  const live = await fetch('/api/book/availability').catch(() => null);
+export async function loadQuoteCalendar(search = false): Promise<QuoteCalendar | null> {
+  const live = await fetch(search ? '/api/book/availability?search=1' : '/api/book/availability').catch(() => null);
   const type = live?.headers.get('content-type') ?? '';
   if (!live?.ok || !type.includes('application/json')) return null;
   return quoteCalendarFromAvailability(await live.json());
+}
+
+/** Older guide search tools have only booked and unavailable buckets. Never treat a hold as free. */
+export function guideCalendar(calendar: QuoteCalendar | null) {
+  if (!calendar) return null;
+  const { nights, closed, held } = calendar;
+  return {
+    taken: nights,
+    closed: {
+      river: [...closed.river, ...held.river],
+      ranch: [...closed.ranch, ...held.ranch],
+      lindon: [...closed.lindon, ...held.lindon],
+    },
+  };
 }
 
 /** Dates only. Guest names from the reservations feed are dropped before they reach the page. */

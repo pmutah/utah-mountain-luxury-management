@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bookShare, GROUP_TRIP, groupQuoteLink, groupQuotePending, groupQuoteUnread, companionStayFacts, companionStayNote, houseCardFacts, houseDateHold, houseDateLinkNote, houseLicenseLine, housePageHref, housePageSearch, houseQuoteHref, houseQuoteLabel, houseSafetyLine, parseHousePath, publicHouse, publicHouses, publicShare, readHouseDates, readHouseParty } from './house-page.ts';
+import { bookShare, GROUP_TRIP, groupQuoteLink, groupQuotePending, groupQuoteUnread, groupTripNote, companionStayFacts, companionStayNote, houseCardFacts, houseDateHold, houseDateLinkNote, houseLicenseLine, housePageHref, housePageSearch, houseQuoteHref, houseQuoteLabel, houseSafetyLine, parseHousePath, publicHouse, publicHouses, publicShare, readHouseDates, readHouseParty } from './house-page.ts';
+import { SLEEPS } from './house-stay.ts';
 
 test('each public house page uses the published guide and leaves prices and door codes off', () => {
   const houses = publicHouses();
@@ -76,6 +77,22 @@ test('each public house page uses the published guide and leaves prices and door
   assert.match(ranch.address, /270 East Center Street/);
   assert.equal(GROUP_TRIP.includes('$'), false);
   assert.match(GROUP_TRIP, /does not hold either house/);
+  assert.match(GROUP_TRIP, new RegExp(`${SLEEPS.river} stay at the River House`));
+  assert.doesNotMatch(GROUP_TRIP, /twenty-five|twenty-four|\b25 stay\b|\b24 stay\b/i);
+  assert.equal(groupTripNote(null, 0), null);
+  assert.equal(groupTripNote(4, 0), null, 'zero children is not a two-house trip');
+  assert.equal(groupTripNote(8, 2), null, 'a party that fits one house does not get the group pitch');
+  assert.equal(groupTripNote(SLEEPS.river, 0), null);
+  assert.equal(groupTripNote(30, 30), null, 'a party with no adult does not fit two houses');
+  assert.equal(groupTripNote(30, 29), null, 'each house needs an adult');
+  assert.equal(groupTripNote(SLEEPS.river + SLEEPS.ranch + 1, 0), null);
+  const split = groupTripNote(30, 0);
+  assert.match(split ?? '', new RegExp(`${SLEEPS.river} stay at the River House`));
+  assert.match(split ?? '', new RegExp(`${30 - SLEEPS.river} stay at the Ranch House`));
+  assert.match(split ?? '', /does not hold either house/);
+  assert.equal(split?.includes('$'), false);
+  const withKids = groupTripNote(30, 4);
+  assert.match(withKids ?? '', /including 4 children/);
   const open = groupQuoteLink('2026-11-16', '2026-11-18', []);
   assert.equal(open.label, 'Quote both houses');
   assert.equal(groupQuotePending().label, 'Reading the calendar.');

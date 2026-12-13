@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, PROPERTIES, type ConciergeChatMessage } from '../lib/api';
-import { loadQuoteCalendar } from '../lib/booked-nights';
+import { guideCalendar, loadQuoteCalendar } from '../lib/booked-nights';
 import { conciergeIntro } from '../lib/concierge-place';
 import { conciergeGuideAnswer, type DeskCalendar } from '../lib/guide-desk';
 import { houseStay } from '../lib/house-stay';
@@ -47,7 +47,7 @@ export function GuestConcierge({
     loadQuoteCalendar()
       .then((rows) => {
         if (cancel) return;
-        setCalendar(rows ? { taken: rows.nights, closed: rows.closed } : null);
+        setCalendar(guideCalendar(rows));
         setCalendarPending(false);
       })
       .catch(() => {

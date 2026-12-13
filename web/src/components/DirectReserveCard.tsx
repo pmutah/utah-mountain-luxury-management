@@ -18,7 +18,7 @@ import { quoteWithTax, splitPay, formatCents } from '../lib/platform/guest-ops';
 import { splitStayLine } from '../lib/stay-split';
 import { useTurnstile } from '../lib/platform/useTurnstile';
 import { sendFunnel } from '../lib/platform/funnel-client';
-import { bothHouseQuote, bothHouseRequestNote, compoundOffer } from '../lib/compound';
+import { bothHouseRequestNote, compoundOffer, compoundPaperHold } from '../lib/compound';
 import { stayLinkSearch } from '../lib/stay-link';
 import { ARRIVAL_SLOTS, arrivalNote, isArrivalSlot } from '../lib/arrival';
 import { applyDepartureChoice, DEPARTURE_SLOTS, isDepartureSlot } from '../lib/departure';
@@ -195,8 +195,11 @@ export function DirectReserveCard({
   const party = partyFits(house, guestCount ?? 0, childCount ?? undefined);
   const bookingParts = house === 'river' && chosenParts.length > 0;
   const partOffers = useMemo(
-    () => (house === 'river' && units ? unitStayOffers(units, checkIn, checkOut) : []),
-    [house, units, checkIn, checkOut],
+    () =>
+      house === 'river' && units
+        ? unitStayOffers(units, checkIn, checkOut, { held: held[house] ?? [], closed: closed[house] ?? [] })
+        : [],
+    [house, units, checkIn, checkOut, held, closed],
   );
   const selectedParts = partOffers.filter((offer) => chosenParts.includes(offer.unit.id) && offer.available);
   useEffect(() => {
@@ -249,7 +252,8 @@ export function DirectReserveCard({
     bookingParts && selectedParts.length === chosenParts.length ? unitsTogetherTotal(selectedParts) : null;
   const partTotal = basePartTotal === null ? null : basePartTotal + quote.petFee;
 
-  const needsBoth = !bookingParts && guestCount !== null && guestCount > 22 && bothHouseQuote(guestCount);
+  const needsBoth =
+    !bookingParts && guestCount !== null && compoundPaperHold(guestCount, childCount ?? 0).length > 0;
   const compound = useMemo(() => {
     if (calendar !== 'live' || guestCount === null || bookingParts) return { show: false } as const;
     return compoundOffer(

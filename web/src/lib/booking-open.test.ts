@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { openingStay } from './booking-open.ts';
-import { quoteStay } from './quote.ts';
+import { HELD_STAY_REASON, quoteStay } from './quote.ts';
+import { addDays } from './market/dates.ts';
+
+test('when every candidate is held there is no suggested arrival', () => {
+  const held = Array.from({ length: 18 }, (_, week) => addDays('2026-11-06', week * 7));
+  assert.deepEqual(openingStay('river', '2026-10-31', [], [], held), { checkIn: '', checkOut: '' });
+});
 
 test('a blank booking page opens on a stay the quote accepts', () => {
   const shoulder = openingStay('river', '2026-10-31');
@@ -64,4 +70,15 @@ test('a blank page skips a Friday that is already booked', () => {
     true,
   );
   assert.equal(`${ranch.checkIn} ${peak.checkIn} ${later.checkIn}`.includes('$'), false);
+});
+
+test('a blank page skips a Friday that is only held', () => {
+  const held = ['2026-11-06', '2026-11-07'];
+  const later = openingStay('river', '2026-10-31', [], [], held);
+  assert.equal(later.checkIn, '2026-11-13');
+  assert.equal(later.checkOut, '2026-11-15');
+  const refused = quoteStay('river', '2026-11-06', '2026-11-08', [], { asOf: '2026-10-31', pace: 'unknown', held });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.reason, HELD_STAY_REASON);
+  assert.doesNotMatch(refused.reason ?? '', /already booked|closed on the calendar/);
 });

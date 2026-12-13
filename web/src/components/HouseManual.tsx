@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { loadQuoteCalendar } from '../lib/booked-nights';
+import { guideCalendar, loadQuoteCalendar } from '../lib/booked-nights';
 import { bookedDateLine, quotePageDateLine, type DeskCalendar } from '../lib/guide-desk';
 import { dateThisStay, emergencyLine, flexStayLine, guideClockHits, guideDirectionHits, guideNearbyHits, hotTubLine, keepClockLines, keepParkingLines, manualGapLine, publicFlexLine, publishedFactHits, searchHouseManual, smokingRuleLine, swimFacts, uniqueGuideHits, winterDriveLine, type ManualHit } from '../lib/house-manual';
 import { quietNowAnswer } from '../lib/stay-rhythm';
@@ -31,7 +31,7 @@ export function HouseManual({
     loadQuoteCalendar()
       .then((rows) => {
         if (cancel) return;
-        setCalendar(rows ? { taken: rows.nights, closed: rows.closed } : null);
+        setCalendar(guideCalendar(rows));
         setCalendarReady(true);
       })
       .catch(() => {

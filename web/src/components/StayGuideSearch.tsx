@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { loadQuoteCalendar } from '../lib/booked-nights';
+import { guideCalendar, loadQuoteCalendar } from '../lib/booked-nights';
 import { stayGuideLookup, type FlexCalendar } from '../lib/house-manual';
 import { denverHour } from '../lib/stay-rhythm';
 import type { HouseId } from '../lib/market/types';
@@ -20,7 +20,7 @@ export function StayGuideSearch({
     let cancel = false;
     loadQuoteCalendar()
       .then((rows) => {
-        if (!cancel) setCalendar(rows ? { taken: rows.nights, closed: rows.closed } : null);
+        if (!cancel) setCalendar(guideCalendar(rows));
       })
       .catch(() => {
         if (!cancel) setCalendar(null);

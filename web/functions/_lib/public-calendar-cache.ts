@@ -58,8 +58,9 @@ export async function cachedCalendar<T>(
   key: string,
   build: () => Promise<T>,
   now = Date.now(),
+  refresh = false,
 ): Promise<{ value: T; cached: boolean }> {
-  if (slot && slot.key === key && now - slot.builtAt < TTL_MS) {
+  if (!refresh && slot && slot.key === key && now - slot.builtAt < TTL_MS) {
     return { value: slot.value as T, cached: true };
   }
   // A value past its window but inside the hard bound is stale-but-usable only if a build is already running.

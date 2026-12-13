@@ -1,3 +1,4 @@
+import { SLEEPS } from '../../src/lib/house-stay.ts';
 import { kvGet, kvPut } from './kv-json';
 import type { SettingsEnv } from './kv';
 import { PROPERTIES } from './data';
@@ -134,7 +135,7 @@ function defaults(id: GuideHouseId): HouseGuide {
   if (id === 'river') {
     return {
       ...shared,
-      headline: 'Sleeps 22 on the Provo River',
+      headline: `Sleeps ${SLEEPS.river} on the Provo River`,
       address: PROPERTIES.river.address,
       parking: 'Park in the driveway and garage. Keep the canyon road clear for plows in winter.',
       arrival: 'Drive up Provo Canyon to Vivian Park. Stock up on groceries in Orem first. AWD or 4WD in winter.',
@@ -152,7 +153,7 @@ function defaults(id: GuideHouseId): HouseGuide {
   if (id === 'ranch') {
     return {
       ...shared,
-      headline: 'Sleeps 20 with a hot tub in Lindon',
+      headline: `Sleeps ${SLEEPS.ranch} with a hot tub in Lindon`,
       address: PROPERTIES.ranch.address,
       parking: 'Park in the driveway. Please do not block neighbors.',
       arrival: 'The house is in Lindon, about 45 minutes south of the Salt Lake airport.',
@@ -166,7 +167,7 @@ function defaults(id: GuideHouseId): HouseGuide {
   }
   return {
     ...shared,
-    headline: 'Sleeps 12 near BYU',
+    headline: `Sleeps ${SLEEPS.lindon} near BYU`,
     address: PROPERTIES.lindon.address,
     parking: 'Park in the driveway.',
     arrival: 'The house is in Lindon, about 15 minutes from BYU and 45 minutes from the Salt Lake airport.',

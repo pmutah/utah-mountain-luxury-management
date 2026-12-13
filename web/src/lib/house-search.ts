@@ -6,7 +6,7 @@ import { stayEventLine } from './market/events';
 import type { YearPace } from './market/fill';
 import type { HouseId } from './market/types';
 import { openArrivals } from './open-arrivals';
-import { publishedStayRule, quoteStay } from './quote';
+import { HELD_STAY_REASON, publishedStayRule, quoteStay } from './quote';
 import { publishedShortestLine, shortestStay } from './shortest-stay';
 import { stayRhythm } from './stay-rhythm';
 
@@ -64,11 +64,13 @@ export function housePickLine(
   closed: readonly string[] = [],
   guests?: number,
   children?: number,
+  held: readonly string[] = [],
 ): string {
   const quote = quoteStay(house, checkIn, checkOut, taken, {
     asOf,
     pace,
     closed,
+    held,
     ...(guests !== undefined ? { guests, ...(children !== undefined ? { children } : {}) } : {}),
   });
   if (quote.ok) return 'These dates can be quoted.';
@@ -88,10 +90,11 @@ export function houseNextStayLine(
   closed: readonly string[] = [],
   guests?: number,
   children?: number,
+  held: readonly string[] = [],
 ): string {
-  const status = housePickLine(house, checkIn, checkOut, taken, asOf, pace, closed, guests, children);
-  if (!/already booked|closed on the calendar|first stays|already passed/i.test(status)) return '';
-  const next = openArrivals(house, taken, asOf, pace, 1, closed, guests, children, checkIn)[0];
+  const status = housePickLine(house, checkIn, checkOut, taken, asOf, pace, closed, guests, children, held);
+  if (!/already booked|closed on the calendar|first stays|already passed|held while another guest/i.test(status)) return '';
+  const next = openArrivals(house, taken, asOf, pace, 1, closed, guests, children, checkIn, held)[0];
   if (!next || (next.checkIn === checkIn && next.checkOut === checkOut)) return '';
   const line = `Next stay this page can quote: ${next.label}. Choosing this house keeps these dates. Nothing is held.`;
   if (line.includes('$') || /\bis open\b/.test(line) || /door\s*code|wi-?fi|password/i.test(line)) return '';
@@ -107,12 +110,13 @@ export function houseCardLines(
   closed: Partial<Record<HouseId, readonly string[]>> = {},
   guests?: number,
   children?: number,
+  held: Partial<Record<HouseId, readonly string[]>> = {},
 ): { house: HouseId; line: string; next: string }[] {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(checkIn) || !/^\d{4}-\d{2}-\d{2}$/.test(checkOut) || checkOut <= checkIn) return [];
   const rows = HOUSES.map((house) => ({
     house,
-    line: housePickLine(house, checkIn, checkOut, taken[house] ?? [], asOf, 'unknown', closed[house] ?? [], guests, children),
-    next: houseNextStayLine(house, checkIn, checkOut, taken[house] ?? [], asOf, 'unknown', closed[house] ?? [], guests, children),
+    line: housePickLine(house, checkIn, checkOut, taken[house] ?? [], asOf, 'unknown', closed[house] ?? [], guests, children, held[house] ?? []),
+    next: houseNextStayLine(house, checkIn, checkOut, taken[house] ?? [], asOf, 'unknown', closed[house] ?? [], guests, children, held[house] ?? []),
   }));
   if (rows.some((row) => row.line.includes('$') || /\bis open\b/.test(row.line) || /door\s*code|wi-?fi|password/i.test(row.line))) {
     return [];
@@ -134,12 +138,14 @@ export function searchHouses(
   asOf: string,
   paceFor: (house: HouseId) => YearPace,
   closed?: Partial<Record<HouseId, readonly string[]>>,
+  held?: Partial<Record<HouseId, readonly string[]>>,
 ): HouseSearch {
   const rows = HOUSES.map((house) => {
     const quote = quoteStay(house, checkIn, checkOut, taken[house] ?? [], {
       asOf,
       pace: paceFor(house),
       closed: closed?.[house] ?? [],
+      held: held?.[house] ?? [],
       guests,
       ...(children !== undefined ? { children } : {}),
     });
@@ -150,7 +156,7 @@ export function searchHouses(
       href: quoteHref(house, checkIn, checkOut, guests, children),
     };
   });
-  const offer = compoundOffer(checkIn, checkOut, guests, children, taken, asOf, paceFor, closed);
+  const offer = compoundOffer(checkIn, checkOut, guests, children, taken, asOf, paceFor, closed, undefined, held);
   const href = quoteHref('river', checkIn, checkOut, guests, children);
   const together = !offer.show
     ? null
@@ -225,7 +231,7 @@ export function shortestFixLines(
   return rows;
 }
 
-const HELD = new Set(['Those nights are already booked.', 'Those nights are closed on the calendar.']);
+const HELD = new Set(['Those nights are already booked.', 'Those nights are closed on the calendar.', HELD_STAY_REASON]);
 
 /** Booked or closed nights before a party is entered. No price, and a free span stays off this list. */
 export function heldSearchLines(
@@ -234,6 +240,7 @@ export function heldSearchLines(
   taken: Partial<Record<HouseId, readonly string[]>>,
   asOf: string,
   closed?: Partial<Record<HouseId, readonly string[]>>,
+  held?: Partial<Record<HouseId, readonly string[]>>,
 ): { house: HouseId; line: string }[] {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(checkIn) || !/^\d{4}-\d{2}-\d{2}$/.test(checkOut) || checkOut <= checkIn) return [];
   const rows = HOUSES.flatMap((house) => {
@@ -241,6 +248,7 @@ export function heldSearchLines(
       asOf,
       pace: 'unknown',
       closed: closed?.[house] ?? [],
+      held: held?.[house] ?? [],
     });
     if (quote.ok || !quote.reason || quote.reason.includes('$')) return [];
     if (quote.reason === 'The River House takes its first stays on November 1, 2026.') {
@@ -262,11 +270,13 @@ function heldReason(
   asOf: string,
   taken: Partial<Record<HouseId, readonly string[]>>,
   closed: Partial<Record<HouseId, readonly string[]>>,
+  held: Partial<Record<HouseId, readonly string[]>> = {},
 ): string | null {
   const quote = quoteStay(house, checkIn, checkOut, taken[house] ?? [], {
     asOf,
     pace: 'unknown',
     closed: closed[house] ?? [],
+    held: held[house] ?? [],
     ...(guests !== undefined ? { guests, ...(children !== undefined ? { children } : {}) } : {}),
   });
   if (!quote.ok && quote.reason && HELD.has(quote.reason) && !quote.reason.includes('$')) return quote.reason;
@@ -295,7 +305,7 @@ function openingReason(
 /** Gold on the house month means this page can quote the stay. A booked, closed, or not-yet stay stays unpainted. */
 export function quotedStayPaint(label: string, booked: boolean): boolean {
   if (booked) return false;
-  if (/already booked|closed on the calendar|first stays|reading the calendar|needs an adult|children are part|sleeps \d|at least \d+ nights/i.test(label)) return false;
+  if (/already booked|closed on the calendar|held while another guest|first stays|reading the calendar|needs an adult|children are part|sleeps \d|at least \d+ nights/i.test(label)) return false;
   if (label.includes('$') || /\bis open\b/.test(label)) return false;
   return true;
 }
@@ -362,10 +372,11 @@ function bothCalendarQuote(
   asOf: string,
   guestText: string,
   childText: string,
+  held: Partial<Record<HouseId, readonly string[]>> = {},
 ): { href: string; label: string; shortened: boolean; booked: boolean } {
   const paceFor = () => 'unknown' as const;
   const same = houseQuoteHref('river', checkIn, checkOut, guestText, childText);
-  const asked = compoundOffer(checkIn, checkOut, guests, children, taken, asOf, paceFor, closed);
+  const asked = compoundOffer(checkIn, checkOut, guests, children, taken, asOf, paceFor, closed, undefined, held);
   if (asked.show && asked.ok) {
     return { href: same, label: 'See both houses', shortened: false, booked: false };
   }
@@ -374,7 +385,7 @@ function bothCalendarQuote(
     let cursor = checkOut;
     while (stayNights(checkIn, cursor) < 28) {
       cursor = addDays(cursor, 1);
-      const offer = compoundOffer(checkIn, cursor, guests, children, taken, asOf, paceFor, closed);
+      const offer = compoundOffer(checkIn, cursor, guests, children, taken, asOf, paceFor, closed, undefined, held);
       if (offer.show && offer.ok) {
         return {
           href: houseQuoteHref('river', checkIn, cursor, guestText, childText),
@@ -385,7 +396,7 @@ function bothCalendarQuote(
       }
     }
   }
-  const booked = /already booked|closed on the calendar|first stays|already passed/i.test(reason);
+  const booked = /already booked|closed on the calendar|first stays|already passed|held while another guest/i.test(reason);
   return { href: same, label: reason, shortened: false, booked };
 }
 
@@ -399,6 +410,7 @@ export function quotedStayHref(
   asOf = '',
   taken: Partial<Record<HouseId, readonly string[]>> | null = null,
   closed: Partial<Record<HouseId, readonly string[]>> | null = null,
+  held: Partial<Record<HouseId, readonly string[]>> | null = null,
 ): { href: string; label: string; shortened: boolean; booked: boolean } {
   const guestCount = /^\d+$/.test(guests) ? Number(guests) : undefined;
   const childCount = /^\d+$/.test(children) && Number(children) > 0 ? Number(children) : undefined;
@@ -418,12 +430,12 @@ export function quotedStayHref(
     return { href: houseQuoteHref(house, checkIn, checkOut, guests, children), label: notYet, shortened: false, booked: false };
   }
   if (both && taken && guestCount !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(asOf)) {
-    return bothCalendarQuote(checkIn, checkOut, guestCount, childCount, taken, closed ?? {}, asOf, guests, children);
+    return bothCalendarQuote(checkIn, checkOut, guestCount, childCount, taken, closed ?? {}, asOf, guests, children, held ?? {});
   }
   const guestsForHold = fitsTarget ? guestCount : undefined;
   const childrenForHold = fitsTarget ? childCount : undefined;
   if (taken) {
-    const askedHeld = heldReason(target, checkIn, checkOut, guestsForHold, childrenForHold, asOf, taken, closed ?? {});
+    const askedHeld = heldReason(target, checkIn, checkOut, guestsForHold, childrenForHold, asOf, taken, closed ?? {}, held ?? {});
     if (askedHeld) {
       return {
         href: houseQuoteHref(house, checkIn, checkOut, guests, children),
@@ -442,7 +454,7 @@ export function quotedStayHref(
   const fix = shortestFixLines(checkIn, checkOut, guestsForHold, asOf, childrenForHold).find((row) => row.house === target);
   const outgoing = fix?.checkOut ?? checkOut;
   if (taken) {
-    const offeredHeld = heldReason(target, checkIn, outgoing, guestsForHold, childrenForHold, asOf, taken, closed ?? {});
+    const offeredHeld = heldReason(target, checkIn, outgoing, guestsForHold, childrenForHold, asOf, taken, closed ?? {}, held ?? {});
     if (offeredHeld) {
       return {
         href: houseQuoteHref(house, checkIn, outgoing, guests, children),

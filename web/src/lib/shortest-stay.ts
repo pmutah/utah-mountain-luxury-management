@@ -36,10 +36,11 @@ export function shortestStay(
   guests?: number,
   closed: readonly string[] = [],
   children?: number,
+  held: readonly string[] = [],
 ): ShortestStay | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(checkIn)) return null;
   const ask = nightAsk(house, checkIn);
-  if (ask.closed || taken.includes(checkIn) || closed.includes(checkIn)) return null;
+  if (ask.closed || taken.includes(checkIn) || closed.includes(checkIn) || held.includes(checkIn)) return null;
   let nights = Math.max(1, ask.minNights);
   if (nights === 1 && isWeekendNight(checkIn) && leadDays(asOf, checkIn) > 7) nights = 2;
   for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -47,6 +48,7 @@ export function shortestStay(
       asOf,
       pace,
       closed,
+      held,
       ...(guests !== undefined ? { guests, ...(children !== undefined ? { children } : {}) } : {}),
     });
     if (quote.ok) {

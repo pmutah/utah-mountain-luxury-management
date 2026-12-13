@@ -173,6 +173,9 @@ function stayNights(checkIn: string, checkOut: string): string[] {
   return nights;
 }
 
+/** A request hold. It is not a booking and it is not a calendar block. */
+export const HELD_STAY_REASON = 'Those nights are held while another guest finishes. Nothing is booked.';
+
 export function quoteStay(
   house: HouseId,
   checkIn: string,
@@ -184,6 +187,8 @@ export function quoteStay(
     guests?: number;
     children?: number;
     closed?: readonly string[];
+    /** Nights another guest is finishing a request for. Not copied into booked nights. */
+    held?: readonly string[];
     /** Host-approved guest rates. A night with none keeps the published card. */
     sheet?: readonly QuotedSheetNight[];
     /**
@@ -256,12 +261,14 @@ export function quoteStay(
     return { ...priced, lodging: 0, stayTotal: 0, channelLodging: 0, channelTotal: 0, ok: false, reason: 'The River House takes its first stays on November 1, 2026.' };
   }
   const closedNights = options?.closed ?? [];
-  if (dates.some((date) => taken.includes(date) || closedNights.includes(date))) {
-    const booked = dates.some((date) => taken.includes(date) && !closedNights.includes(date));
+  const heldNights = options?.held ?? [];
+  if (dates.some((date) => taken.includes(date) || closedNights.includes(date) || heldNights.includes(date))) {
+    const booked = dates.some((date) => taken.includes(date) && !closedNights.includes(date) && !heldNights.includes(date));
+    const closed = dates.some((date) => closedNights.includes(date));
     return {
       ...priced,
       ok: false,
-      reason: booked ? 'Those nights are already booked.' : 'Those nights are closed on the calendar.',
+      reason: booked ? 'Those nights are already booked.' : closed ? 'Those nights are closed on the calendar.' : HELD_STAY_REASON,
     };
   }
   if (dates.length < minNights) {
@@ -302,7 +309,7 @@ export function publishedStayRule(
   const reason = quote.reason ?? '';
   if (quote.ok || reason.length === 0) return null;
   if (reason.includes('$') || PARTY_RULE.test(reason)) return null;
-  if (reason === 'Those nights are already booked.' || reason === 'Those nights are closed on the calendar.') return null;
+  if (reason === 'Those nights are already booked.' || reason === 'Those nights are closed on the calendar.' || reason === HELD_STAY_REASON) return null;
   return reason;
 }
 

@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { onRequestGet } from '../../functions/api/book/availability.ts';
 import { forgetCalendar } from '../../functions/_lib/public-calendar-cache.ts';
+import { addDays, denverToday } from './market/dates.ts';
 
 /** A KV that reports how many times it was read. */
 function countingKv(seed: Record<string, string> = {}) {
@@ -69,6 +70,25 @@ test('a second guest inside the minute costs no extra KV reads', async () => {
   // And it is the same calendar, not an empty stand-in.
   const secondBody = (await second.json()) as Body;
   assert.deepEqual(secondBody.nights, firstBody.nights, 'the cached payload differs from the built one');
+});
+
+test('submitting dates refreshes the cached calendar and sees an intervening hold', async () => {
+  forgetCalendar();
+  const kv = countingKv();
+  const env = { SETTINGS: kv.binding };
+  await onRequestGet(context(env));
+  const checkIn = addDays(denverToday(), 20);
+  await kv.binding.put('bookingHolds', JSON.stringify([{
+    propertyId: 'river', checkIn, checkOut: addDays(checkIn, 1),
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+  }]));
+  // Each Pages request has a separate request-local read cache over the same KV binding.
+  const res = await onRequestGet(context({ SETTINGS: kv.binding }, 'https://x/api/book/availability?search=1'));
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  assert.deepEqual((await res.json() as { held: { river: string[] } }).held.river, [checkIn]);
+  const cached = await onRequestGet(context(env));
+  assert.deepEqual((await cached.json() as { held: { river: string[] } }).held.river, [checkIn]);
+  forgetCalendar();
 });
 
 test('the response tells browsers and the edge it may be reused briefly', async () => {

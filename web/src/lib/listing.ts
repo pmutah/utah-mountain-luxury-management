@@ -12,8 +12,8 @@ import { addonMenuLine } from './upsells';
  */
 export const LISTING_TITLE: Record<HouseId, string> = {
   river: `Provo Riverhouse at Vivian Park · Sleeps ${SLEEPS.river} · ${RIVER_UNIT_DETAIL.reduce((sum, unit) => sum + unit.bedrooms, 0)} Bedrooms`,
-  ranch: 'Sleeps 20 · Hot Tub · Lindon',
-  lindon: 'Sleeps 12 · Family Home near BYU',
+  ranch: `Sleeps ${SLEEPS.ranch} · Hot Tub · Lindon`,
+  lindon: `Sleeps ${SLEEPS.lindon} · Family Home near BYU`,
 };
 
 export type Opportunity = {

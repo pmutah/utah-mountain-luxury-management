@@ -129,7 +129,7 @@ export function publicCalendarFromLists(
     approved: approvedSheet(approved),
     pace,
     turns: checkoutTurns(stays, asOf),
-    units: publicUnits(unitRates, [...stays, ...closedStays], asOf, until),
+    units: publicUnits(unitRates, [...stays, ...closedStays, ...heldStays], asOf, until),
   };
 }
 

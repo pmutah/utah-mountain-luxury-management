@@ -1,5 +1,6 @@
 import type { PublicUnit } from './booked-nights';
 import type { HouseId } from './market/types';
+import { HELD_STAY_REASON } from './quote';
 import { partsSleeps } from './party-fits-parts';
 import { partCost } from './part-stay-quote';
 import { RIVER_UNIT_DETAIL, type RiverUnitId } from './river-units';
@@ -46,6 +47,28 @@ function nights(from: string, to: string): string[] {
   return out;
 }
 
+function partBlockedReason(
+  wanted: readonly string[],
+  blocked: readonly string[],
+  free: ReadonlySet<string>,
+  held: ReadonlySet<string>,
+  closed: ReadonlySet<string>,
+  asideGiven: boolean,
+): string {
+  const bookedLine =
+    blocked.length === wanted.length
+      ? 'This part is booked for all of those nights.'
+      : `This part is booked on ${blocked.find((night) => !free.has(night) && !held.has(night) && !closed.has(night)) ?? blocked[0]}.`;
+  if (!asideGiven) {
+    return blocked.length === wanted.length ? 'This part is booked for all of those nights.' : `This part is booked on ${blocked[0]}.`;
+  }
+  const realBooking = blocked.some((night) => !free.has(night) && !held.has(night) && !closed.has(night));
+  if (realBooking) return bookedLine;
+  if (blocked.some((night) => closed.has(night))) return 'Those nights are closed on the calendar.';
+  if (blocked.some((night) => held.has(night))) return HELD_STAY_REASON;
+  return blocked.length === wanted.length ? 'This part is booked for all of those nights.' : `This part is booked on ${blocked[0]}.`;
+}
+
 /**
  * The parts, priced and matched against the dates the guest picked.
  *
@@ -57,6 +80,7 @@ export function unitStayOffers(
   units: readonly PublicUnit[] | null,
   checkIn: string,
   checkOut: string,
+  aside?: { held?: readonly string[]; closed?: readonly string[] },
 ): UnitStayOffer[] {
   if (!units) return [];
   const wanted = nights(checkIn, checkOut);
@@ -86,7 +110,9 @@ export function unitStayOffers(
       return { unit, lodging: null, cleaning: null, total: null, blocked: [], available: false, reason: null };
     }
     const free = new Set(unit.nights);
-    const blocked = wanted.filter((night) => !free.has(night));
+    const heldSet = new Set(aside?.held ?? []);
+    const closedSet = new Set(aside?.closed ?? []);
+    const blocked = wanted.filter((night) => !free.has(night) || heldSet.has(night) || closedSet.has(night));
     /*
      * The figure comes from `partCost`, the same function the accept route uses to record the reservation. They were
      * computed separately once: the page showed $790 for a two-night Garage Suite stay while the booking recorded $4,500,
@@ -106,10 +132,7 @@ export function unitStayOffers(
         total: cost?.total ?? null,
         blocked,
         available: false,
-        reason:
-          blocked.length === wanted.length
-            ? 'This part is booked for all of those nights.'
-            : `This part is booked on ${blocked[0]}.`,
+        reason: partBlockedReason(wanted, blocked, free, heldSet, closedSet, aside !== undefined),
       };
     }
     // A minimum stay shorter than the request is fine; longer is not.

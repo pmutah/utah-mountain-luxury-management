@@ -42,6 +42,8 @@ export function compoundOffer(
    * that only ask whether a stay is quotable never look at a price.
    */
   sheets?: Partial<Record<HouseId, readonly QuotedSheetNight[]>>,
+  /** Request holds, kept apart from calendar blocks so the refusal does not call them closed. */
+  held?: Partial<Record<HouseId, readonly string[]>>,
 ): CompoundOffer {
   if (!Number.isInteger(guests) || guests < 1) return { show: false };
   if (guests <= SLEEPS.river) return { show: false };
@@ -72,6 +74,7 @@ export function compoundOffer(
     asOf,
     pace: paceFor('river'),
     closed: closed?.river ?? [],
+    held: held?.river ?? [],
     guests: riverGuests,
     children: riverChildren,
     sheet: sheets?.river ?? [],
@@ -82,6 +85,7 @@ export function compoundOffer(
     asOf,
     pace: paceFor('ranch'),
     closed: closed?.ranch ?? [],
+    held: held?.ranch ?? [],
     guests: ranchGuests,
     children: ranchChildren,
     sheet: sheets?.ranch ?? [],
