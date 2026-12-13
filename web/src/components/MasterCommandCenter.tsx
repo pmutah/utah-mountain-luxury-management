@@ -31,6 +31,7 @@ import {
   type ThreeSidedSynergyState,
 } from '../lib/master-control';
 import { applyTheme, readThemeChoice, resolveTheme } from '../lib/theme';
+import { isFeatureLive, useSiteControl } from '../lib/site-control-client';
 
 export type MasterCommandSlots = {
   SmartHomeDesk?: ComponentType;
@@ -220,7 +221,19 @@ export function MasterCommandCenter({
   const [cascadeNote, setCascadeNote] = useState('');
   const [savingCascade, setSavingCascade] = useState(false);
 
-  const workspace = workspaceById(workspaceId) ?? MASTER_WORKSPACES[0]!;
+  const controls = useSiteControl();
+  const marketing = isFeatureLive(controls, 'autonomous-marketing-engine');
+  const skills = isFeatureLive(controls, 'marketing-genius-9-skills');
+  const enabledWorkspace = (id: MasterWorkspaceId) => {
+    switch (id) {
+      case 'marketing': return marketing || skills;
+      case 'smarthome': return isFeatureLive(controls, 'unified-smart-home');
+      case 'concierge': return isFeatureLive(controls, 'nora-butler-purchasing');
+      case 'connectors': return isFeatureLive(controls, 'universal-connector-hub');
+      default: return true;
+    }
+  };
+  const workspace = (enabledWorkspace(workspaceId) && workspaceById(workspaceId)) || MASTER_WORKSPACES[0]!;
 
   const loadPulse = useCallback(async () => {
     try {
@@ -386,7 +399,7 @@ export function MasterCommandCenter({
       style={theme === 'snow' ? SNOW : ALPINE}
       data-bot="master-command-center"
       data-theme={theme === 'snow' ? 'snow' : 'alpine'}
-      data-uml-master={workspaceId}
+      data-uml-master={workspace.id}
     >
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -420,13 +433,13 @@ export function MasterCommandCenter({
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
         <nav className="uml-sidebar flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible" data-bot="master-nav" aria-label="Master control">
-          {MASTER_WORKSPACES.map((item) => (
+          {MASTER_WORKSPACES.map((item) => enabledWorkspace(item.id) && (
             <button
               key={item.id}
               type="button"
               className="uml-side shrink-0"
               data-bot={item.bot}
-              aria-current={item.id === workspaceId ? 'page' : undefined}
+              aria-current={item.id === workspace.id ? 'page' : undefined}
               onClick={() => setWorkspaceId(item.id)}
             >
               <span className="uml-num w-6 text-[10px] tracking-widest text-[var(--uml-gold)]">{String(item.order).padStart(2, '0')}</span>
@@ -634,7 +647,7 @@ export function MasterCommandCenter({
                 <Metric bot="master-autonomy" label="Autonomy" value={pulse?.marketing.autonomy ?? 'idle'} detail={`${pulse?.marketing.vacancyDatesHeld ?? 0} nights held out of vacancy ads.`} />
                 <Metric bot="master-attributed" label="Attributed stays" value={pulse ? String(pulse.marketing.attributedBookings) : '—'} detail="Each booking counts once." />
               </div>
-              <ol className="grid gap-3 md:grid-cols-3" data-bot="master-marketing-skills">
+              {skills && <ol className="grid gap-3 md:grid-cols-3" data-bot="master-marketing-skills">
                 {MARKETING_SKILLS.map((skill, index) => (
                   <li key={skill.id} className="uml-panel rounded-3xl p-4" data-bot={`master-skill-${skill.id}`}>
                     <p className="uml-kicker">Skill {index + 1}</p>
@@ -642,9 +655,9 @@ export function MasterCommandCenter({
                     <p className="mt-1 text-sm leading-6 text-[var(--uml-muted)]">{skill.detail}</p>
                   </li>
                 ))}
-              </ol>
-              <Plug component={slots?.MarketingGeniusDesk} bot="master-slot-marketing" title="Marketing Genius desk" detail="Plug MarketingGeniusDesk here for campaigns and spend." />
-              <Plug component={slots?.MarketingSkillsConsole} bot="master-slot-skills" title="9-skill CMO console" detail="Plug MarketingSkillsConsole here for the live skill runner." />
+              </ol>}
+              {marketing && <Plug component={slots?.MarketingGeniusDesk} bot="master-slot-marketing" title="Marketing Genius desk" detail="Campaigns and spend." />}
+              {skills && <Plug component={slots?.MarketingSkillsConsole} bot="master-slot-skills" title="9-skill CMO console" detail="Marketing skill runner." />}
             </div>
           ) : null}
 
@@ -770,7 +783,9 @@ export function MasterCommandCenter({
                 <p className="uml-kicker">Active feature flags</p>
                 <p className="mt-2 text-sm">{pulse?.storefront.activeFeatureFlags.join(', ') || 'No flags are live yet.'}</p>
               </div>
-              <Plug component={slots?.AgentMeshDesk} bot="master-slot-agents" title="Agent mesh" detail="Plug AgentMeshDesk here for the worker bus beside the review gate." />
+              {isFeatureLive(controls, 'agent-communication-loop') && (
+                <Plug component={slots?.AgentMeshDesk} bot="master-slot-agents" title="Agent mesh" detail="Communication between Muse, Amanda and Nora." />
+              )}
             </div>
           ) : null}
         </div>

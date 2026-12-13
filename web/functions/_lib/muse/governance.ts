@@ -5,7 +5,8 @@ import type { CallingAgent } from './auth';
 export const KV_GOVERNANCE = 'uml:siteGovernance';
 export const KV_GOVERNANCE_HISTORY = 'uml:siteGovernanceHistory';
 
-export type GovernanceActor = CallingAgent;
+/** `host` is the signed-in interactive host on the feature board, not a bot and not the read-only partner role. */
+export type GovernanceActor = CallingAgent | 'host';
 
 export type ModuleReviewStatus =
   | 'building'
@@ -427,10 +428,10 @@ export function defaultGovernanceState(now = new Date().toISOString()): SiteGove
     },
     gateMode: 'muse_amanda_required',
     loop: {
-      status: 'active',
+      status: 'paused',
       intensity: 'xhigh',
       maxConcurrentWorkers: 24,
-      autoReplenish: true,
+      autoReplenish: false,
       focusDirective:
         'Build, review under Muse/Amanda governance, verify, clean up, and ship world-class luxury guest journey, smart home, butler Nora, and universal connectors continuously.',
     },
@@ -530,10 +531,14 @@ const MAX_AUDIT = 120;
 
 export async function loadGovernanceState(env: SettingsEnv): Promise<SiteGovernanceState> {
   const stored = await kvGet<SiteGovernanceState | null>(env, KV_GOVERNANCE, null);
-  if (!stored || typeof stored !== 'object' || !Array.isArray(stored.modules)) {
-    return defaultGovernanceState();
+  if (stored === null) return defaultGovernanceState();
+  if (!Array.isArray(stored.modules) || !Number.isInteger(stored.version)) {
+    throw new Error('Invalid governance revision. No settings were changed.');
   }
-  return stored;
+  // Older saved revisions can predate a module. Add only missing entries, always off.
+  const ids = new Set(stored.modules.map((row) => row.id));
+  const missing = DEFAULT_MODULES.filter((row) => !ids.has(row.id));
+  return missing.length ? { ...stored, modules: [...stored.modules, ...missing] } : stored;
 }
 
 export async function loadGovernanceHistory(env: SettingsEnv): Promise<GovernanceRevisionSnapshot[]> {
@@ -608,7 +613,7 @@ function sanitizePublicText(text: string | undefined): string | undefined {
 export function toPublicSiteControl(state: SiteGovernanceState): PublicSiteControlPayload {
   const liveFlags: Record<string, boolean> = {};
   for (const mod of state.modules) {
-    liveFlags[mod.id] = Boolean(mod.liveEnabled && mod.status !== 'rolled_back' && mod.status !== 'disabled');
+    liveFlags[mod.id] = mod.liveEnabled === true && ['live', 'approved', 'overridden'].includes(mod.status);
   }
   const cleanHouse = (h: HouseContentOverride): HouseContentOverride => ({
     ...(h.headline !== undefined ? { headline: sanitizePublicText(h.headline) } : {}),
@@ -739,6 +744,17 @@ export async function runGovernanceAction(
     const now = new Date().toISOString();
 
     if (action === 'toggle_feature') {
+      if (args.expectedVersion !== undefined) {
+        const expected = args.expectedVersion;
+        if (typeof expected !== 'number' || !Number.isInteger(expected) || expected !== current.version) {
+          return {
+            ok: false,
+            error: 'The feature board changed since it was opened. Refresh it, then set that one feature again.',
+            code: 'stale',
+            version: current.version,
+          };
+        }
+      }
       const enabled = Boolean(args.enabled ?? args.liveEnabled);
       target.liveEnabled = enabled;
       target.status = enabled ? 'live' : 'disabled';

@@ -185,6 +185,8 @@ export const AGENT_SITE_MAP = {
       'GET/POST/PATCH /api/concierge/budgets — host, Muse, and Amanda control plane for Nora managed-budget purchasing caps, merchant allowlists, per-stay caps, order ledger, and instant pause/kill switch. GET/POST /api/stay-guide/:token/orders is the stay-token-scoped guest approval flow where Nora proposes curated orders (Amazon, Walmart, Uber Eats, local grocery) and never charges or dispatches anything without explicit guest confirmation inside the hard cap.',
     platformSynergy:
       'GET/POST /api/platform/synergy — host, Muse, and Amanda live pulse and cascade dispatcher for the Three-Sided Unified Hospitality OS (Owner Master Control, Guest Experience PWA, and Public Storefront). Scoped by caller role (owners cannot see Lindon and cannot write). Dispatches and replays booking/stay/smart-home/concierge/marketing synergy cascades.',
+    platformFeatures:
+      'GET/POST /api/platform/features — interactive host admin only, not bot bearers or read-only partners. The owner board at #/agents lists governed switches and saves one { id, enabled, expectedVersion } at a time. Check GET /api/public/site-control for public confirmation. No domain changes or upgrade-loop actions.',
     agentMeshBus:
       'GET/POST/PATCH /api/agents/bus — host, Muse, and Amanda unified communication loop and priority event bus across Muse, Amanda, Nora, Apex, and Brandon phone (Twilio SMS only for P0 urgent escalations and P3 daily Muse phone briefings; supports live thread takeover onto stayThread:<token> and unified cross-agent state queries). POST /api/stay-guide/:token/escalate is the stay-token-scoped route Nora uses to escalate guest needs onto the priority bus.',
     connectorsHub:

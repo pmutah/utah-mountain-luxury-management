@@ -394,6 +394,7 @@ function Dashboard() {
               calendar={booksPaused ? 'off' : data || history?.reservations?.length ? 'live' : loading ? 'loading' : 'off'}
               booksPaused={booksPaused}
               hideLindon={hideLindon}
+              viewer={viewer}
             />
           </main>
         ) : activeTab === 'guests' ? (

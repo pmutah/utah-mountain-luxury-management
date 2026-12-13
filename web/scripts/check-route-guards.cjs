@@ -121,6 +121,11 @@ const HOST_ROUTES = [
    */
   'platform/switches.ts',
   /*
+   * The owner feature board. One governed module at a time, for an interactive host admin.
+   * The handler refuses a bot bearer and a read-only partner.
+   */
+  'platform/features.ts',
+  /*
    * Refunds and guardrail overrides wait here. Host only. Marking a row sends no text and does not change a booking,
    * an expense, a receipt, or a published rate.
    */

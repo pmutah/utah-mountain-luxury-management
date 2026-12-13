@@ -1,8 +1,20 @@
 ﻿import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { api, type Reservation, type SharedWorkItem } from '../lib/api';
+import { useSiteControl } from '../lib/site-control-client';
+import {
+  FEATURE_FLAGS_EVENT,
+  canOpenFeatureBoard,
+  choosePublicFlags,
+  publicFlagOn,
+  type ConfirmedPublic,
+  type FeatureBoardViewer,
+} from '../lib/platform/owner-feature-board';
 
 const MasterCommandCenter = lazy(() =>
   import('./MasterCommandCenter').then((m) => ({ default: m.MasterCommandCenter })),
+);
+const OwnerFeatureBoard = lazy(() =>
+  import('./OwnerFeatureBoard').then((m) => ({ default: m.OwnerFeatureBoard })),
 );
 const SmartHomeDesk = lazy(() =>
   import('./SmartHomeDesk').then((m) => ({ default: m.SmartHomeDesk })),
@@ -279,16 +291,59 @@ const AGENT_NAME = {
   build: 'Build',
 } as const;
 
+/**
+ * Desks that stay reachable when master control is off.
+ * Each one follows its own public flag. MasterCommandCenter is not required.
+ */
+function GovernedDesks({ flags }: { flags: Record<string, boolean> | null }) {
+  return (
+    <>
+      {publicFlagOn(flags, 'unified-smart-home') && (
+        <div data-bot="governed-desk-unified-smart-home">
+          <SmartHomeDesk />
+        </div>
+      )}
+      {publicFlagOn(flags, 'nora-butler-purchasing') && (
+        <div data-bot="governed-desk-nora-butler-purchasing">
+          <ConciergeBudgetDesk />
+        </div>
+      )}
+      {publicFlagOn(flags, 'agent-communication-loop') && (
+        <div data-bot="governed-desk-agent-communication-loop">
+          <AgentMeshDesk />
+        </div>
+      )}
+      {publicFlagOn(flags, 'universal-connector-hub') && (
+        <div data-bot="governed-desk-universal-connector-hub">
+          <IntegrationsHub />
+        </div>
+      )}
+      {publicFlagOn(flags, 'marketing-genius-9-skills') && (
+        <div data-bot="governed-desk-marketing-genius-9-skills">
+          <MarketingSkillsConsole />
+        </div>
+      )}
+      {publicFlagOn(flags, 'autonomous-marketing-engine') && (
+        <div data-bot="governed-desk-autonomous-marketing-engine">
+          <MarketingGeniusDesk />
+        </div>
+      )}
+    </>
+  );
+}
+
 export function AgentsHub({
   reservations,
   calendar,
   booksPaused = false,
   hideLindon = false,
+  viewer,
 }: {
   reservations: Reservation[];
   calendar: 'loading' | 'live' | 'off';
   booksPaused?: boolean;
   hideLindon?: boolean;
+  viewer: FeatureBoardViewer;
 }) {
   const [open, setOpen] = useState<SharedWorkItem[]>([]);
   const [done, setDone] = useState<SharedWorkItem[]>([]);
@@ -482,6 +537,21 @@ export function AgentsHub({
     };
   }, []);
 
+  const site = useSiteControl();
+  const [boardPublic, setBoardPublic] = useState<ConfirmedPublic | null>(null);
+  useEffect(() => {
+    const onFlags = (event: Event) => {
+      const detail = (event as CustomEvent<ConfirmedPublic>).detail;
+      if (!detail || !Number.isInteger(detail.version) || !detail.liveFlags || typeof detail.liveFlags !== 'object') return;
+      setBoardPublic(detail);
+    };
+    window.addEventListener(FEATURE_FLAGS_EVENT, onFlags);
+    return () => window.removeEventListener(FEATURE_FLAGS_EVENT, onFlags);
+  }, []);
+  const publicFlags = choosePublicFlags(site, boardPublic);
+  const masterControlOn = publicFlagOn(publicFlags, 'master-control-side-1');
+  const showFeatureBoard = canOpenFeatureBoard(viewer);
+
   return (
     <section className="space-y-6" data-bot="agents-hub">
       <div>
@@ -582,18 +652,42 @@ export function AgentsHub({
           </ul>
         )}
       </div>
-      <Suspense fallback={null}>
-        <MasterCommandCenter
-          slots={{
-            SmartHomeDesk,
-            ConciergeBudgetDesk,
-            AgentMeshDesk,
-            IntegrationsHub,
-            MarketingSkillsConsole,
-            MarketingGeniusDesk,
-          }}
-        />
-      </Suspense>
+      {showFeatureBoard && (
+        <Suspense
+          fallback={
+            <p className="text-sm text-[var(--uml-muted)]" data-bot="feature-board-pending" role="status">
+              Pending
+            </p>
+          }
+        >
+          <OwnerFeatureBoard />
+        </Suspense>
+      )}
+      {/*
+        Full Side 1 shell only when the public site says master-control-side-1 is on.
+        featuresOnly is not passed. While that flag is off, GovernedDesks still mounts
+        each other workspace from its own public flag.
+      */}
+      {masterControlOn ? (
+        <Suspense fallback={null}>
+          <div data-bot="master-command-slot" data-feature="master-control-side-1">
+            <MasterCommandCenter
+              slots={{
+                SmartHomeDesk,
+                ConciergeBudgetDesk,
+                AgentMeshDesk,
+                IntegrationsHub,
+                MarketingSkillsConsole,
+                MarketingGeniusDesk,
+              }}
+            />
+          </div>
+        </Suspense>
+      ) : (
+        <Suspense fallback={null}>
+          <GovernedDesks flags={publicFlags} />
+        </Suspense>
+      )}
       <div className="space-y-4" data-bot="owner-ops-studios">
         <div className="flex flex-wrap items-center gap-2">
           <span className="uml-kicker mr-2">Owner studios</span>

@@ -12,7 +12,7 @@ export const onRequestGet: PagesFunction<SettingsEnv> = async ({ request, env })
     const state = await loadGovernanceState(env);
     const payload = toPublicSiteControl(state);
     return corsJson(request, { ok: true, ...payload }, 200, {
-      'Cache-Control': 'public, max-age=15, stale-while-revalidate=60',
+      'Cache-Control': 'no-store',
     });
   } catch {
     return corsJson(

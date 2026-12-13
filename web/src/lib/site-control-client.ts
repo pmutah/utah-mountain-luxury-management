@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 export interface PublicHouseOverride {
   headline?: string;
@@ -48,19 +48,26 @@ export interface PublicSiteControl {
 
 let cachedControl: PublicSiteControl | null = null;
 let inflight: Promise<PublicSiteControl | null> | null = null;
+const listeners = new Set<() => void>();
 
 export async function loadPublicSiteControl(): Promise<PublicSiteControl | null> {
-  if (cachedControl) return cachedControl;
   if (inflight) return inflight;
-  inflight = fetch('/api/public/site-control')
+  inflight = fetch('/api/public/site-control', { cache: 'no-store' })
     .then(async (res) => {
       if (!res.ok) return null;
       const data = (await res.json()) as PublicSiteControl;
-      if (!data || typeof data !== 'object') return null;
-      cachedControl = data;
+      if (data?.ok !== true || !Number.isInteger(data.version) || !data.liveFlags ||
+          typeof data.liveFlags !== 'object' || Array.isArray(data.liveFlags)) return null;
       return data;
     })
     .catch(() => null)
+    .then((next) => {
+      if (next && cachedControl && next.version < cachedControl.version) return cachedControl;
+      cachedControl = next;
+      applyDesignOverrides(next);
+      for (const notify of listeners) notify();
+      return next;
+    })
     .finally(() => {
       inflight = null;
     });
@@ -84,23 +91,40 @@ export function applyDesignOverrides(control: PublicSiteControl | null): void {
   }
 }
 
-export function isFeatureLive(control: PublicSiteControl | null, moduleId: string, fallback = true): boolean {
-  if (!control?.liveFlags || !(moduleId in control.liveFlags)) return fallback;
-  return Boolean(control.liveFlags[moduleId]);
+export function isFeatureLive(control: PublicSiteControl | null, moduleId: string): boolean {
+  return control?.ok === true && control.liveFlags?.[moduleId] === true;
+}
+
+// One refresh per visible page, even when several surfaces share the same controls.
+let stopRefresh: (() => void) | undefined;
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  if (listeners.size === 1) {
+    const refresh = () => {
+      if (!document.hidden) void loadPublicSiteControl();
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener('uml-public-features', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    stopRefresh = () => {
+      window.clearInterval(timer);
+      window.removeEventListener('uml-public-features', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }
+  return () => {
+    listeners.delete(notify);
+    if (!listeners.size) {
+      stopRefresh?.();
+      stopRefresh = undefined;
+      cachedControl = null;
+    }
+  };
 }
 
 export function useSiteControl(): PublicSiteControl | null {
-  const [control, setControl] = useState<PublicSiteControl | null>(cachedControl);
-  useEffect(() => {
-    let active = true;
-    void loadPublicSiteControl().then((next) => {
-      if (!active || !next) return;
-      applyDesignOverrides(next);
-      setControl(next);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-  return control;
+  return useSyncExternalStore(subscribe, () => cachedControl, () => null);
 }
