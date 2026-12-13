@@ -372,7 +372,9 @@ test('an owner login omits Lindon, and a bad River wing writes nothing', async (
   assert.equal(saved.events.some((event) => event.plan.bookingId === 'no-wing'), false);
 });
 
-test('/api/platform/synergy stays closed without a host and refuses a read-only write', async () => {
+test('/api/platform/synergy stays closed without a host and refuses a read-only write', async (t) => {
+  // Melanie's River stay checks out on December 13. Freeze that night in house.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T19:00:00Z') });
   const store = new Map<string, string>();
   const open = await onRequestGet({
     request: new Request('https://wilhite-portfolio.pages.dev/api/platform/synergy'),
