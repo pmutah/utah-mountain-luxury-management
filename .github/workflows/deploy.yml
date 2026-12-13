@@ -52,6 +52,12 @@ jobs:
           workingDirectory: web
           command: pages deploy dist --project-name=wilhite-portfolio --commit-dirty=true
 
+      - name: Verify production against the bundle built by this job
+        if: github.ref == 'refs/heads/main'
+        run: |
+          node scripts/check-deployed.mjs --base=https://wilhite-portfolio.pages.dev
+          UML_CHECK_BASE=https://wilhite-portfolio.pages.dev npx tsx scripts/check-session-fixes.ts
+
       - name: Set Muse and Amanda bot secrets on Pages
         working-directory: web
         env:
