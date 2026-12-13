@@ -13,7 +13,8 @@
     "build": "npm run build -w web && npm run build -w api",
     "start": "npm run start:prod -w api",
     "seed": "npm run seed -w api",
-    "lint": "npm run lint -w api && npm run lint -w web"
+    "lint": "npm run lint -w api && npm run lint -w web",
+    "route-model": "tsx model-router/src/cli.ts"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"

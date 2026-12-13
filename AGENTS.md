@@ -3,6 +3,10 @@
 Live dashboard: `https://wilhite-portfolio.pages.dev`  
 Code: `web/` (Vite + Cloudflare Pages Functions).
 
+## Model router
+
+Chat sessions pick a Cursor model before answering. From the repo root: `npx tsx model-router/src/cli.ts --prompt "<the request>"`. Follow the printed `cursorModel`, and hand the task to a subagent on that model when it is not the one already running. Only two models are active: Composer 2.5 for simple chores, and Grok 4.7 Extra High for everything else, including partner math, tax, construction, pricing, promotions, revenue, listings, Airbnb, VRBO, competition, strategy, and ordinary questions. Escalation is disabled. The Gemini fallback lists in `web/functions` are the app's API retries, not this router.
+
 ## Browser agents / Grokbots
 
 Do **not** fight the top nav chips if clicks are intercepted. Use:

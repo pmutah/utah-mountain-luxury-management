@@ -1,0 +1,22 @@
+---
+description: Pick the Cursor chat model for every message in this repo
+alwaysApply: true
+---
+
+# Model router
+
+On every user message in this repo, before answering, run `npx tsx model-router/src/cli.ts --prompt "<the request in one sentence>"` from the repo root. Follow the printed `cursorModel`. If that model is not the one already running this chat, hand the task to a subagent on that `cursorModel`. Do not hard-code a model. Do not answer the task inline on a different model.
+
+This routes the agent chat session. It does not replace the Gemini fallback lists inside `web/functions`.
+
+## Kinds
+
+UML policy: complexity bias +1, minimum confidence 0.7. Only two Cursor chat models are active. Do not hand work to any other model.
+
+- Simple chores: `composer-2.5`. Format, lookup, list files, navigate, click.
+- Everything else: `grok-4.7-xhigh`. Code edits, tests, browser, dashboard API work, partner split, tax, construction phases, pricing, promotions, revenue, listings, Airbnb, VRBO, competition, strategy, and ordinary questions.
+- Escalation is disabled. `--escalate` stays on `grok-4.7-xhigh`. Gemini Neon Medium, Gemini Neon High, and Composer 2.5 Fast are not router models.
+
+## CLI
+
+`npx tsx model-router/src/cli.ts --prompt "<one sentence>"`.
