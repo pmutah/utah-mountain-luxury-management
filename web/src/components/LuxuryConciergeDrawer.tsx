@@ -226,7 +226,11 @@ export function LuxuryConciergeDrawer(props: LuxuryConciergeDrawerProps) {
       if (!embedded) setOpen(false);
       const id = href.slice(1);
       window.setTimeout(() => {
-        const el = document.getElementById(id);
+        const indexTargets: Record<string, string> = {
+          dates: 'check-dates', availability: 'check-dates', itinerary: 'group-consensus',
+          canyon: 'live-canyon', rooms: 'houses-grid',
+        };
+        const el = document.getElementById(id) ?? (indexTargets[id] && document.getElementById(indexTargets[id]));
         if (el) {
           const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
           el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });

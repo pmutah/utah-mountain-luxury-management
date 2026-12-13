@@ -7,6 +7,7 @@ export type ParallaxAspect = 'cinema' | 'editorial' | 'mosaic';
 
 type CinematicSectionRevealProps = {
   children: ReactNode;
+  enabled?: boolean;
   variant?: RevealVariant;
   className?: string;
   /** 1–6. Maps to `.uml-reveal-d1` … `.uml-reveal-d6`. */
@@ -23,6 +24,7 @@ type CinematicSectionRevealProps = {
  */
 export function CinematicSectionReveal({
   children,
+  enabled = true,
   variant = 'fade-up',
   className = '',
   stagger = 0,
@@ -40,7 +42,7 @@ export function CinematicSectionReveal({
       node.classList.remove('uml-reveal-pending');
     };
 
-    if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
+    if (!enabled || prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
       show();
       return;
     }
@@ -67,13 +69,13 @@ export function CinematicSectionReveal({
     }
     observer.observe(node);
     return () => observer.disconnect();
-  }, [variant]);
+  }, [enabled, variant]);
 
   return (
     <section
       ref={ref}
       id={id}
-      className={`uml-reveal uml-reveal-${variant} ${delayClass} ${className}`.trim()}
+      className={enabled ? `uml-reveal uml-reveal-${variant} ${delayClass} ${className}`.trim() : className}
       data-bot="cinematic-reveal"
       data-uml-reveal={variant}
     >

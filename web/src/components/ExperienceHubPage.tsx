@@ -15,6 +15,7 @@ const ProvoRiverGuideStudio = lazy(() =>
 );
 import { GuestThemeToggle } from './GuestThemeToggle';
 import { canonicalOriginFor } from '../lib/domain-cutover';
+import { isFeatureLive, useSiteControl } from '../lib/site-control-client';
 import {
   experienceHub,
   experienceHubSchema,
@@ -351,16 +352,24 @@ function ExperienceIndex() {
  * Pass `pathname` when the router already has it; otherwise the browser location is used.
  */
 export function ExperienceHubPage({ pathname }: { pathname?: string }) {
+  const enabled = isFeatureLive(useSiteControl(), 'destination-seo-hubs-cutover');
   const path = pathname ?? (typeof window === 'undefined' ? '/experiences/' : window.location.pathname);
   const parsed = parseExperiencePath(path);
 
   useEffect(() => {
-    if (parsed == null || typeof window === 'undefined') return undefined;
+    if (!enabled || parsed == null || typeof window === 'undefined') return undefined;
     const origin = canonicalOriginFor(window.location.hostname);
     return applyPublicShare(experienceShare(parsed, origin));
-  }, [parsed]);
+  }, [parsed, enabled]);
 
   if (parsed == null) return null;
+  if (!enabled) return (
+    <main className="mx-auto max-w-xl px-6 py-20 text-[var(--uml-ink)]">
+      <BrandMark />
+      <h1 className="mt-6 font-display text-4xl">Explore Utah Mountain Luxury</h1>
+      <a className="uml-nav mt-6 inline-block" href="/houses/#group-consensus">Browse houses and plan your trip</a>
+    </main>
+  );
   if (parsed === 'index') return <ExperienceIndex />;
   const hub = experienceHub(parsed);
   if (!hub) return null;

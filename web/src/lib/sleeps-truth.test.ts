@@ -77,6 +77,27 @@ test('no source file hardcodes a River sleep count of its own', () => {
   const filtered = offenders.filter((line) => !line.startsWith('src/lib/part-stay.ts matches'));
   assert.deepEqual(filtered, [], `a River sleep count is written down outside SLEEPS:\n${filtered.join('\n')}`);
 
+  const spelled: string[] = [];
+  const drifted: string[] = [];
+  for (const root of roots) {
+    const dir = join(process.cwd(), root);
+    for (const file of walk(dir)) {
+      if (file.endsWith('.test.ts')) continue;
+      const rel = file.slice(process.cwd().length + 1).replaceAll('\\', '/');
+      const source = stripComments(readFileSync(file, 'utf8'));
+      if (
+        /\b(?:sleeps|sleep)\s+twenty-(?:four|five)\b/i.test(source) ||
+        /\btwenty-(?:four|five)\s+(?:stay|sleep|guest)/i.test(source) ||
+        /\b2[45] stay at the River House\b/.test(source)
+      ) {
+        spelled.push(rel);
+      }
+      if (/guestCount > 22\b|guests > 22\b/.test(source)) drifted.push(rel);
+    }
+  }
+  assert.deepEqual(spelled, [], `an old River capacity is still spelled out:\n${spelled.join('\n')}`);
+  assert.deepEqual(drifted, [], `a guest gate still hardcodes 22 instead of SLEEPS:\n${drifted.join('\n')}`);
+
   // And the exemption is narrow: the file must still recognise every historical count, or a stale note survives.
   const partStay = readFileSync(join(process.cwd(), 'src', 'lib', 'part-stay.ts'), 'utf8');
   assert.match(
@@ -85,6 +106,10 @@ test('no source file hardcodes a River sleep count of its own', () => {
     'part-stay no longer recognises the older whole-house sleep counts, so a legacy note would survive onto a part guest page',
   );
 });
+
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
 
 function walk(dir: string): string[] {
   const out: string[] = [];

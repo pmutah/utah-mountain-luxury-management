@@ -172,6 +172,7 @@ export type GuestStayPwaShellProps = {
   onDeclineOrder?: (id: string) => void;
   onRebook?: (request: { checkIn: string; checkOut: string; note: string }) => void;
   welcomeReel?: ReactNode;
+  guestConcierge?: ReactNode;
   smartHome?: ReactNode;
   orderApproval?: ReactNode;
   scrapbook?: ReactNode;
@@ -229,6 +230,7 @@ export function GuestStayPwaShell({
   onDeclineOrder,
   onRebook,
   welcomeReel,
+  guestConcierge,
   smartHome,
   orderApproval,
   scrapbook,
@@ -513,7 +515,7 @@ export function GuestStayPwaShell({
             }}
           />
         ) : null}
-        {tab === 'nora' ? (
+        {tab === 'nora' ? guestConcierge ? <>{guestConcierge}{orderApproval}</> : (
           <NoraPanel
             greeting={greeting}
             actions={actions}

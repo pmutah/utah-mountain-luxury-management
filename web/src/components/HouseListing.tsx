@@ -16,6 +16,8 @@ import { UtahItineraryStudio } from './UtahItineraryStudio';
 import { RiverWingMap } from './RiverWingMap';
 import { OpenDatesFinder } from './OpenDatesFinder';
 import { isFeatureLive, useSiteControl } from '../lib/site-control-client';
+import { PlanningMenu } from './PlanningMenu';
+import { CinematicSectionReveal } from './CinematicSectionReveal';
 import type { DatasetSeason } from '../lib/seasonal-experience';
 
 const SpatialHouseTour = lazy(() =>
@@ -324,8 +326,8 @@ const WorkationGuideCard = lazy(() =>
 const PetStayGuideCard = lazy(() =>
   import('./PetStayGuideCard').then((m) => ({ default: m.PetStayGuideCard })),
 );
-import { loadQuoteCalendar, type PublicUnit } from '../lib/booked-nights';
-import { applyPublicShare, GROUP_TRIP, housePageSearch, publicShare, readHouseDates, readHouseParty, type PublicHouse } from '../lib/house-page';
+import { calendarCanOfferStays, loadQuoteCalendar, type PublicUnit } from '../lib/booked-nights';
+import { applyPublicShare, groupTripNote, housePageSearch, publicShare, readHouseDates, readHouseParty, type PublicHouse } from '../lib/house-page';
 import { readStayLink } from '../lib/stay-link';
 import { houseProfile, houseFacts } from '../lib/house-catalog';
 import { houseGallery } from '../lib/house-photos';
@@ -411,6 +413,10 @@ export function HousePage({ house }: { house: PublicHouse }) {
         if (!result) {
           setUnits(null);
           setCalendar('off');
+          if (!linkedStay && checkInNow.current === seed.checkIn && checkOutNow.current === seed.checkOut) {
+            setCheckIn('');
+            setCheckOut('');
+          }
           return;
         }
         setTaken(result.nights);
@@ -420,8 +426,14 @@ export function HousePage({ house }: { house: PublicHouse }) {
         setPaceMap(result.pace);
         setUnits(result.units ?? null);
         setCalendar('live');
-        if (!linkedStay && checkInNow.current === seed.checkIn && checkOutNow.current === seed.checkOut) {
-          const next = openingStay(house.id, today, result.nights[house.id] ?? [], result.closed[house.id] ?? []);
+        if (calendarCanOfferStays('live') && !linkedStay && checkInNow.current === seed.checkIn && checkOutNow.current === seed.checkOut) {
+          const next = openingStay(
+            house.id,
+            today,
+            result.nights[house.id] ?? [],
+            result.closed[house.id] ?? [],
+            result.held[house.id] ?? [],
+          );
           if (next.checkIn !== checkInNow.current || next.checkOut !== checkOutNow.current) {
             setCheckIn(next.checkIn);
             setCheckOut(next.checkOut);
@@ -432,6 +444,10 @@ export function HousePage({ house }: { house: PublicHouse }) {
         if (!cancel) {
           setUnits(null);
           setCalendar('off');
+          if (!linkedStay && checkInNow.current === seed.checkIn && checkOutNow.current === seed.checkOut) {
+            setCheckIn('');
+            setCheckOut('');
+          }
         }
       });
     return () => {
@@ -496,9 +512,11 @@ export function HousePage({ house }: { house: PublicHouse }) {
   const license = houseLicenseLine();
   const [activeSection, setActiveSection] = useState<string>('photos');
   const [reserveSheet, setReserveSheet] = useState(false);
-  const [conciergeTab, setConciergeTab] = useState<
+  const [requestedTab, setConciergeTab] = useState<
     'outfitters' | 'itinerary' | 'ski' | 'river' | 'trails' | 'paddle' | 'golf' | 'live_arts' | 'bucket_list' | 'cycling' | 'trail_rides' | 'vertical' | 'blooms_falls' | 'angling' | 'snow_play' | 'museums_campus' | 'park_extensions' | 'running_fitness' | 'ohv_backcountry' | 'sweet_treats' | 'drinks_tasting' | 'picnic_overlooks' | 'thermal_springs' | 'local_shopping' | 'heritage_trains' | 'geology_caves' | 'scenic_lifts' | 'wildlife_birding' | 'gameday_tournaments' | 'courts_discgolf' | 'boating_marinas' | 'film_locations' | 'farms_rodeo' | 'aerial_flight' | 'maker_studios' | 'passes' | 'gear' | 'events' | 'indoor' | 'almanac' | 'nature' | 'drives' | 'excursions' | 'travel' | 'carpool' | 'errands' | 'rooms' | 'layout' | 'traditions' | 'games' | 'scavenger' | 'meals' | 'grill' | 'coffee' | 'allergy' | 'harvest' | 'vendors' | 'altitude' | 'mobility' | 'kids' | 'teens' | 'pets' | 'couples' | 'workation' | 'photos' | 'darksky' | 'snowday' | 'provisions' | 'evenings' | 'wellness' | 'logistics' | 'prearrival' | 'adventures' | 'dining' | 'culture' | 'checklist' | 'packing' | 'safety' | 'policies' | 'direct'
-  >('outfitters');
+  >('itinerary');
+  const chefEnabled = isFeatureLive(siteControl, 'private-chef-outfitters');
+  const conciergeTab = requestedTab === 'outfitters' && !chefEnabled ? 'itinerary' : requestedTab;
 
   useEffect(() => {
     const ids = ['photos', 'rooms', 'amenities', 'canyon', 'itinerary', 'faq', 'availability'];
@@ -678,13 +696,13 @@ export function HousePage({ house }: { house: PublicHouse }) {
         <div className="mt-5 space-y-4">
           <CanyonConditionsBar house={house.id} targetDate={checkIn} />
           <Suspense fallback={null}>
-            <LiveEventOffersStrip
+            {isFeatureLive(siteControl, 'autonomous-marketing-engine') && <LiveEventOffersStrip
               house={house.id}
               onPickDates={(pick) => {
                 setCheckIn(pick.checkIn);
                 setCheckOut(pick.checkOut);
               }}
-            />
+            />}
           </Suspense>
         </div>
 
@@ -854,7 +872,7 @@ export function HousePage({ house }: { house: PublicHouse }) {
             </section>
 
             <Suspense fallback={null}>
-              {isFeatureLive(siteControl, 'cinematic-ux-motion-system', true) ? (
+              {isFeatureLive(siteControl, 'cinematic-ux-motion-system') ? (
                 <GuestJourneyRail
                   page="house"
                   houseId={house.id}
@@ -870,33 +888,33 @@ export function HousePage({ house }: { house: PublicHouse }) {
             </section>
 
             <Suspense fallback={null}>
-              {isFeatureLive(siteControl, 'spatial-3d-tour', true) ? (
-                <section id="spatial-tour" className="mt-8 space-y-6 scroll-mt-20 border-t border-white/10 pt-6">
+              {isFeatureLive(siteControl, 'spatial-3d-tour') ? (
+                <CinematicSectionReveal id="spatial-tour" enabled={isFeatureLive(siteControl, 'cinematic-ux-motion-system') && siteControl?.design?.cinematicMotionEnabled !== false} className="mt-8 space-y-6 scroll-mt-20 border-t border-[var(--uml-line)] pt-6">
                   <SpatialHouseTour house={house.id} />
-                  {isFeatureLive(siteControl, 'moonshot-innovations', true) ? (
-                    <>
-                      <ArPropertyPreview house={house.id} />
-                      <MoodAtmosphereStudio house={house.id} />
-                      <PersonalizedWelcomeReel house={house.id} />
-                    </>
-                  ) : null}
+                </CinematicSectionReveal>
+              ) : null}
+              {isFeatureLive(siteControl, 'moonshot-luxury-innovations') ? (
+                <section className="mt-8 space-y-6">
+                  <ArPropertyPreview house={house.id} />
+                  <MoodAtmosphereStudio house={house.id} />
+                  <PersonalizedWelcomeReel house={house.id} />
                 </section>
               ) : null}
 
-              {isFeatureLive(siteControl, 'virtual-staging-twilight', true) ? (
+              {isFeatureLive(siteControl, 'virtual-staging-twilight') ? (
                 <section id="twilight-studio" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
                   <VirtualStagingStudio house={house.id} />
                 </section>
               ) : null}
 
-              {isFeatureLive(siteControl, 'cinematic-timeline-soundscape', true) ? (
+              {isFeatureLive(siteControl, 'cinematic-timeline-soundscape') ? (
                 <section id="day-timeline" className="mt-8 space-y-6 scroll-mt-20 border-t border-white/10 pt-6">
                   <DayInTheLifeTimeline house={house.id} checkIn={checkIn || undefined} />
                   <MountainSoundscape preset={house.id === 'river' ? 'provo-river' : house.id === 'ranch' ? 'fireside' : 'alpine-breeze'} />
                 </section>
               ) : null}
 
-              {isFeatureLive(siteControl, 'canyon-3d-map-seasons', true) ? (
+              {isFeatureLive(siteControl, 'canyon-3d-map-seasons') ? (
                 <section id="canyon-terrain" className="mt-8 space-y-6 scroll-mt-20 border-t border-white/10 pt-6">
                   <SeasonAtmosphereSwitcher
                     house={house.id}
@@ -907,7 +925,7 @@ export function HousePage({ house }: { house: PublicHouse }) {
                 </section>
               ) : null}
 
-              {isFeatureLive(siteControl, 'availability-heatmap', true) ? (
+              {isFeatureLive(siteControl, 'availability-heatmap') ? (
                 <section id="year-heatmap" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
                   <AvailabilityHeatmap
                     house={house.id}
@@ -929,7 +947,7 @@ export function HousePage({ house }: { house: PublicHouse }) {
                 </section>
               ) : null}
 
-              {isFeatureLive(siteControl, 'savings-waterfall', true) && checkIn && checkOut ? (
+              {isFeatureLive(siteControl, 'savings-waterfall') && checkIn && checkOut ? (
                 <section id="savings-waterfall" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
                   <SavingsWaterfall
                     house={house.id}
@@ -948,19 +966,19 @@ export function HousePage({ house }: { house: PublicHouse }) {
                 </section>
               ) : null}
 
-              {isFeatureLive(siteControl, 'visual-amenity-showcase', true) ? (
+              {isFeatureLive(siteControl, 'visual-amenity-showcase') ? (
                 <section id="wellness-showcase" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
                   <LuxuryAmenityShowcase house={house.id} />
                 </section>
               ) : null}
 
-              {isFeatureLive(siteControl, 'multigen-mobility-map', true) ? (
+              {isFeatureLive(siteControl, 'multigen-mobility-map') ? (
                 <section id="mobility-map" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
                   <MultiGenMobilityMap house={house.id} />
                 </section>
               ) : null}
 
-              {isFeatureLive(siteControl, 'group-consensus-split', true) ? (
+              {isFeatureLive(siteControl, 'luxury-trip-planner') ? (
                 <section id="group-consensus" className="mt-8 space-y-6 scroll-mt-20 border-t border-[var(--uml-line)] pt-6">
                   <GroupVotePlanner
                     scope={house.id}
@@ -977,12 +995,12 @@ export function HousePage({ house }: { house: PublicHouse }) {
                 </section>
               ) : null}
 
-              {isFeatureLive(siteControl, 'private-chef-outfitters', true) ? (
                 <section id="outfitters" className="mt-8 space-y-5 scroll-mt-20 border-t border-[var(--uml-line)] pt-6" data-bot="canyon-concierge-hub">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="uml-kicker mr-2">Canyon concierge</span>
-                    {(
-                      [
+                  <PlanningMenu title="Canyon concierge" bot="concierge-tab"
+                    value={conciergeTab} onSelect={setConciergeTab}
+                    shortcuts={['itinerary', 'ski', 'river', 'dining']}
+                    hidden={chefEnabled ? undefined : 'outfitters'}
+                    choices={[
                         ['outfitters', 'Chef & Outfitters'],
                         ['itinerary', 'Day-by-Day Builder'],
                         ['ski', 'Ski Week'],
@@ -1063,23 +1081,8 @@ export function HousePage({ house }: { house: PublicHouse }) {
                         ['safety', 'Mountain Safety'],
                         ['policies', 'House Rules & Hold'],
                         ['direct', 'Direct vs OTA Trust'],
-                      ] as const
-                    ).map(([id, label]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => setConciergeTab(id)}
-                        data-bot={`concierge-tab-${id}`}
-                        className={`rounded-full px-3 py-1.5 text-xs tracking-[0.1em] uppercase transition ${
-                          conciergeTab === id
-                            ? 'uml-gold-btn'
-                            : 'border border-[var(--uml-line)] text-[var(--uml-muted)] hover:text-[var(--uml-ink)]'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                    ] as const}
+                  />
                   {conciergeTab === 'outfitters' && <OutfitterConcierge house={house.id} guests={guestCount ?? undefined} />}
                   {conciergeTab === 'itinerary' && <TripItineraryStudio house={house.id} />}
                   {conciergeTab === 'ski' && <SkiTripConcierge house={house.id} />}
@@ -1353,15 +1356,14 @@ export function HousePage({ house }: { house: PublicHouse }) {
                     />
                   )}
                 </section>
-              ) : null}
 
-              {isFeatureLive(siteControl, 'vivian-park-starfield', true) ? (
+              {isFeatureLive(siteControl, 'vivian-park-starfield') ? (
                 <section id="night-sky" className="mt-8 scroll-mt-20 border-t border-white/10 pt-6">
                   <VivianParkStarfield house={house.id} date={checkIn || undefined} />
                 </section>
               ) : null}
 
-              {isFeatureLive(siteControl, 'pdf-luxury-brochure', true) ? (
+              {isFeatureLive(siteControl, 'pdf-luxury-brochure') ? (
                 <section id="house-lookbook" className="mt-8 space-y-6 scroll-mt-20 border-t border-white/10 pt-6">
                   <PropertyLookbookBanner house={house.id} holdHref="#dates" />
                   <LuxuryBrochureExport house={house.id} />
@@ -1456,9 +1458,9 @@ export function HousePage({ house }: { house: PublicHouse }) {
               chosenParts={chosenParts}
               onChosenParts={(next) => setChosenParts(next as RiverUnitId[])}
             />
-            {guestCount !== null && guestCount > 22 || childCount !== null ? (
+            {groupTripNote(guestCount, childCount) ? (
               <p className="mt-3 text-xs text-[var(--uml-muted)]" data-bot="house-group-note">
-                {GROUP_TRIP}
+                {groupTripNote(guestCount, childCount)}
               </p>
             ) : null}
           </aside>
@@ -1477,7 +1479,7 @@ export function HousePage({ house }: { house: PublicHouse }) {
       </footer>
 
       <Suspense fallback={null}>
-        {isFeatureLive(siteControl, 'cinematic-ux-motion-system', true) ? (
+        {isFeatureLive(siteControl, 'cinematic-ux-motion-system') ? (
           <LuxuryFloatingBar
             page="house"
             houseId={house.id}
@@ -1488,7 +1490,7 @@ export function HousePage({ house }: { house: PublicHouse }) {
             guestsChosen={Boolean(guestCount)}
           />
         ) : null}
-        {isFeatureLive(siteControl, 'ask-nora-concierge', true) ? (
+        {isFeatureLive(siteControl, 'ask-nora-concierge') ? (
           <LuxuryConciergeDrawer
             house={house.id}
             checkIn={checkIn || undefined}

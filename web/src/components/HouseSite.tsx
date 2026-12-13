@@ -7,6 +7,7 @@ import { CanyonConditionsBar } from './CanyonConditionsBar';
 import { DirectBookingPromises } from './DirectBookingPromises';
 import { HouseCompareMatrix } from './HouseCompareMatrix';
 import { isFeatureLive, useSiteControl } from '../lib/site-control-client';
+import { PlanningMenu } from './PlanningMenu';
 import { experienceHubs } from '../lib/experience-hubs';
 import type { DatasetSeason } from '../lib/seasonal-experience';
 
@@ -250,11 +251,11 @@ const PetStayGuideCard = lazy(() =>
 const GroupExpenseSplitter = lazy(() =>
   import('./GroupExpenseSplitter').then((m) => ({ default: m.GroupExpenseSplitter })),
 );
-import { loadQuoteCalendar } from '../lib/booked-nights';
-import { applyPublicShare, GROUP_TRIP, groupQuoteLink, groupQuotePending, groupQuoteUnread, houseIndexSchema, housePageHref, housePageSearch, parseHousePath, publicHouse, publicHouses, publicShare } from '../lib/house-page';
+import { calendarCanOfferStays, loadQuoteCalendar } from '../lib/booked-nights';
+import { applyPublicShare, GROUP_TRIP, groupQuoteLink, groupQuotePending, groupQuoteUnread, groupTripNote, houseIndexSchema, housePageHref, housePageSearch, parseHousePath, publicHouse, publicHouses, publicShare } from '../lib/house-page';
 import { cardAmenities, houseFacts, houseProfile } from '../lib/house-catalog';
 import { houseGallery, photoSrcSet } from '../lib/house-photos';
-import { heldSearchLines, houseCardLines, houseRhythms, partyFitList, searchHouses, shortestFixLines, stayRuleLines } from '../lib/house-search';
+import { heldSearchLines, houseCardLines, houseRhythms, partyFitList, searchHouses, stayRuleLines } from '../lib/house-search';
 import { eventPlanCompare } from '../lib/event-plan';
 import { openingStay } from '../lib/booking-open';
 import { denverToday } from '../lib/market/dates';
@@ -308,19 +309,28 @@ function HouseIndex() {
   const [held, setHeld] = useState<{ house: HouseId; line: string }[]>([]);
   const [cardLines, setCardLines] = useState<{ house: HouseId; line: string; next: string }[]>([]);
   const [listCalendar, setListCalendar] = useState<'loading' | 'ready' | 'unread'>('loading');
-  const [groupNights, setGroupNights] = useState<{ taken: Record<HouseId, string[]>; closed: Record<HouseId, string[]> } | null>(null);
+  const [groupNights, setGroupNights] = useState<{
+    taken: Record<HouseId, string[]>;
+    closed: Record<HouseId, string[]>;
+    held: Record<HouseId, string[]>;
+  } | null>(null);
   const [terrainSeason, setTerrainSeason] = useState<DatasetSeason | undefined>(undefined);
   const banner = siteControl?.content?.announcementBanner;
   const onListCalendar = useCallback((state: 'loading' | 'ready' | 'unread') => {
     setListCalendar(state);
   }, []);
-  const onGroupNights = useCallback((nights: { taken: Record<HouseId, string[]>; closed: Record<HouseId, string[]> } | null) => {
+  const onGroupNights = useCallback((nights: {
+    taken: Record<HouseId, string[]>;
+    closed: Record<HouseId, string[]>;
+    held: Record<HouseId, string[]>;
+  } | null) => {
     setGroupNights(nights);
   }, []);
   const groupGuests = /^\d+$/.test(stay.guests) ? Number(stay.guests) : undefined;
   const groupChildren = /^\d+$/.test(stay.children) && Number(stay.children) > 0 ? Number(stay.children) : undefined;
+  const sizedGroup = groupGuests !== undefined ? groupTripNote(groupGuests, groupChildren ?? 0) : null;
   const group =
-    listCalendar === 'ready' && groupNights
+    calendarCanOfferStays(listCalendar) && groupNights
       ? groupQuoteLink(
           stay.checkIn,
           stay.checkOut,
@@ -329,6 +339,7 @@ function HouseIndex() {
             asOf: denverToday(),
             taken: groupNights.taken,
             closed: groupNights.closed,
+            held: groupNights.held,
           },
           groupGuests !== undefined ? { guests: groupGuests, children: groupChildren } : undefined,
         )
@@ -372,9 +383,9 @@ function HouseIndex() {
           <nav aria-label="Explore sections" className="hidden items-center gap-4 text-xs uppercase tracking-[0.15em] text-[var(--uml-muted)] md:flex">
             <a href="#houses-grid" className="hover:text-[var(--uml-ink)] transition-colors">Houses</a>
             <a href="#live-canyon" className="hover:text-[var(--uml-ink)] transition-colors">Live Canyon</a>
-            <a href="#availability-heatmap" className="hover:text-[var(--uml-ink)] transition-colors">Calendar</a>
-            <a href="#trip-wizard" className="hover:text-[var(--uml-ink)] transition-colors">Planner</a>
-            <a href="/experiences/" className="hover:text-[var(--uml-ink)] transition-colors">Experiences</a>
+            <a href={isFeatureLive(siteControl, 'availability-heatmap') ? '#availability-heatmap' : '#check-dates'} className="hover:text-[var(--uml-ink)] transition-colors">Calendar</a>
+            <a href={isFeatureLive(siteControl, 'luxury-trip-planner') ? '#trip-wizard' : '#group-consensus'} className="hover:text-[var(--uml-ink)] transition-colors">Planner</a>
+            {isFeatureLive(siteControl, 'destination-seo-hubs-cutover') && <a href="/experiences/" className="hover:text-[var(--uml-ink)] transition-colors">Experiences</a>}
             <a href="#compare-houses" className="hover:text-[var(--uml-ink)] transition-colors">Compare</a>
             <a href="#ask-guide" className="hover:text-[var(--uml-ink)] transition-colors">Guide</a>
           </nav>
@@ -431,7 +442,7 @@ function HouseIndex() {
 
       <div className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6">
         <Suspense fallback={null}>
-          {isFeatureLive(siteControl, 'cinematic-ux-motion-system', true) ? (
+          {isFeatureLive(siteControl, 'cinematic-ux-motion-system') ? (
             <GuestJourneyRail
               page="index"
               datesChosen={Boolean(stay.checkIn && stay.checkOut)}
@@ -439,7 +450,7 @@ function HouseIndex() {
               className="mb-6"
             />
           ) : null}
-          <LiveEventOffersStrip house="all" />
+          {isFeatureLive(siteControl, 'autonomous-marketing-engine') && <LiveEventOffersStrip house="all" />}
         </Suspense>
 
         {/* The cards. One per house, picture first. */}
@@ -535,9 +546,10 @@ function HouseIndex() {
           />
         </div>
 
+        {(groupGuests === undefined || sizedGroup) && (
         <section className="uml-panel mt-10 rounded-3xl px-6 py-5" data-bot="houses-group">
           <p className="uml-kicker">Bringing both sides of the family</p>
-          <p className="mt-2 max-w-2xl text-sm">{GROUP_TRIP}</p>
+          <p className="mt-2 max-w-2xl text-sm">{sizedGroup ?? GROUP_TRIP}</p>
           {listCalendar === 'loading' ? (
             <span className="mt-4 inline-block" data-bot="houses-group-quote" data-quoted="no">
               {groupQuotePending().label}
@@ -545,7 +557,7 @@ function HouseIndex() {
           ) : group ? (
             <a
               className="uml-gold-btn mt-4 inline-block rounded-full px-5 py-3 text-xs uppercase tracking-[0.16em]"
-              href={group.href}
+              href={group.quoted || !dated ? group.href : undefined}
               data-bot="houses-group-quote"
               data-quoted={group.quoted ? 'yes' : 'no'}
             >
@@ -557,6 +569,7 @@ function HouseIndex() {
             </span>
           )}
         </section>
+        )}
 
         <section id="ask-guide" className="mt-10 scroll-mt-20" data-bot="houses-guide">
           <GuideDesk
@@ -569,13 +582,14 @@ function HouseIndex() {
         </section>
 
         <Suspense fallback={null}>
-          {isFeatureLive(siteControl, 'availability-heatmap', true) ? (
+          {isFeatureLive(siteControl, 'availability-heatmap') ? (
             <section id="availability-heatmap" className="mt-12 scroll-mt-20">
               <AvailabilityHeatmap
                 house="all"
                 calendar={listCalendar === 'ready' ? 'live' : listCalendar === 'loading' ? 'loading' : 'off'}
                 taken={groupNights?.taken ?? EMPTY_NIGHTS}
                 closed={groupNights?.closed ?? EMPTY_NIGHTS}
+                held={groupNights?.held ?? EMPTY_NIGHTS}
                 selectedCheckIn={stay.checkIn || undefined}
                 selectedCheckOut={stay.checkOut || undefined}
                 onPickStay={(pick) => {
@@ -585,7 +599,7 @@ function HouseIndex() {
             </section>
           ) : null}
 
-          {isFeatureLive(siteControl, 'luxury-trip-planner', true) ? (
+          {isFeatureLive(siteControl, 'luxury-trip-planner') ? (
             <section id="trip-wizard" className="mt-12 scroll-mt-20">
               <TripPlannerWizard
                 onApplyDates={(pick) => {
@@ -601,14 +615,14 @@ function HouseIndex() {
             </section>
           ) : null}
 
-          {isFeatureLive(siteControl, 'cinematic-timeline-soundscape', true) ? (
+          {isFeatureLive(siteControl, 'cinematic-timeline-soundscape') ? (
             <section id="canyon-story" className="mt-12 space-y-6 scroll-mt-20">
               <CinematicHeroStrip house="river" checkIn={stay.checkIn || undefined} />
               <MountainSoundscape preset="provo-river" />
             </section>
           ) : null}
 
-          {isFeatureLive(siteControl, 'canyon-3d-map-seasons', true) ? (
+          {isFeatureLive(siteControl, 'canyon-3d-map-seasons') ? (
             <section id="canyon-3d-explorer" className="mt-12 space-y-6 scroll-mt-20">
               <SeasonAtmosphereSwitcher
                 house="all"
@@ -619,18 +633,17 @@ function HouseIndex() {
             </section>
           ) : null}
 
-          {isFeatureLive(siteControl, 'venue-distance-matrix', true) ? (
+          {isFeatureLive(siteControl, 'canyon-3d-map-seasons') ? (
             <section id="venue-matrix" className="mt-12 scroll-mt-20">
               <VenueDistanceMatrix />
             </section>
           ) : null}
 
-          {isFeatureLive(siteControl, 'group-consensus-split', true) ? (
             <section id="group-consensus" className="mt-12 space-y-6 scroll-mt-20" data-bot="group-planning-studios">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="uml-kicker mr-2">Group planning studios</span>
-                {(
-                  [
+              <PlanningMenu title="Plan together" bot="group-studio-tab"
+                value={groupStudioTab} onSelect={setGroupStudioTab}
+                shortcuts={['compare', 'dates', 'itinerary', 'rooms']}
+                choices={[
                     ['compare', 'Compare & Vote Houses'],
                     ['dates', 'Group Dates & Split-Pay'],
                     ['itinerary', 'Multi-Day Trip Builder'],
@@ -696,23 +709,8 @@ function HouseIndex() {
                     ['retreat', 'Executive Offsite'],
                     ['policies', 'House Rules & Hold'],
                     ['direct', 'Direct vs OTA Trust'],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setGroupStudioTab(id)}
-                    data-bot={`group-studio-tab-${id}`}
-                    className={`rounded-full px-3.5 py-1.5 text-xs tracking-[0.12em] uppercase transition ${
-                      groupStudioTab === id
-                        ? 'uml-gold-btn'
-                        : 'border border-[var(--uml-line)] text-[var(--uml-muted)] hover:text-[var(--uml-ink)]'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+                ] as const}
+              />
               {groupStudioTab === 'compare' && <CompareVoteStudio />}
               {groupStudioTab === 'dates' && (
                 <GroupVotePlanner
@@ -787,16 +785,15 @@ function HouseIndex() {
               {groupStudioTab === 'policies' && <StayPolicyClarityCard house="together" />}
               {groupStudioTab === 'direct' && <DirectSavingsTrustCard house="together" />}
             </section>
-          ) : null}
 
-          {isFeatureLive(siteControl, 'moonshot-innovations', true) ? (
+          {isFeatureLive(siteControl, 'moonshot-luxury-innovations') ? (
             <section id="mood-voice-studio" className="mt-12 space-y-6 scroll-mt-20">
               <VoiceFirstNavigator />
               <MoodAtmosphereStudio house="river" />
             </section>
           ) : null}
 
-          {isFeatureLive(siteControl, 'destination-seo-hubs-cutover', true) ? (
+          {isFeatureLive(siteControl, 'destination-seo-hubs-cutover') ? (
             <section id="destination-hubs" className="mt-12 scroll-mt-20" data-bot="houses-experience-hubs">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
@@ -826,9 +823,9 @@ function HouseIndex() {
             </section>
           ) : null}
 
-          {isFeatureLive(siteControl, 'pdf-luxury-brochure', true) ? (
+          <ReturningGuestClub house="river" />
+          {isFeatureLive(siteControl, 'pdf-luxury-brochure') ? (
             <section id="collection-lookbook" className="mt-12 space-y-8 scroll-mt-20">
-              <ReturningGuestClub house="river" />
               <LuxuryBrochureExport house="all" />
             </section>
           ) : null}
@@ -836,7 +833,7 @@ function HouseIndex() {
       </div>
 
       <Suspense fallback={null}>
-        {isFeatureLive(siteControl, 'cinematic-ux-motion-system', true) ? (
+        {isFeatureLive(siteControl, 'cinematic-ux-motion-system') ? (
           <LuxuryFloatingBar
             page="index"
             checkIn={stay.checkIn || undefined}
@@ -846,7 +843,7 @@ function HouseIndex() {
             guestsChosen={Boolean(groupGuests)}
           />
         ) : null}
-        {isFeatureLive(siteControl, 'ask-nora-concierge', true) ? (
+        {isFeatureLive(siteControl, 'ask-nora-concierge') ? (
           <LuxuryConciergeDrawer
             checkIn={stay.checkIn || undefined}
             checkOut={stay.checkOut || undefined}
@@ -881,7 +878,11 @@ function HouseFinder({
   onHeld: (rows: { house: HouseId; line: string }[]) => void;
   onCards: (rows: { house: HouseId; line: string; next: string }[]) => void;
   onCalendar: (state: 'loading' | 'ready' | 'unread') => void;
-  onNights: (nights: { taken: Record<HouseId, string[]>; closed: Record<HouseId, string[]> } | null) => void;
+  onNights: (nights: {
+    taken: Record<HouseId, string[]>;
+    closed: Record<HouseId, string[]>;
+    held: Record<HouseId, string[]>;
+  } | null) => void;
 }) {
   const initial = readHouseQuery();
   const today = denverToday();
@@ -899,24 +900,34 @@ function HouseFinder({
     onStay({ checkIn, checkOut, guests, children });
   }, [checkIn, checkOut, guests, children, onStay]);
   const [asked, setAsked] = useState(Boolean(initial.checkIn && initial.checkOut && initial.guests));
+  const [searchRevision, setSearchRevision] = useState(0);
   const [calendar, setCalendar] = useState<'loading' | 'ready' | 'unread'>('loading');
   const [taken, setTaken] = useState(EMPTY_NIGHTS);
   const [closed, setClosed] = useState(EMPTY_NIGHTS);
+  const [calendarHeld, setCalendarHeld] = useState(EMPTY_NIGHTS);
 
   useEffect(() => {
     let cancel = false;
-    loadQuoteCalendar()
+    const dropUnverifiedSeed = () => {
+      if (blank && checkInNow.current === seed.checkIn && checkOutNow.current === seed.checkOut) {
+        setCheckIn('');
+        setCheckOut('');
+      }
+    };
+    loadQuoteCalendar(searchRevision > 0 || Boolean(initial.checkIn && initial.checkOut))
       .then((result) => {
         if (cancel) return;
         if (!result) {
           setCalendar('unread');
+          dropUnverifiedSeed();
           return;
         }
         setTaken(result.nights);
         setClosed(result.closed);
+        setCalendarHeld(result.held);
         setCalendar('ready');
         if (blank && checkInNow.current === seed.checkIn && checkOutNow.current === seed.checkOut) {
-          const next = openingStay('river', today, result.nights.river ?? [], result.closed.river ?? []);
+          const next = openingStay('river', today, result.nights.river ?? [], result.closed.river ?? [], result.held.river ?? []);
           if (next.checkIn !== checkInNow.current || next.checkOut !== checkOutNow.current) {
             setCheckIn(next.checkIn);
             setCheckOut(next.checkOut);
@@ -924,15 +935,20 @@ function HouseFinder({
         }
       })
       .catch(() => {
-        if (!cancel) setCalendar('unread');
+        if (!cancel) {
+          setCalendar('unread');
+          dropUnverifiedSeed();
+        }
       });
     return () => {
       cancel = true;
     };
-  }, []);
+  }, [searchRevision]);
 
   function ask(event: FormEvent) {
     event.preventDefault();
+    setCalendar('loading');
+    setSearchRevision((revision) => revision + 1);
     setAsked(true);
     const params = new URLSearchParams();
     if (checkIn) params.set('in', checkIn);
@@ -945,18 +961,23 @@ function HouseFinder({
 
   const guestCount = /^\d+$/.test(guests) ? Number(guests) : null;
   const childCount = /^\d+$/.test(children) ? Number(children) : undefined;
+  const calendarReady = calendarCanOfferStays(calendar);
   const result =
-    asked && calendar === 'ready' && guestCount !== null && checkIn && checkOut
-      ? searchHouses(checkIn, checkOut, guestCount, childCount, taken, denverToday(), () => 'unknown', closed)
+    asked && calendarReady && guestCount !== null && checkIn && checkOut
+      ? searchHouses(checkIn, checkOut, guestCount, childCount, taken, denverToday(), () => 'unknown', closed, calendarHeld)
       : null;
   const held =
-    calendar === 'ready' && !result && checkIn && checkOut
-      ? heldSearchLines(checkIn, checkOut, taken, denverToday(), closed)
+    calendarReady && !result && checkIn && checkOut
+      ? heldSearchLines(checkIn, checkOut, taken, denverToday(), closed, calendarHeld)
       : [];
   const heldKey = held.map((row) => row.line).join('|');
   useEffect(() => {
-    onHeld(calendar === 'ready' && checkIn && checkOut ? heldSearchLines(checkIn, checkOut, taken, denverToday(), closed) : []);
-  }, [calendar, checkIn, checkOut, taken, closed, onHeld, heldKey]);
+    onHeld(
+      calendarCanOfferStays(calendar) && checkIn && checkOut
+        ? heldSearchLines(checkIn, checkOut, taken, denverToday(), closed, calendarHeld)
+        : [],
+    );
+  }, [calendar, checkIn, checkOut, taken, closed, calendarHeld, onHeld, heldKey]);
   const cardKey = houseCardLines(
     checkIn,
     checkOut,
@@ -965,12 +986,13 @@ function HouseFinder({
     closed,
     guestCount ?? undefined,
     guestCount !== null ? childCount : undefined,
+    calendarHeld,
   )
     .map((row) => row.line)
     .join('|');
   useEffect(() => {
     onCards(
-      calendar === 'ready'
+      calendarCanOfferStays(calendar)
         ? houseCardLines(
             checkIn,
             checkOut,
@@ -979,25 +1001,21 @@ function HouseFinder({
             closed,
             guestCount ?? undefined,
             guestCount !== null ? childCount : undefined,
+            calendarHeld,
           )
         : [],
     );
-  }, [calendar, checkIn, checkOut, taken, closed, guestCount, childCount, onCards, cardKey]);
+  }, [calendar, checkIn, checkOut, taken, closed, calendarHeld, guestCount, childCount, onCards, cardKey]);
   useEffect(() => {
     onCalendar(calendar);
-    onNights(calendar === 'ready' ? { taken, closed } : null);
-  }, [calendar, taken, closed, onCalendar, onNights]);
+    onNights(calendarCanOfferStays(calendar) ? { taken, closed, held: calendarHeld } : null);
+  }, [calendar, taken, closed, calendarHeld, onCalendar, onNights]);
   const rhythms = asked && checkIn && checkOut ? houseRhythms(checkIn, checkOut) : [];
   const fit = asked && calendar === 'unread' && guestCount !== null ? partyFitList(guestCount, childCount) : null;
   const rules =
     asked && calendar === 'unread' && checkIn && checkOut
       ? stayRuleLines(checkIn, checkOut, guestCount ?? undefined, childCount, denverToday())
       : [];
-  const fixes =
-    asked && calendar === 'unread' && checkIn && checkOut
-      ? shortestFixLines(checkIn, checkOut, guestCount ?? undefined, denverToday(), childCount)
-      : [];
-
   return (
     <form className="uml-panel mt-4 rounded-3xl px-5 py-4" data-bot="houses-search" onSubmit={ask}>
       <div className="flex flex-wrap items-end gap-3 text-sm">
@@ -1046,7 +1064,7 @@ function HouseFinder({
             data-bot="houses-search-children"
           />
         </label>
-        <button type="submit" className="uml-gold-btn rounded-full px-4 py-2.5 text-[11px] uppercase tracking-[0.14em]" data-bot="houses-search-submit">
+        <button type="submit" disabled={calendar === 'loading'} className="uml-gold-btn rounded-full px-4 py-2.5 text-[11px] uppercase tracking-[0.14em]" data-bot="houses-search-submit">
           Check these dates
         </button>
       </div>
@@ -1054,11 +1072,12 @@ function HouseFinder({
       {calendar !== 'loading' && (
         <div className="mt-3 space-y-2 text-sm" data-bot="houses-event-plan" data-calendar={calendar}>
           <p data-bot="houses-event-note">
-            {calendar === 'ready'
+            {calendarReady
               ? 'Upcoming events. A booked start is named and is not linked.'
-              : 'Upcoming events at each house. This does not say a house is open.'}
+              : 'The calendar could not be read, so these events are not linked.'}
           </p>
-          {eventPlanCompare(denverToday(), calendar === 'ready' ? { taken, closed } : undefined).map((row) => (
+          {calendarReady
+            ? eventPlanCompare(denverToday(), { taken, closed, held: calendarHeld }).map((row) => (
             <div key={row.label} data-bot="houses-event-row">
               <p>{row.label}</p>
               {row.houses.map((house) => (
@@ -1081,7 +1100,8 @@ function HouseFinder({
                 </p>
               ))}
             </div>
-          ))}
+          ))
+            : null}
         </div>
       )}
       {asked && calendar === 'unread' && (
@@ -1104,18 +1124,6 @@ function HouseFinder({
           {rules.map((row) => (
             <p key={row.house} data-bot="houses-rule-row" data-house={row.house}>
               {row.line}
-            </p>
-          ))}
-        </div>
-      )}
-      {fixes.length > 0 && (
-        <div className="mt-3 space-y-2 text-sm" data-bot="houses-search-short">
-          {fixes.map((row) => (
-            <p key={row.house} data-bot="houses-short-row" data-house={row.house}>
-              {row.line}{' '}
-              <a href={row.href} data-bot="houses-short-link" data-house={row.house}>
-                Those dates on this house. This link does not hold the dates.
-              </a>
             </p>
           ))}
         </div>
@@ -1149,14 +1157,14 @@ function HouseFinder({
           {result.event && <p data-bot="houses-search-event">{result.event}</p>}
           {result.rows.map((row) => (
             <p key={row.house}>
-              <a href={row.href} data-bot="houses-search-row" data-house={row.house} data-ok={row.ok ? 'yes' : 'no'}>
+              <a href={row.ok ? row.href : undefined} data-bot="houses-search-row" data-house={row.house} data-ok={row.ok ? 'yes' : 'no'}>
                 {row.line}
               </a>
             </p>
           ))}
           {result.together && (
             <p>
-              <a href={result.together.href} data-bot="houses-search-together" data-ok={result.together.ok ? 'yes' : 'no'}>
+              <a href={result.together.ok ? result.together.href : undefined} data-bot="houses-search-together" data-ok={result.together.ok ? 'yes' : 'no'}>
                 {result.together.line}
               </a>
             </p>

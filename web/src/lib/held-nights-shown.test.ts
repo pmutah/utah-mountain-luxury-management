@@ -18,6 +18,7 @@ import test from 'node:test';
 
 const LISTING = readFileSync(new URL('../components/HouseListing.tsx', import.meta.url), 'utf8');
 const CARD = readFileSync(new URL('../components/DirectReserveCard.tsx', import.meta.url), 'utf8');
+const SITE = readFileSync(new URL('../components/HouseSite.tsx', import.meta.url), 'utf8');
 
 test('the listing keeps the held nights it is given', () => {
   assert.match(LISTING, /setHeld\(result\.held\)/, 'the page reads the calendar but throws away the held nights');
@@ -47,9 +48,24 @@ test('every gate on the card treats a held night the same way', () => {
   const gates = CARD.split('\n').filter((line) => /takenNights|closedNights/.test(line)).length;
   assert.ok(gates >= 5, `only ${gates} lines use the composed lists; a gate is still reading the raw arrays`);
   const raw = CARD.split('\n').filter(
-    (line) => /taken\[house\] \?\? \[\]|closed\[house\] \?\? \[\]/.test(line) && !/const (takenNights|closedNights)/.test(line),
+    (line) =>
+      /taken\[house\] \?\? \[\]|closed\[house\] \?\? \[\]/.test(line) &&
+      !/const (takenNights|closedNights)/.test(line) &&
+      !/unitStayOffers/.test(line),
   );
   assert.deepEqual(raw, [], `these lines read the raw arrays and would miss a held night:\n${raw.join('\n')}`);
+});
+
+test('the house list reads holds into search, cards, the heatmap, and the opening dates', () => {
+  assert.match(SITE, /setCalendarHeld\(result\.held\)/, 'the house list drops the held nights from the calendar');
+  assert.match(SITE, /searchHouses\([\s\S]*?calendarHeld\)/, 'search ignores holds');
+  assert.match(SITE, /houseCardLines\([\s\S]*?calendarHeld/, 'house cards ignore holds');
+  assert.match(SITE, /held=\{groupNights\?\.held \?\? EMPTY_NIGHTS\}/, 'the heatmap is not given held nights');
+  assert.match(SITE, /openingStay\('river', today, result\.nights\.river \?\? \[\], result\.closed\.river \?\? \[\], result\.held\.river \?\? \[\]\)/);
+  assert.doesNotMatch(SITE, /shortestFixLines/, 'an unread calendar still links a shortest stay');
+  assert.match(SITE, /calendarCanOfferStays\(calendar\)/);
+  assert.match(LISTING, /result\.held\[house\.id\] \?\? \[\]/, 'the listing opening stay ignores holds');
+  assert.match(CARD, /unitStayOffers\(units, checkIn, checkOut, \{ held: held\[house\] \?\? \[\], closed: closed\[house\] \?\? \[\] \}\)/);
 });
 
 test('the copy never calls a hold a booking', () => {

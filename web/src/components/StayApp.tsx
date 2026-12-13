@@ -1,6 +1,11 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { isFeatureLive, useSiteControl } from '../lib/site-control-client';
+import { PlanningMenu } from './PlanningMenu';
 import { BedDouble, Compass, Home, MessageCircle, CalendarPlus, MapPin, MessageSquare } from 'lucide-react';
 
+const GuestStayPwaShell = lazy(() =>
+  import('./GuestStayPwaShell').then((m) => ({ default: m.GuestStayPwaShell })),
+);
 const StaySmartHomePanel = lazy(() =>
   import('./StaySmartHomePanel').then((m) => ({ default: m.StaySmartHomePanel })),
 );
@@ -496,6 +501,8 @@ function WeatherCard({
 }
 
 export function StayApp({ token }: { token: string }) {
+  const controls = useSiteControl();
+  const [compact, setCompact] = useState(false);
   const preview = new URLSearchParams(window.location.search).get('preview') === '1';
   const [data, setData] = useState<StayGuide | null>(null);
   const [off, setOff] = useState(false);
@@ -639,7 +646,7 @@ export function StayApp({ token }: { token: string }) {
         }
         setQuoteNights({
           taken: calendar.nights[house] ?? [],
-          closed: calendar.closed[house] ?? [],
+          closed: [...calendar.closed[house], ...calendar.held[house]],
         });
         setNightsStatus('ready');
       })
@@ -799,6 +806,34 @@ export function StayApp({ token }: { token: string }) {
   });
 
   const photoCaption = stayPhotoCaption(data.propertyId);
+  const compactAvailable = isFeatureLive(controls, 'guest-pwa-side-2');
+  const moonshot = isFeatureLive(controls, 'moonshot-luxury-innovations');
+  const smartHome = isFeatureLive(controls, 'unified-smart-home') && !preview && <StaySmartHomePanel token={token} />;
+  const approvals = isFeatureLive(controls, 'nora-butler-purchasing') && !preview && <GuestOrderApprovalPanel token={token} />;
+  const concierge = (
+    <GuestConcierge token={token} preview={preview} house={data.propertyId}
+      checkIn={data.checkIn} checkOut={data.checkOut}
+      guests={partyGuests ?? data.partyGuests} children={partyChildren ?? data.partyChildren} />
+  );
+  if (compact && compactAvailable && houseId) {
+    return (
+      <div className="guest-survey min-h-screen" data-bot="stay-app">
+        <button className="uml-nav mx-auto block py-3" onClick={() => { setCompact(false); setTab('stay'); }}>
+          Full stay guide · entry details &amp; host messages
+        </button>
+        <Suspense fallback={<p role="status">Opening your pocket guide…</p>}>
+          <GuestStayPwaShell key={token} token={token} house={houseId} guestName={data.guestName}
+            checkIn={data.checkIn} checkOut={data.checkOut} asOf={denverToday()} units={data.units}
+            access={{ ...access, unlocked: showCodes, acknowledged: rulesRead, agreementRead: agreementOpened }}
+            guestConcierge={concierge} smartHome={smartHome} orderApproval={approvals}
+            onRebook={({ checkIn, checkOut }) => {
+              window.location.assign(`/houses/${houseId}/?in=${encodeURIComponent(checkIn)}&out=${encodeURIComponent(checkOut)}`);
+            }}
+          />
+        </Suspense>
+      </div>
+    );
+  }
   return (
     <div className="guest-survey min-h-screen pb-24 text-[#f6f1e8]" data-bot="stay-app">
       <header className="relative h-64 overflow-hidden">
@@ -829,6 +864,11 @@ export function StayApp({ token }: { token: string }) {
       </header>
 
       <main className="mx-auto max-w-md space-y-4 px-5 pt-4">
+        {compactAvailable && houseId && (
+          <button type="button" className="uml-nav w-full py-3" onClick={() => setCompact(true)}>
+            Open pocket guide
+          </button>
+        )}
         {partLine && (
           <p
             className="rounded-2xl border border-[#d4b56a]/30 bg-[#d4b56a]/10 px-4 py-3 text-sm leading-relaxed text-[#f6f1e8]"
@@ -1483,14 +1523,14 @@ export function StayApp({ token }: { token: string }) {
                   house={houseId}
                   guestName={data.guestName}
                 />
-                <PersonalizedWelcomeReel house={houseId} />
-                <StayScrapbookAndDelight
+                {moonshot && <PersonalizedWelcomeReel house={houseId} />}
+                {moonshot && <StayScrapbookAndDelight
                   token={token}
                   house={houseId}
                   guestName={data.guestName}
                   checkIn={data.checkIn}
                   checkOut={data.checkOut}
-                />
+                />}
                 <ReturningGuestClub
                   house={houseId}
                   guestName={data.guestName}
@@ -1522,7 +1562,7 @@ export function StayApp({ token }: { token: string }) {
               <p className="guest-display mt-2 text-3xl">{guide.headline}</p>
             </Card>
             <Suspense fallback={null}>
-              <StaySmartHomePanel token={token} />
+              {smartHome}
               {houseId ? <HouseHowToDeck house={houseId} /> : null}
             </Suspense>
             {houseId && partStay.wholeHouse ? (
@@ -1649,9 +1689,10 @@ export function StayApp({ token }: { token: string }) {
             {houseId ? <CanyonPocketMap house={houseId} /> : null}
             {houseId ? (
               <div className="space-y-3" data-bot="stay-area-concierge">
-                <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
-                  {(
-                      [
+                  <PlanningMenu title="Explore the area" bot="stay-area-tool"
+                    value={areaTool} onSelect={setAreaTool}
+                    shortcuts={['logistics', 'itinerary', 'dining', 'safety']}
+                    choices={[
                         ['logistics', 'Arrival & Ski'],
                         ['itinerary', 'Day-by-Day Builder'],
                         ['travel', 'SLC vs PVU & AWD'],
@@ -1728,23 +1769,8 @@ export function StayApp({ token }: { token: string }) {
                         ['checklist', 'Group Gear'],
                         ['packing', 'Packing'],
                         ['safety', 'Safety & Medical'],
-                      ] as const
-                    ).map(([id, label]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => setAreaTool(id)}
-                        data-bot={`stay-area-tool-${id}`}
-                        className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs tracking-[0.1em] uppercase transition ${
-                          areaTool === id
-                            ? 'uml-gold-btn'
-                            : 'border border-[var(--uml-line)] text-[var(--uml-muted)]'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                    ] as const}
+                  />
                   <Suspense fallback={null}>
                     {areaTool === 'logistics' && <CanyonLogisticsDesk house={houseId} checkIn={data.checkIn} />}
                     {areaTool === 'itinerary' && <TripItineraryStudio house={houseId} />}
@@ -2049,17 +2075,9 @@ export function StayApp({ token }: { token: string }) {
 
         {tab === 'help' && (
           <>
-            <GuestConcierge
-              token={token}
-              preview={preview}
-              house={data.propertyId}
-              checkIn={data.checkIn}
-              checkOut={data.checkOut}
-              guests={partyGuests ?? data.partyGuests}
-              children={partyChildren ?? data.partyChildren}
-            />
+            {concierge}
             <Suspense fallback={null}>
-              <GuestOrderApprovalPanel token={token} />
+              {approvals}
             </Suspense>
             <Card>
               <Kicker>Reach us</Kicker>
