@@ -203,12 +203,33 @@ test('the 3-day note hands arrival access to the stay app and keeps the check-in
     const stay = houseStay(house);
     assert.equal(message.sendOn, '2026-12-15');
     assert.ok(message.email.includes(`Check-in is ${stay.checkIn}`));
-    assert.ok(message.email.includes(STAY_APP_URL));
-    assert.ok(message.sms.includes(STAY_APP_URL));
+    assert.ok(!message.email.includes(STAY_APP_URL));
+    assert.ok(!message.sms.includes(STAY_APP_URL));
     assert.ok(message.email.includes(stay.arrival));
     assert.ok(message.email.includes(stay.parking));
     assert.equal(message.email.includes('/properties/'), false);
     assert.equal(message.email.includes(propertyShareUrl(house) ?? 'missing-gallery'), false);
+  }
+});
+
+test('only the matching individual three-day note carries the issued guest link', () => {
+  const surveyToken = 'b'.repeat(32);
+  const reservation = {
+    id: 'stay-1', guestName: 'Alex Reed', propertyId: 'river', checkIn: CHECK_IN,
+    checkOut: CHECK_OUT, payout: 0, source: 'direct', status: 'confirmed', surveyToken,
+  };
+  const input = preview('river', { reservation, guestFirstName: 'Alex' });
+  const state = setCustomNote(emptyCadence(), 'three_days', 'river', `Stale ${STAY_APP_URL}${surveyToken}`);
+  const messages = renderCadence(state, input);
+  assert.deepEqual(messages.filter((m) => m.email.includes(surveyToken)).map((m) => m.stage), ['three_days']);
+  const arrival = messages.find((m) => m.stage === 'three_days')!;
+  for (const text of [arrival.sms, arrival.email]) assert.ok(text.includes(`${STAY_APP_URL}${surveyToken}`));
+  for (const change of [
+    { house: 'ranch' as const }, { hideLindon: true }, { checkIn: '2026-12-17' }, { guestFirstName: 'Other' },
+    { reservation: { ...reservation, status: 'cancelled' } }, { reservation: { ...reservation, surveyToken: 'bad/path' } },
+  ]) assert.ok(!JSON.stringify(renderCadence(state, { ...input, ...change })).includes(STAY_APP_URL));
+  for (const output of [JSON.stringify(state), exportCadenceCsv(state, input), exportCadenceJson(state, input), cadenceSequenceBrief(state, input)]) {
+    assert.ok(!output.includes(surveyToken));
   }
 });
 

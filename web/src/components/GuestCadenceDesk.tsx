@@ -7,6 +7,10 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Download, RotateCcw, Snowflake } from 'lucide-react';
+import type { Reservation } from '../lib/api';
+import { isActiveCalendarStay } from '../lib/calendar-parity';
+import { guestDossierHash } from '../lib/bot-nav';
+import { denverToday } from '../lib/market/dates';
 import {
   CADENCE_HOUSE_PILL,
   CADENCE_SAMPLE_CHECK_IN,
@@ -14,6 +18,7 @@ import {
   CADENCE_SAMPLE_GUEST,
   CADENCE_STAGES,
   CADENCE_STAGE_LABEL,
+  arrivalHref,
   cadenceCounts,
   cadenceSequenceBrief,
   emptyCadence,
@@ -34,6 +39,7 @@ import {
 
 export type GuestCadenceDeskProps = {
   hideLindon?: boolean;
+  reservations?: Reservation[];
 };
 
 const DESK_CSS = `
@@ -86,7 +92,7 @@ function download(filename: string, mime: string, body: string) {
   URL.revokeObjectURL(url);
 }
 
-export function GuestCadenceDesk({ hideLindon = false }: GuestCadenceDeskProps) {
+export function GuestCadenceDesk({ hideLindon = false, reservations = [] }: GuestCadenceDeskProps) {
   const houses = useMemo(() => visibleCadenceHouses(hideLindon), [hideLindon]);
   const [state, setState] = useState<GuestCadenceState>(() => readInitial(hideLindon));
   const [house, setHouse] = useState<CadenceHouseId>(houses[0] ?? 'river');
@@ -101,9 +107,15 @@ export function GuestCadenceDesk({ hideLindon = false }: GuestCadenceDeskProps) 
   const copyRef = useRef<HTMLTextAreaElement | null>(null);
   const pendingSelect = useRef(false);
   const activeHouse: CadenceHouseId = hideLindon && house === 'lindon' ? 'river' : house;
+  const [reservationId, setReservationId] = useState('');
+  const today = denverToday();
+  const stays = reservations.filter((stay) =>
+    !hideLindon && stay.propertyId === activeHouse && stay.checkOut > today && isActiveCalendarStay(stay)
+  ).sort((a, b) => a.checkIn.localeCompare(b.checkIn));
+  const reservation = stays.find((stay) => stay.id === reservationId);
   const preview = useMemo(
-    () => ({ hideLindon, house: activeHouse, guestFirstName, checkIn, checkOut, winter }),
-    [hideLindon, activeHouse, guestFirstName, checkIn, checkOut, winter],
+    () => ({ hideLindon, house: activeHouse, guestFirstName, checkIn, checkOut, winter, reservation }),
+    [hideLindon, activeHouse, guestFirstName, checkIn, checkOut, winter, reservation],
   );
   const messages = useMemo(() => renderCadence(state, preview), [state, preview]);
   const counts = useMemo(() => cadenceCounts(messages), [messages]);
@@ -220,7 +232,7 @@ export function GuestCadenceDesk({ hideLindon = false }: GuestCadenceDeskProps) 
             data-bot={`guest-cadence-house-${id}`}
             aria-pressed={activeHouse === id}
             className={activeHouse === id ? chipOn : chipIdle}
-            onClick={() => setHouse(id)}
+            onClick={() => { setReservationId(''); setHouse(id); }}
           >
             {CADENCE_HOUSE_PILL[id]}
           </button>
@@ -236,11 +248,33 @@ export function GuestCadenceDesk({ hideLindon = false }: GuestCadenceDeskProps) 
         </button>
       </div>
 
+      {!hideLindon && (
+        <div className="mt-4">
+          <label className="uml-kicker" htmlFor="cadence-reservation">Stay for the private three-day note</label>
+          <select id="cadence-reservation" className={field} value={reservation?.id ?? ''} onChange={(event) => {
+            const stay = stays.find((row) => row.id === event.target.value);
+            setReservationId(stay?.id ?? '');
+            setGuestFirstName(stay?.guestName.split(/\s+/)[0] ?? CADENCE_SAMPLE_GUEST);
+            setCheckIn(stay?.checkIn ?? CADENCE_SAMPLE_CHECK_IN);
+            setCheckOut(stay?.checkOut ?? CADENCE_SAMPLE_CHECK_OUT);
+            if (stay) setStage('three_days');
+          }}>
+            <option value="">Sample only · no private link</option>
+            {stays.map((stay) => <option key={stay.id} value={stay.id}>{stay.checkIn} · {stay.guestName} · until {stay.checkOut}</option>)}
+          </select>
+          <p className="mt-2 text-xs text-[var(--uml-muted)]" role="status">
+            {reservation && !arrivalHref(preview)
+              ? <a className="underline" href={guestDossierHash(reservation.id)}>Open the guest record to issue a stay link.</a>
+              : 'Only the individual arrival note includes a private link. Shared templates and exports omit it.'}
+          </p>
+        </div>
+      )}
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <label className="block text-[10px] uppercase tracking-[0.16em] text-[var(--uml-muted)]" htmlFor="guest-cadence-guest">
-          Sample guest
+          Guest first name
           <input
             id="guest-cadence-guest"
+            readOnly={Boolean(reservation)}
             data-bot="guest-cadence-guest"
             value={guestFirstName}
             maxLength={40}
@@ -254,6 +288,7 @@ export function GuestCadenceDesk({ hideLindon = false }: GuestCadenceDeskProps) 
           Check-in
           <input
             id="guest-cadence-check-in"
+            readOnly={Boolean(reservation)}
             data-bot="guest-cadence-check-in"
             type="date"
             value={checkIn}
@@ -265,6 +300,7 @@ export function GuestCadenceDesk({ hideLindon = false }: GuestCadenceDeskProps) 
           Check-out
           <input
             id="guest-cadence-check-out"
+            readOnly={Boolean(reservation)}
             data-bot="guest-cadence-check-out"
             type="date"
             value={checkOut}

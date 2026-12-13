@@ -10,6 +10,8 @@
  * in `uml-guest-cadence-v1` and omit Lindon from previews, counts, and exports.
  */
 import { SUNDAY_HOURS_REMINDER } from './canyon-provisions';
+import type { Reservation } from './api';
+import { isActiveCalendarStay } from './calendar-parity';
 import { propertyShareUrl } from '../content/properties';
 import { houseProfile } from './house-catalog';
 import { quietHoursSentence } from './house-rules';
@@ -100,6 +102,8 @@ export type GuestCadenceState = {
 export type CadencePreviewInput = {
   hideLindon?: boolean;
   house: CadenceHouseId;
+  /** Host-selected reservation only. Never persisted with notes or used by portfolio exports. */
+  reservation?: Reservation;
   guestFirstName?: string;
   checkIn?: string;
   checkOut?: string;
@@ -190,6 +194,8 @@ export function scrubCadenceNote(raw: string): string {
     .trim();
   if (!text) return '';
   const cuts = [
+    /\S*\/stay\/\S*/gi,
+    /\b[a-f0-9]{32}\b/gi,
     /\b\d{3}[.\s-]\d{2}[.\s-]\d{4}\b/g,
     /\(\s*(?:801|435)\s*\)\s*\d{3}[\s.-]?\d{4}\b/g,
     /\b(?:801|435)[\s.-]\d{3}[\s.-]\d{4}\b/g,
@@ -545,12 +551,22 @@ function comfortLine(house: CadenceHouseId): string {
   );
 }
 
+export function arrivalHref(input: CadencePreviewInput): string | null {
+  const stay = input.reservation;
+  if (!stay || input.hideLindon || stay.propertyId !== input.house ||
+      stay.checkIn !== input.checkIn || stay.checkOut !== input.checkOut ||
+      cleanGuestFirstName(stay.guestName.split(/\s+/)[0]) !== cleanGuestFirstName(input.guestFirstName) ||
+      !isActiveCalendarStay(stay) || !stay.surveyToken || !/^[a-f0-9]{32}$/i.test(stay.surveyToken)) return null;
+  return `${STAY_APP_URL}${stay.surveyToken}`;
+}
+
 function stageDraft(
   house: CadenceHouseId,
   stage: CadenceStageId,
   name: string,
   range: { checkIn: string; checkOut: string } | null,
   winter: boolean,
+  arrivalLink: string | null,
 ): { subject: string; lines: string[] } {
   const label = CADENCE_HOUSE_LABEL[house];
   const stay = houseStay(house);
@@ -585,8 +601,9 @@ function stageDraft(
       lines: [
         `${name}, arrival is in three days.`,
         range ? publish(`Check-in is ${stay.checkIn} on ${longDate(range.checkIn)}.`) : publish(`Check-in is ${stay.checkIn}.`),
-        `Your private stay app holds arrival access: ${publish(STAY_APP_URL)}`,
-        'Open the stay app before you drive.',
+        ...(arrivalLink
+          ? [`Your private stay app holds arrival access: ${arrivalLink}`, 'Open the stay app before you drive.']
+          : ['If you haven’t received your private stay link, please contact us before you drive.']),
         publish(stay.arrival),
         publish(stay.parking),
       ],
@@ -626,7 +643,7 @@ export function renderCadence(state: GuestCadenceState, input: CadencePreviewInp
   const messages: CadenceMessage[] = [];
   for (const stage of CADENCE_STAGES) {
     const row = stageRow(state, stage);
-    const draft = stageDraft(house, stage, name, range, winter);
+    const draft = stageDraft(house, stage, name, range, winter, stage === 'three_days' && range ? arrivalHref(input) : null);
     const customNote = noteFor(state, stage, house, hideLindon);
     const lines = draft.lines.map((line) => publish(line)).filter((line) => line.length > 0);
     if (customNote) lines.push(customNote);
@@ -704,7 +721,7 @@ export function formatStageCopy(message: CadenceMessage): string {
 }
 
 export function cadenceSequenceBrief(state: GuestCadenceState, input: CadencePreviewInput): string {
-  const messages = renderCadence(state, input);
+  const messages = renderCadence(state, { ...input, reservation: undefined });
   if (messages.length === 0) return 'Utah Mountain Luxury\nGuest messaging cadence\nNo house is in this view.\n';
   const first = messages[0]!;
   const stay = houseStay(first.house);
