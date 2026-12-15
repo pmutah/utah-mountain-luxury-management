@@ -1,11 +1,11 @@
 /**
  * Which Hospitable property each listing is.
  *
- * Verified live by the owner on 2026-11-10. These are the only uuids this app may write to: a write to the wrong one changes
- * another listing's calendar, and a typo cannot be caught by shape because a uuid looks valid either way.
+ * These are the only uuids this app may write to: a write to the wrong one changes another listing's calendar, and a typo
+ * cannot be caught by shape because a uuid looks valid either way.
  *
- * **There is no Ranch House in this Hospitable account.** The owner confirmed that: the Ranch is not in the list. So a push
- * for the Ranch is refused with a reason rather than guessed at, and `hospitablePropertyFor('ranch')` returns null.
+ * The Ranch House is in the account. Its Hospitable title is "6 King Bedrooms, Sleeps 20, 8 Rooms, Bikes, HotTub" at
+ * 270 East Center Street, Lindon — it does not contain the word Ranch — so the id below is what resolves it.
  */
 import type { HouseId } from './types';
 import { RIVER_UNIT_DETAIL, type RiverUnitId } from '../river-units';
@@ -16,10 +16,7 @@ export type HospitableListing = HouseId | RiverUnitId;
 const WHOLE_HOUSE: Partial<Record<HouseId, string>> = {
   lindon: '0d57d130-804d-459a-9c96-38cd4d3ea245',
   river: '012e8f6e-ff41-4619-b039-bf92d12d94ab',
-  /*
-   * `ranch` is deliberately absent. The Ranch House is not a property in this Hospitable account — the owner checked on
-   * 2026-11-10 — so there is no uuid to write to and inventing one would send a price to a stranger's calendar.
-   */
+  ranch: 'af57cd4f-e2ec-476e-b2a4-8f780a21749c',
 };
 
 /** The parts, mapped by their Riverhouse listing id, which is what the unit table already holds. */
@@ -40,13 +37,15 @@ export function hospitablePropertyFor(listing: HospitableListing | string): stri
   }
   const whole = WHOLE_HOUSE[listing as HouseId];
   if (whole) return whole;
-  // Already a uuid (any of the five), so it is passed through.
+  // Already a uuid this account owns, so it is passed through.
   return Object.values(WHOLE_HOUSE).includes(listing) || Object.values(PARTS).includes(listing) ? listing : null;
 }
 
-/** Listings with no property in this account, so a caller can say why rather than fail mysteriously. */
+const HOUSES: readonly HouseId[] = ['ranch', 'lindon', 'river'];
+
+/** Whole-house listings with no property in this account. */
 export function hospitableMissing(): string[] {
-  return ['ranch'];
+  return HOUSES.filter((house) => !WHOLE_HOUSE[house]);
 }
 
 const HOUSE_BY_PROPERTY = new Map<string, HouseId>();
@@ -60,9 +59,10 @@ export function houseForHospitableProperty(uuid: string): HouseId | null {
   return HOUSE_BY_PROPERTY.get(uuid) ?? null;
 }
 
-/** Property uuids to ask Hospitable about for one house. The Ranch House has none. */
+/** Property uuids to ask Hospitable about for one house. River includes its three parts. */
 export function hospitablePropertyIdsForHouse(house: string): string[] {
   if (house === 'lindon') return WHOLE_HOUSE.lindon ? [WHOLE_HOUSE.lindon] : [];
+  if (house === 'ranch') return WHOLE_HOUSE.ranch ? [WHOLE_HOUSE.ranch] : [];
   if (house === 'river') return [WHOLE_HOUSE.river, ...Object.values(PARTS)].filter((id): id is string => Boolean(id));
   return [];
 }
@@ -76,7 +76,6 @@ export function hospitableContactPropertyIds(): string[] {
 export function hospitableMapLine(): string {
   const whole = Object.entries(WHOLE_HOUSE).map(([house]) => house);
   return (
-    `Hospitable properties: ${whole.join(', ')} whole house plus the three Riverhouse parts (${Object.keys(PARTS).join(', ')}). ` +
-    'The Ranch House is not in this Hospitable account, so a Ranch push is refused rather than guessed.'
+    `Hospitable properties: ${whole.join(', ')} whole house plus the three Riverhouse parts (${Object.keys(PARTS).join(', ')}).`
   );
 }

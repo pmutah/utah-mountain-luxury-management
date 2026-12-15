@@ -5,7 +5,7 @@
  * `include=financials` across every check-in and checkout in the year, then stores
  * `financials.host.revenue`. It does not replace a verified channel payout.
  */
-import { houseForHospitableProperty, hospitableContactPropertyIds } from '../../src/lib/market/hospitable-properties';
+import { houseForHospitableProperty, hospitableContactPropertyIds, hospitablePropertyFor } from '../../src/lib/market/hospitable-properties';
 import { hospitableToken } from '../../src/lib/market/rate-publish';
 import {
   HOSPITABLE_MONEY_FIELD,
@@ -248,8 +248,10 @@ export async function syncHospitablePayouts(env: HospitablePayoutEnv): Promise<H
     const stays = dedupeHospitableStays(pulled);
     const matchedBookings = await attachToBookings(env, stays);
     const snapshot = summarize(stays, matchedBookings, new Date().toISOString());
-    snapshot.ranchInHospitable = ranch.length > 0;
-    if (ranch.length > 0) {
+    const ranchProperty = hospitablePropertyFor('ranch');
+    const ranchListed = ranchProperty != null && properties.some((property) => property.id === ranchProperty);
+    snapshot.ranchInHospitable = ranch.length > 0 || ranchListed;
+    if (snapshot.ranchInHospitable) {
       snapshot.ranchNote = 'The Ranch House is in this Hospitable account, so its 2026 host revenue is included with River and Lindon.';
     }
     if (snapshot.reservations > 0 && snapshot.withMoney === 0) {

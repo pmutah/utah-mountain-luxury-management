@@ -115,10 +115,9 @@ test('sending refuses while the switch is off, before any request', async () => 
   assert.match(out.line, /off/, 'the refusal does not say it is off');
 });
 
-test('the Ranch is refused, because this Hospitable account has no Ranch property', () => {
-  // The owner confirmed the Ranch is not in the account. A guessed uuid would write to a stranger's calendar.
-  assert.equal(hospitablePropertyFor('ranch'), null);
-  assert.deepEqual(hospitableMissing(), ['ranch']);
+test('the Ranch maps to the six-king-bedroom listing at 270 East Center', () => {
+  assert.equal(hospitablePropertyFor('ranch'), 'af57cd4f-e2ec-476e-b2a4-8f780a21749c');
+  assert.deepEqual(hospitableMissing(), []);
 });
 
 test('every other listing has exactly one uuid', () => {
@@ -129,10 +128,10 @@ test('every other listing has exactly one uuid', () => {
   }
 });
 
-test('a Ranch night is refused while the others are batched', async () => {
-  const bodies: unknown[] = [];
-  const spy = (async (_url: string, init: RequestInit) => {
-    bodies.push(JSON.parse(String(init.body)));
+test('a Ranch night is written to the Ranch calendar with the River night', async () => {
+  const urls: string[] = [];
+  const spy = (async (url: string) => {
+    urls.push(url);
     return new Response('{}', { status: 202 });
   }) as unknown as typeof fetch;
 
@@ -144,11 +143,10 @@ test('a Ranch night is refused while the others are batched', async () => {
     ],
     spy,
   );
-  assert.ok(out.sent.some((row) => row.dates === 1), 'the River night was not sent');
-  const refusedRanch = out.refused.find((row) => row.listing === 'ranch');
-  assert.ok(refusedRanch, 'the Ranch night was not refused');
-  assert.match(refusedRanch!.why, /not a property in this Hospitable account/);
-  assert.equal(bodies.length, 1, 'a batch was sent for the refused Ranch night');
+  assert.equal(out.refused.length, 0, 'a mapped Ranch night was refused');
+  assert.equal(out.sent.length, 2, 'River and Ranch were not both written');
+  assert.ok(urls.some((url) => url.includes('af57cd4f-e2ec-476e-b2a4-8f780a21749c')), 'the Ranch night went to the wrong property');
+  assert.ok(urls.some((url) => url.includes('012e8f6e-ff41-4619-b039-bf92d12d94ab')), 'the River night was not sent');
 });
 
 test('a rate that is not a whole number of cents is refused in cents mode', async () => {
