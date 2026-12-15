@@ -36,6 +36,11 @@ const HOST_ROUTES = [
   'surveys/index.ts',
   'surveys/send.ts',
   'channel-contacts.ts',
+  /*
+   * 2026 Hospitable host revenue. Host only. It stores the rent beside the bookings and does not
+   * mark a bank deposit. An owner read drops Lindon before the answer leaves the server.
+   */
+  'hospitable/payouts.ts',
   'surveys/mint-links.ts',
   'surveys/reset.ts',
   'esign/documents/index.ts',

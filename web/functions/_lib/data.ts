@@ -1,5 +1,6 @@
 import { cancellationIncomeOf } from '../../src/lib/cancellation-income';
-import { receivedPayoutView } from '../../src/lib/channel-payout';
+import { receivedPayoutView, type ChannelPayout } from '../../src/lib/channel-payout';
+import { recognizedHostRentDollars } from '../../src/lib/hospitable-financials';
 
 export const PROPERTIES = {
   ranch: {
@@ -219,6 +220,9 @@ export function calculateMetrics(
     checkOut: string;
     payout: number;
     status?: string;
+    channelPayout?: ChannelPayout;
+    /** Hospitable host revenue in cents. Used only when no verified payout is on the stay. */
+    hospitableHostRevenueCents?: number;
     /** A cancellation fee the channel still paid. Never `payout` — see `cancellation-income.ts`. */
     cancellationIncome?: number;
   }> = RESERVATIONS.map((stay) => receivedPayoutView(stay)),
@@ -233,7 +237,7 @@ export function calculateMetrics(
 
   for (const res of stays) {
     if (res.checkIn.startsWith(currentMonth)) {
-      revenue += Number(res.payout) || 0;
+      revenue += recognizedHostRentDollars(res);
       stayCount++;
     }
     occupied += getOverlappingNights(res.checkIn, res.checkOut, currentMonth);

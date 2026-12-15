@@ -8,6 +8,7 @@ import {
 } from './api';
 import { addMonths } from './months';
 import { cancellationIncomeOf } from './cancellation-income';
+import { recognizedHostRentDollars } from './hospitable-financials';
 import { managementFeeRaw } from './owner-fee';
 
 export const REPORT_PROPERTY_IDS: RentalPropertyId[] = ['ranch', 'lindon', 'river'];
@@ -288,7 +289,7 @@ function monthPropertyMetrics(
   let stayNightsTotal = 0;
   for (const res of checkIns) {
     const nights = stayNights(res.checkIn, res.checkOut);
-    const payout = Number(res.payout) || 0;
+    const payout = recognizedHostRentDollars(res);
     revenue += payout;
     stayNightsTotal += nights;
     const ch = channels[channelLabel(res.source)];
@@ -692,7 +693,7 @@ export function buildPortfolioReport(
     forward: {
       stays: forwardStays.length,
       nights: forwardStays.reduce((sum, r) => sum + stayNights(r.checkIn, r.checkOut), 0),
-      revenue: forwardStays.reduce((sum, r) => sum + (Number(r.payout) || 0), 0),
+      revenue: forwardStays.reduce((sum, r) => sum + recognizedHostRentDollars(r), 0),
     },
     topStays: checkInStays.slice(0, 8),
   };

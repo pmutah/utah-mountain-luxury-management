@@ -1,6 +1,7 @@
 export type PayoutPlatform = 'airbnb' | 'vrbo';
 export type PayoutSource = 'airbnb-paid-csv' | 'airbnb-payout-notice' | 'vrbo-payment-history';
-export const CHANNEL_PAYOUT_BASIS_NOTE = 'Totals exclude Airbnb and Vrbo payouts that have not been verified.';
+export const CHANNEL_PAYOUT_BASIS_NOTE =
+  'Totals exclude Airbnb and Vrbo payouts that have not been verified. A stay with no verified deposit uses Hospitable host revenue when that read is on the booking.';
 
 export type PostedPayout = {
   reference: string;

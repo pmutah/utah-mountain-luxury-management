@@ -4,6 +4,7 @@ import type { CleanProgress } from './clean-progress';
 import type { LiveComp, LiveSnap } from './market/live';
 import type { PublicQuickSurvey, QuickSurveyAnswers, QuickSurveySubmission } from './quick-guest-survey';
 import type { ChannelPayout } from './channel-payout';
+import type { HospitablePayoutSnapshot } from './hospitable-financials';
 
 function resolveApiUrl(): string {
   const raw = import.meta.env?.VITE_API_URL?.trim() ?? '';
@@ -90,6 +91,8 @@ async function writeWithReload<T>(
   }
 }
 
+export type { HospitablePayoutSnapshot };
+
 export interface Property {
   id: string;
   name: string;
@@ -149,6 +152,11 @@ export interface Reservation {
   guestEmail?: string;
   guestPhone?: string;
   confirmationCode?: string;
+  /** Hospitable reservation id from the financials pull. Not a bank deposit. */
+  hospitableReservationId?: string;
+  /** `financials.host.revenue.amount`, in cents. Absent until that pull matches this stay. */
+  hospitableHostRevenueCents?: number;
+  hospitableGuestTotalCents?: number;
   surveyToken?: string;
   surveySentAt?: string;
   surveyChannel?: 'email' | 'sms' | 'none';
@@ -836,6 +844,9 @@ export const api = {
       };
       discrepancies: unknown[];
     }>('/api/calendar/sync', { method: 'POST' }),
+  getHospitablePayouts: () => request<HospitablePayoutSnapshot>('/api/hospitable/payouts'),
+  syncHospitablePayouts: () =>
+    request<HospitablePayoutSnapshot>('/api/hospitable/payouts', { method: 'POST', body: '{}' }),
   getPortfolio: (month: string, compare = true) =>
     request<PortfolioData>(
       `/api/portfolio/metrics?month=${encodeURIComponent(month)}${compare ? '&compare=1' : ''}`,

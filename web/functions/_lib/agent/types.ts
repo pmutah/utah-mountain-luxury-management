@@ -61,6 +61,15 @@ export interface ReservationRecord {
   /** Airbnb / Hospitable / VRBO confirmation code (e.g. HMB9PP5E8F). */
   confirmationCode?: string;
   /**
+   * Hospitable `financials.host.revenue.amount`, in cents.
+   *
+   * Kept off `payout`. A channel payout stays unverified until a statement says the money arrived.
+   * Absent means the financials read has not been matched to this stay.
+   */
+  hospitableHostRevenueCents?: number;
+  hospitableGuestTotalCents?: number;
+  hospitableReservationId?: string;
+  /**
    * Which parts of the Riverhouse this stay occupies.
    *
    * Absent means the **whole house**, which is what every stay recorded before the house was sold in parts means — so

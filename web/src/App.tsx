@@ -100,6 +100,7 @@ import { HomePausedDesk } from './components/HomePausedDesk';
 import { HousePausedDesk } from './components/HousePausedDesk';
 import { ReportPausedNav } from './components/ReportPausedNav';
 import { OwnerRules } from './components/OwnerRules';
+import { OwnerRentDesk } from './components/OwnerRentDesk';
 import { CleanHouseCards } from './components/CleanHouseCards';
 import { RiverLaunch } from './components/RiverLaunch';
 import { RiverUnitsPanel } from './components/RiverUnitsPanel';
@@ -415,6 +416,9 @@ function Dashboard() {
                 activeTab === 'lindon' ||
                 (activeTab === 'river' && riverView === 'rental')) && <BooksUnread />}
             {activeTab === 'portfolio' && booksPaused && <HomePausedDesk />}
+            {activeTab === 'portfolio' && !booksPaused && (
+              <OwnerRentDesk month={currentMonth} hideLindon={hideLindon} onSynced={() => void load()} />
+            )}
             {activeTab === 'portfolio' && !booksPaused && (
               <PortfolioOverview
                 data={data}

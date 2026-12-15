@@ -169,7 +169,7 @@ export function PortfolioOverview({
         <>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard
-          label="Recorded host payouts"
+          label="Gross rent"
           value={formatWhole(rev)}
           icon={BarChart3}
           delta={previous ? pctChange(rev, previous.totalRevenue) : undefined}
