@@ -13,6 +13,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { hospitableToken, type PublishEnv } from './market/rate-publish.ts';
 
 const SENDER = readFileSync('src/lib/market/rate-publish.ts', 'utf8');
 const PLAN = readFileSync('functions/api/pricing/push-plan.ts', 'utf8');
@@ -28,12 +29,13 @@ test('the sender uses the credential the project actually holds', () => {
    * must prefer the PAT.
    */
   assert.match(SENDER, /Authorization: `Bearer \$\{hospitableToken\(env\)\}/, 'the sender no longer sends through the token accessor');
-  assert.match(
-    SENDER,
-    /return env\.HOSPITABLE_PAT\?\.trim\(\) \|\| env\.HOSPITABLE_WRITE_TOKEN\?\.trim\(\)/,
-    'the accessor no longer prefers the PAT',
-  );
+  assert.match(SENDER, /HOSPITABLE_PAT/, 'the accessor no longer prefers the PAT');
+  assert.match(SENDER, /name\.trim\(\)/, 'the accessor misses a secret whose name has surrounding space');
   assert.match(SENDER, /const token = hospitableToken\(env\);/, 'the gate does not use the same accessor as the send');
+  assert.equal(hospitableToken({ HOSPITABLE_PAT: ' pat ' }), 'pat');
+  assert.equal(hospitableToken({ ' HOSPITABLE_PAT': 'spaced' } as PublishEnv), 'spaced');
+  assert.equal(hospitableToken({ HOSPITABLE_WRITE_TOKEN: 'older' }), 'older');
+  assert.equal(hospitableToken({}), '');
 });
 
 test('the plan gate accepts the PAT, not only the older name', () => {
@@ -41,12 +43,12 @@ test('the plan gate accepts the PAT, not only the older name', () => {
    * A host reading "no write token" while the PAT is set is the defect. Either name has to count, because the docs and other
    * routes still use the older one.
    */
-  assert.match(PLAN, /hasToken: Boolean\(env\.HOSPITABLE_PAT\?\.trim\(\) \|\| env\.HOSPITABLE_WRITE_TOKEN\?\.trim\(\)\)/, 'the plan gate does not accept the PAT');
+  assert.match(PLAN, /hasToken: hospitableToken\(env\)\.length > 0/, 'the plan gate does not accept the PAT');
 });
 
 test('the shadow clock reports the same thing', () => {
   // `hasWriteToken` is shown beside the seven-day clock. Reporting only the older name made it read as unconfigured.
-  assert.match(SHADOW, /hasWriteToken: Boolean\(env\.HOSPITABLE_PAT\?\.trim\(\) \|\| env\.HOSPITABLE_WRITE_TOKEN\?\.trim\(\)\)/, 'the shadow clock does not accept the PAT');
+  assert.match(SHADOW, /hasWriteToken: hospitableToken\(env\)\.length > 0/, 'the shadow clock does not accept the PAT');
 });
 
 test('no route decides "is there a token" from one name alone', () => {

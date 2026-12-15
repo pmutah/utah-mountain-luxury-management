@@ -2,6 +2,7 @@
  * Deep health. Names which bindings exist. Never includes a secret value.
  */
 
+import { hospitableToken } from '../../../src/lib/market/rate-publish';
 import { dbTables } from './market-db';
 
 export type HealthEnv = {
@@ -42,7 +43,7 @@ export async function deepHealth(env: HealthEnv): Promise<Record<string, unknown
     r2: Boolean(env.PHOTOS),
     keys: {
       airroi: present(env.AIRROI_API_KEY),
-      hospitable: present(env.HOSPITABLE_PAT) || present(env.HOSPITABLE_WRITE_TOKEN),
+      hospitable: present(hospitableToken(env)),
       stripeTest: stripe.startsWith('sk_test_'),
       stripeLiveRefused: stripe.startsWith('sk_live_'),
       seam: present(env.SEAM_API_KEY),

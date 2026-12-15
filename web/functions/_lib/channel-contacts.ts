@@ -1,4 +1,5 @@
 import { parseChannelGuests, contactPatches, type ChannelGuest, type StayContact } from '../../src/lib/channel-contacts';
+import { hospitableToken } from '../../src/lib/market/rate-publish';
 import { hospitableContactPropertyIds, hospitablePropertyIdsForHouse } from '../../src/lib/market/hospitable-properties';
 import type { SettingsEnv } from './kv';
 import { findReservationAnyStatus, getAllReservations, updateReservations } from './reservations-store';
@@ -20,7 +21,7 @@ export type ContactImportResult = {
 };
 
 function tokenOf(env: ContactImportEnv): string {
-  return env.HOSPITABLE_PAT?.trim() || env.HOSPITABLE_WRITE_TOKEN?.trim() || '';
+  return hospitableToken(env);
 }
 
 function dayOffset(days: number): string {

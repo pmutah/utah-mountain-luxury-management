@@ -42,7 +42,22 @@ export type PublishEnv = {
 
 /** The credential the request actually carries. One answer, used by the gate and by the sender. */
 export function hospitableToken(env: PublishEnv): string {
-  return env.HOSPITABLE_PAT?.trim() || env.HOSPITABLE_WRITE_TOKEN?.trim() || '';
+  const record = env as Record<string, unknown>;
+  for (const name of ['HOSPITABLE_PAT', 'HOSPITABLE_WRITE_TOKEN']) {
+    const value = record[name];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  /*
+   * The production secret was saved as ` HOSPITABLE_PAT`, with a leading space. `env.HOSPITABLE_PAT` is
+   * then empty while the Pages project still lists the credential. Match the name after trim.
+   */
+  for (const [name, value] of Object.entries(record)) {
+    const key = name.trim();
+    if ((key === 'HOSPITABLE_PAT' || key === 'HOSPITABLE_WRITE_TOKEN') && typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+  }
+  return '';
 }
 
 export type PublishSwitch = {

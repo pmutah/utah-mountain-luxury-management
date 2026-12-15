@@ -6,6 +6,7 @@
  * `financials.host.revenue`. It does not replace a verified channel payout.
  */
 import { houseForHospitableProperty, hospitableContactPropertyIds } from '../../src/lib/market/hospitable-properties';
+import { hospitableToken } from '../../src/lib/market/rate-publish';
 import {
   HOSPITABLE_MONEY_FIELD,
   HOSPITABLE_MONEY_INCLUDE,
@@ -64,7 +65,7 @@ function emptySnapshot(error?: string): HospitablePayoutSnapshot {
 }
 
 function tokenOf(env: HospitablePayoutEnv): string {
-  return env.HOSPITABLE_PAT?.trim() || env.HOSPITABLE_WRITE_TOKEN?.trim() || '';
+  return hospitableToken(env);
 }
 
 function houseOf(uuid: string, extra: ReadonlyMap<string, HospitableMoneyHouse>): HospitableMoneyHouse | null {

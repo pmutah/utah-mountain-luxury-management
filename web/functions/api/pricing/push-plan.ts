@@ -4,6 +4,7 @@ import { unexpectedResponse } from '../../_lib/read-guard';
 import { buildMarketBoard } from '../../../src/lib/market/board';
 import { runShadow, portfolioDigest } from '../../../src/lib/market/shadow';
 import { planClimb, planLines, planProvenance, pushPayload, pushPlanAll, pushSendState, pushSummaryLine, type PushGate } from '../../../src/lib/market/push';
+import { hospitableToken } from '../../../src/lib/market/rate-publish';
 import { daySawRealComps, shadowClockFromSaved, mergeSavedShadowDay, type SavedShadowDay } from '../../../src/lib/market/shadow-log';
 import { getAllReservations } from '../../_lib/reservations-store';
 import { loadCalendarBlocks } from '../../_lib/calendar-store';
@@ -223,7 +224,7 @@ async function buildPlanResponse(request: Request, env: Env): Promise<Response> 
      * The PAT is the real credential: it is what `/api/pricing/publish-rates` sends. The older name is kept because other routes
      * and the docs still use it, and a deployment with only that set should not read as "no token".
      */
-    hasToken: Boolean(env.HOSPITABLE_PAT?.trim() || env.HOSPITABLE_WRITE_TOKEN?.trim()),
+    hasToken: hospitableToken(env).length > 0,
     /*
      * Paused if **any** house is paused. `pushPlanAll` is called per house below and each run already carries its own
      * paused flag from `runShadow`, so this is the overall gate: a host who paused one house should not read a plan whose

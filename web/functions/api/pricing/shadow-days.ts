@@ -9,6 +9,7 @@ import {
   type SavedShadowDay,
 } from '../../../src/lib/market/shadow-log';
 import { denverToday } from '../../../src/lib/market/dates';
+import { hospitableToken } from '../../../src/lib/market/rate-publish';
 import { audit, auditActorFor } from '../../_lib/platform/audit-store';
 import type { SettingsEnv } from '../../_lib/kv';
 
@@ -54,7 +55,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
        * Either name counts — the sender uses `HOSPITABLE_PAT`, and this reported only the older name. A host reading "no write
        * token" while the PAT was configured would go looking for a secret that already existed.
        */
-      hasWriteToken: Boolean(env.HOSPITABLE_PAT?.trim() || env.HOSPITABLE_WRITE_TOKEN?.trim()),
+      hasWriteToken: hospitableToken(env).length > 0,
       days: saved.map((day) => ({ date: day.date })),
       storageReads: 'ok',
     },
