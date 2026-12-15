@@ -71,7 +71,13 @@ test('the only Hospitable writer is the publish route, and it is behind the swit
   assert.deepEqual(template?.actions.map(action => action.method), ['GET', 'GET']);
   const metadata = readFileSync('src/lib/connector-types.ts', 'utf8');
   assert.doesNotMatch(metadata, /\bfetch\s*\(/, 'connector templates must not make requests');
-  const priceWriters = writers.filter((file) => file !== 'functions/_lib/channel-contacts.ts' && file !== 'src/lib/connector-types.ts');
+  const readers = new Set([
+    'functions/_lib/channel-contacts.ts',
+    'functions/_lib/hospitable-payout-sync.ts',
+    'src/lib/connector-types.ts',
+    'src/lib/hospitable-financials.ts',
+  ]);
+  const priceWriters = writers.filter((file) => !readers.has(file));
   assert.deepEqual(
     priceWriters,
     ['src/lib/market/rate-publish.ts'],
@@ -80,6 +86,11 @@ test('the only Hospitable writer is the publish route, and it is behind the swit
   const reader = readFileSync('functions/_lib/channel-contacts.ts', 'utf8');
   assert.match(reader, /method:\s*'GET'/, 'the contact import must only read reservations');
   assert.equal(/method:\s*'(POST|PUT|PATCH|DELETE)'/.test(reader), false, 'the contact import writes to Hospitable');
+  const payouts = readFileSync('functions/_lib/hospitable-payout-sync.ts', 'utf8');
+  assert.match(payouts, /method:\s*'GET'/, 'the payout pull must read reservations');
+  assert.equal(/method:\s*'(POST|PUT|PATCH|DELETE)'/.test(payouts), false, 'the payout pull writes to Hospitable');
+  const money = readFileSync('src/lib/hospitable-financials.ts', 'utf8');
+  assert.doesNotMatch(money, /\bfetch\s*\(/, 'the payout math must not call Hospitable');
 
   const sender = readFileSync('src/lib/market/rate-publish.ts', 'utf8');
   assert.match(sender, /publishSwitch\(env\)/, 'the sender does not consult the switch');
