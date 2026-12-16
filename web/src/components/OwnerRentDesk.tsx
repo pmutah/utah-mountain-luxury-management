@@ -6,16 +6,27 @@ import {
   RANCH_HOSPITABLE_NOTE,
   formatHostCents,
   ownerRentMonth,
+  type HospitableMoneyHouse,
   type HospitablePayoutSnapshot,
+  type OwnerHouseRent,
+  type OwnerRentExpense,
 } from '../lib/hospitable-financials';
 
 export type OwnerRentDeskProps = {
   month: string;
   hideLindon?: boolean;
+  expenses?: readonly OwnerRentExpense[];
+  onOpenHouse?: (house: HospitableMoneyHouse) => void;
   onSynced?: () => void;
 };
 
-export function OwnerRentDesk({ month, hideLindon = false, onSynced }: OwnerRentDeskProps) {
+export function OwnerRentDesk({
+  month,
+  hideLindon = false,
+  expenses = [],
+  onOpenHouse,
+  onSynced,
+}: OwnerRentDeskProps) {
   const [snapshot, setSnapshot] = useState<HospitablePayoutSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -49,8 +60,8 @@ export function OwnerRentDesk({ month, hideLindon = false, onSynced }: OwnerRent
   }
 
   const stays = snapshot?.stays ?? [];
-  const monthRent = ownerRentMonth(stays, month, hideLindon);
-  const yearRent = ownerRentMonth(stays, String(snapshot?.year ?? 2026), hideLindon);
+  const monthRent = ownerRentMonth(stays, month, hideLindon, expenses);
+  const yearRent = ownerRentMonth(stays, String(snapshot?.year ?? 2026), hideLindon, expenses);
   const pulled = Boolean(snapshot?.syncedAt);
 
   return (
@@ -81,18 +92,30 @@ export function OwnerRentDesk({ month, hideLindon = false, onSynced }: OwnerRent
 
       <div className="mt-5 grid gap-3 md:grid-cols-3">
         {monthRent.houses.map((house) => (
-          <article key={house.house} className="rounded-2xl border border-[var(--uml-line)] bg-[var(--uml-surface-2)] px-4 py-3" data-bot={`owner-rent-${house.house}`}>
+          <a
+            key={house.house}
+            href={`#/${house.house}`}
+            className="block rounded-2xl border border-[var(--uml-line)] bg-[var(--uml-surface-2)] px-4 py-3 text-left"
+            data-bot={`owner-rent-${house.house}`}
+            aria-label={`Open ${house.name} rent breakdown`}
+            onClick={(event) => {
+              if (!onOpenHouse) return;
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              onOpenHouse(house.house);
+            }}
+          >
             <p className="text-[10px] uppercase tracking-[0.14em] text-[var(--uml-muted)]">{house.name}</p>
-            <p className="font-display uml-num mt-1 text-3xl text-[var(--uml-gold)]">{formatHostCents(house.grossCents)}</p>
-            <p className="mt-1 text-xs text-[var(--uml-muted)]">
-              {house.house === 'lindon'
-                ? `Full amount ${formatHostCents(house.brandonCents)}. No split.`
-                : `After the fee and 50/50: Brandon ${formatHostCents(house.brandonCents)}, Todd ${formatHostCents(house.toddCents)}.`}
+            <p className="mt-2 text-[10px] uppercase tracking-[0.14em] text-[var(--uml-muted)]">Net</p>
+            <p className="font-display uml-num mt-1 text-3xl text-[var(--uml-gold)]" data-bot={`owner-rent-${house.house}-net`}>
+              {formatHostCents(house.netCents)}
             </p>
+            <p className="mt-1 text-xs text-[var(--uml-muted)]">{tileNote(house)}</p>
             {house.house === 'ranch' && snapshot?.ranchInHospitable === false ? (
               <p className="mt-2 text-xs text-[var(--uml-muted)]">{snapshot.ranchNote || RANCH_HOSPITABLE_NOTE}</p>
             ) : null}
-          </article>
+            <p className="mt-2 text-[10px] uppercase tracking-[0.14em] text-[var(--uml-gold)]">Open house</p>
+          </a>
         ))}
       </div>
 
@@ -102,11 +125,11 @@ export function OwnerRentDesk({ month, hideLindon = false, onSynced }: OwnerRent
           <dd className="uml-num mt-1 text-[var(--uml-ink)]">{formatHostCents(yearRent.grossCents)}</dd>
         </div>
         <div>
-          <dt className="text-xs uppercase tracking-[0.14em] text-[var(--uml-muted)]">Brandon</dt>
+          <dt className="text-xs uppercase tracking-[0.14em] text-[var(--uml-muted)]">Brandon after costs</dt>
           <dd className="uml-num mt-1 text-[var(--uml-ink)]">{formatHostCents(yearRent.brandonCents)}</dd>
         </div>
         <div>
-          <dt className="text-xs uppercase tracking-[0.14em] text-[var(--uml-muted)]">Todd</dt>
+          <dt className="text-xs uppercase tracking-[0.14em] text-[var(--uml-muted)]">Todd after costs</dt>
           <dd className="uml-num mt-1 text-[var(--uml-ink)]">{formatHostCents(yearRent.toddCents)}</dd>
         </div>
       </dl>
@@ -118,4 +141,12 @@ export function OwnerRentDesk({ month, hideLindon = false, onSynced }: OwnerRent
       ) : null}
     </section>
   );
+}
+
+function tileNote(house: OwnerHouseRent): string {
+  const costs = `Mortgage ${formatHostCents(house.mortgageCents)}. Utilities ${formatHostCents(house.utilitiesCents)}. Maintenance ${formatHostCents(house.maintenanceCents)}. Gross ${formatHostCents(house.grossCents)}.`;
+  if (house.house === 'lindon') {
+    return `No management fee. ${costs} Brandon ${formatHostCents(house.brandonCents)}.`;
+  }
+  return `After the management fee. ${costs} Brandon ${formatHostCents(house.brandonCents)}, Todd ${formatHostCents(house.toddCents)}.`;
 }

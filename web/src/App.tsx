@@ -417,7 +417,13 @@ function Dashboard() {
                 (activeTab === 'river' && riverView === 'rental')) && <BooksUnread />}
             {activeTab === 'portfolio' && booksPaused && <HomePausedDesk />}
             {activeTab === 'portfolio' && !booksPaused && (
-              <OwnerRentDesk month={currentMonth} hideLindon={hideLindon} onSynced={() => void load()} />
+              <OwnerRentDesk
+                month={currentMonth}
+                hideLindon={hideLindon}
+                expenses={data.expenses}
+                onOpenHouse={(id) => go(id)}
+                onSynced={() => void load()}
+              />
             )}
             {activeTab === 'portfolio' && !booksPaused && (
               <PortfolioOverview

@@ -1847,7 +1847,7 @@ export const PROPERTIES: Record<string, Property> = {
     address: 'Vivian Park, Provo Canyon, Utah 84604',
     cleaningFee: 600,
     accentColor: 'bg-cyan-500',
-    mortgage: 0,
+    mortgage: 8800,
     status: 'active',
   },
   construction: {
@@ -1863,7 +1863,7 @@ export const PROPERTIES: Record<string, Property> = {
 
 export const RANCH_MORTGAGE = 3133.36;
 export const LINDON_MORTGAGE = 1265.14;
-export const RIVER_MORTGAGE = 0;
+export const RIVER_MORTGAGE = 8800;
 
 export function formatCurrency(val: number) {
   return new Intl.NumberFormat('en-US', {

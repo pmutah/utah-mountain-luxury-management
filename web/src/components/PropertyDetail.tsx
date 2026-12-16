@@ -27,6 +27,7 @@ import { SeasonRing } from './SeasonRing';
 import { propertyHealth } from '../lib/luxury';
 import { useHealthSignals } from '../hooks/useHealthSignals';
 import { ExpenseAnomalyRadar } from './ExpenseAnomalyRadar';
+import { HouseRentBreakdown } from './HouseRentBreakdown';
 
 type TabId = RentalPropertyId;
 
@@ -118,6 +119,14 @@ export function PropertyDetail({
             Stephanie and Todd, after a {MANAGEMENT_FEE_LABEL} management fee. Build bills live on the Build costs chip.
           </p>
         )}
+
+      <HouseRentBreakdown
+        house={tab}
+        month={data.month}
+        expenses={data.expenses}
+        reservations={data.reservations}
+        extraCleaningFees={extraCleaningFees}
+      />
 
       <MoneyWaterfall data={data} only={tab} />
       <SeasonRing
