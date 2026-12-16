@@ -53,6 +53,12 @@ export const HOUSE_MONTHLY_MORTGAGE_CENTS = {
 } as const satisfies Record<HospitableMoneyHouse, number>;
 
 /**
+ * First month River's standing $8,800 mortgage is charged.
+ * January through November 2026 are $0. December 2026 and every later month include it.
+ */
+export const RIVER_MORTGAGE_START_MONTH = '2026-12';
+
+/**
  * Standing River House costs for one month.
  * Mortgage, internet, and Rocky Mountain Power. Maintenance is not standing:
  * it comes off only when a maintenance expense is stored. Ranch and Lindon
@@ -457,6 +463,11 @@ function monthsInWindow(month: string): string[] {
   return [month];
 }
 
+function standingMortgageCents(house: HospitableMoneyHouse, month: string): number {
+  if (house === 'river' && month < RIVER_MORTGAGE_START_MONTH) return 0;
+  return HOUSE_MONTHLY_MORTGAGE_CENTS[house];
+}
+
 function riverUtilityGap(labels: readonly string[]): number {
   if (labels.some((label) => /utilit/i.test(label))) return 0;
   return RIVER_STANDING_UTILITIES.reduce((sum, row) => {
@@ -467,7 +478,8 @@ function riverUtilityGap(labels: readonly string[]): number {
 /**
  * Mortgage, utilities, and maintenance for one house and one rent window.
  *
- * The mortgage is the standing monthly mortgage. A stored mortgage row is not added on top of it.
+ * The mortgage is the standing monthly mortgage. River's starts in December 2026.
+ * A stored mortgage row is not added on top of it.
  * Utilities are the bills stored for each month in the window. River also keeps internet and
  * Rocky Mountain Power when no bill already covers that line. Maintenance is only what is stored.
  */
@@ -480,7 +492,7 @@ export function ownerRentCarryCosts(
   let utilitiesCents = 0;
   let maintenanceCents = 0;
   for (const one of monthsInWindow(month)) {
-    mortgageCents += HOUSE_MONTHLY_MORTGAGE_CENTS[house];
+    mortgageCents += standingMortgageCents(house, one);
     let utilities = 0;
     let maintenance = 0;
     const utilityLabels: string[] = [];

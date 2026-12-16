@@ -10,6 +10,7 @@ import {
   HOUSE_MONTHLY_MORTGAGE_CENTS,
   ownerRentHouseDetail,
   ownerRentMonth,
+  RIVER_MORTGAGE_START_MONTH,
   parseHospitableReservation,
   recognizedHostRentDollars,
   RIVER_MONTHLY_HARD_COST_CENTS,
@@ -120,10 +121,12 @@ test('the fee comes off first, then mortgage, utilities, and maintenance', () =>
 
   const empty = ownerRentMonth([], '2026-08');
   const quiet = empty.houses.find((house) => house.house === 'river');
+  const riverUtilities = RIVER_MONTHLY_HARD_COST_CENTS - HOUSE_MONTHLY_MORTGAGE_CENTS.river;
   assert.equal(quiet?.grossCents, 0);
   assert.equal(quiet?.feeCents, 0);
-  assert.equal(quiet?.hardCostCents, RIVER_MONTHLY_HARD_COST_CENTS);
-  assert.equal(quiet?.netCents, -RIVER_MONTHLY_HARD_COST_CENTS);
+  assert.equal(quiet?.mortgageCents, 0);
+  assert.equal(quiet?.hardCostCents, riverUtilities);
+  assert.equal(quiet?.netCents, -riverUtilities);
   assert.match(empty.label, /Mortgage, utilities, and maintenance come off after that fee/);
   assert.match(empty.label, /River House \$8,800\.00/);
   assert.match(empty.label, /Internet \$65\.00/);
@@ -133,8 +136,18 @@ test('the fee comes off first, then mortgage, utilities, and maintenance', () =>
   assert.equal(empty.houses.find((house) => house.house === 'lindon')?.netCents, -HOUSE_MONTHLY_MORTGAGE_CENTS.lindon);
 
   const year = ownerRentMonth([], '2026');
-  assert.equal(year.houses.find((house) => house.house === 'river')?.hardCostCents, RIVER_MONTHLY_HARD_COST_CENTS * 12);
+  const riverYear = year.houses.find((house) => house.house === 'river');
+  assert.equal(RIVER_MORTGAGE_START_MONTH, '2026-12');
+  assert.equal(riverYear?.mortgageCents, HOUSE_MONTHLY_MORTGAGE_CENTS.river);
+  assert.equal(riverYear?.utilitiesCents, riverUtilities * 12);
+  assert.equal(riverYear?.hardCostCents, HOUSE_MONTHLY_MORTGAGE_CENTS.river + riverUtilities * 12);
   assert.equal(year.houses.find((house) => house.house === 'ranch')?.mortgageCents, HOUSE_MONTHLY_MORTGAGE_CENTS.ranch * 12);
+
+  const november = ownerRentMonth([], '2026-11').houses.find((house) => house.house === 'river');
+  assert.equal(november?.mortgageCents, 0);
+  assert.equal(november?.utilitiesCents, riverUtilities);
+  const nextYear = ownerRentMonth([], '2027').houses.find((house) => house.house === 'river');
+  assert.equal(nextYear?.mortgageCents, HOUSE_MONTHLY_MORTGAGE_CENTS.river * 12);
 });
 
 test('standing mortgages match the house records', () => {
