@@ -32,6 +32,8 @@ export function Header({
   onMonthChange,
   onQuickCapture,
   hideLindon = false,
+  loadedAt = null,
+  onRefresh,
 }: {
   month: string;
   activeTab?: DashboardTab;
@@ -41,6 +43,8 @@ export function Header({
   onQuickCapture?: () => void;
   /** An owner session does not get the Lindon link. */
   hideLindon?: boolean;
+  loadedAt?: Date | null;
+  onRefresh?: () => void;
 }) {
   const [askOpen, setAskOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -173,6 +177,21 @@ export function Header({
           >
             ›
           </button>
+          {loadedAt ? (
+            <p className="text-[10px] uppercase tracking-[0.14em] text-[var(--uml-muted)]" data-bot="data-as-of">
+              Data as of {loadedAt.toLocaleTimeString()}
+            </p>
+          ) : null}
+          {onRefresh ? (
+            <button
+              type="button"
+              data-bot="dashboard-refresh"
+              className="uml-kicker px-3 py-2 rounded-full border border-[var(--uml-line)] hover:border-[var(--uml-gold)] hover:text-[var(--uml-gold)]"
+              onClick={onRefresh}
+            >
+              Refresh
+            </button>
+          ) : null}
           <div className="relative" ref={shareRef}>
             <button
               type="button"

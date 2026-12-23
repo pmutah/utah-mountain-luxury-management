@@ -24,10 +24,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // `credentials` is a browser fetch option. Typed here as a plain record so this module also
   // compiles in the server graph, where Workers' RequestInit does not carry that field.
   const browserInit = { credentials: 'include' } as Record<string, unknown>;
+  const method = String(init?.method ?? 'GET').toUpperCase();
   const res = await fetch(`${API_URL}${path}`, {
     ...(browserInit as RequestInit),
     ...init,
     headers,
+    // A GET body is live books. Browser HTTP cache must not hand back a stale JSON figure.
+    ...(method === 'GET' ? ({ cache: 'no-store' } as Record<string, unknown>) : {}),
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
@@ -1003,10 +1006,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  getReservations: (params?: { propertyId?: string; when?: string }) => {
+  getReservations: (params?: { propertyId?: string; when?: string; status?: string }) => {
     const q = new URLSearchParams();
     if (params?.propertyId) q.set('propertyId', params.propertyId);
     if (params?.when) q.set('when', params.when);
+    if (params?.status) q.set('status', params.status);
     const qs = q.toString();
     return request<{ reservations: Reservation[] }>(
       `/api/reservations${qs ? `?${qs}` : ''}`,

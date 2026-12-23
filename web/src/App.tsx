@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+﻿import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { api, type HistoryData, type PortfolioData } from './lib/api';
 import {
   parseDashboardHash,
@@ -137,6 +137,9 @@ function Dashboard() {
   const [history, setHistory] = useState<HistoryData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [loadedAt, setLoadedAt] = useState<Date | null>(null);
+  const loadedAtRef = useRef<Date | null>(null);
+  const refreshInFlight = useRef(false);
   const [extraCleaningFees, setExtraCleaningFees] = useState<Record<string, number>>({});
   const booksPaused = data?.storageReads === 'paused' || history?.storageReads === 'paused';
   const { toasts, show: showToast } = useToast();
@@ -145,9 +148,14 @@ function Dashboard() {
   const [collapsed, setCollapsed] = useState(() => window.localStorage.getItem('uml-sidebar') === 'rail');
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
+    const silent = Boolean(opts?.silent);
+    if (silent && refreshInFlight.current) return;
+    refreshInFlight.current = true;
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const [portfolio, hist] = await Promise.all([
         api.getPortfolio(currentMonth),
@@ -156,15 +164,44 @@ function Dashboard() {
       setData(portfolio);
       setHistory(hist);
       setExtraCleaningFees(portfolio.extraCleaningFees);
+      const at = new Date();
+      loadedAtRef.current = at;
+      setLoadedAt(at);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load portfolio');
+      if (!silent) setError(e instanceof Error ? e.message : 'Failed to load portfolio');
     } finally {
-      setLoading(false);
+      refreshInFlight.current = false;
+      if (!silent) setLoading(false);
     }
   }, [currentMonth]);
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  /*
+   * An open dashboard used to keep the figures from first paint. A cancelled stay could already be
+   * gone from the books while the phone home-screen app still showed the old month. Refetch when the
+   * page comes back after a minute, and every five minutes while it stays visible.
+   */
+  useEffect(() => {
+    const refreshIfStale = () => {
+      if (document.visibilityState !== 'visible') return;
+      const last = loadedAtRef.current;
+      if (last && Date.now() - last.getTime() <= 60_000) return;
+      void load({ silent: true });
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshIfStale();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void load({ silent: true });
+    }, 5 * 60_000);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.clearInterval(timer);
+    };
   }, [load]);
 
   /*
@@ -291,6 +328,8 @@ function Dashboard() {
           onMonthChange={setCurrentMonth}
           onQuickCapture={() => window.dispatchEvent(new CustomEvent('uml:quick-capture'))}
           hideLindon={hideLindon}
+          loadedAt={loadedAt}
+          onRefresh={() => void load()}
         />
 
         {activeTab === 'river' && (
@@ -423,6 +462,7 @@ function Dashboard() {
                 expenses={data.expenses}
                 onOpenHouse={(id) => go(id)}
                 onSynced={() => void load()}
+                refreshAt={loadedAt?.getTime()}
               />
             )}
             {activeTab === 'portfolio' && !booksPaused && (

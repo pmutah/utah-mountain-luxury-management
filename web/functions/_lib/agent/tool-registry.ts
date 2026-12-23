@@ -54,7 +54,7 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
   {
     name: 'manage_reservations',
     description:
-      'List, get, create, update status, or block dates for reservations. A create is refused when those nights are already on that house\'s calendar or blocked, and nothing is written.',
+      'List, get, create, update status, or block dates for reservations. A create is refused when those nights are already on that house\'s calendar or blocked, and nothing is written. get finds a stay whatever its status, including cancelled. list with status cancelled returns the cancelled audit list.',
     parameters: {
       type: 'object',
       properties: {

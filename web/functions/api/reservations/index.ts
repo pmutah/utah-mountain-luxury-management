@@ -26,10 +26,11 @@ export const onRequestGet: PagesFunction<AgentEnv> = async ({ request, env }) =>
   const url = new URL(request.url);
   const propertyId = url.searchParams.get('propertyId') as 'ranch' | 'lindon' | 'river' | null;
   const when = url.searchParams.get('when') as 'upcoming' | 'current' | 'past' | null;
+  const wantCancelled = url.searchParams.get('status') === 'cancelled';
 
   let list;
   try {
-    list = await getAllReservations(env);
+    list = await getAllReservations(env, wantCancelled ? { reconciliation: true } : {});
   } catch (err) {
     if (storageReadPaused(err)) {
       return corsJson(
@@ -46,7 +47,15 @@ export const onRequestGet: PagesFunction<AgentEnv> = async ({ request, env }) =>
     const message = err instanceof Error ? err.message : 'Bookings failed';
     return corsJson(request, { error: message }, 500, NO_STORE);
   }
-  if (propertyId || when) {
+  if (wantCancelled) {
+    /*
+     * The default book drops cancelled rows so calendars and turnovers never treat them as stays.
+     * An audit list is the one read that needs those rows back, including a stay that earned nothing.
+     * `filterReservations` also drops cancelled rows, so house and date filters are applied here by hand.
+     */
+    list = list.filter((row) => row.status === 'cancelled');
+    if (propertyId) list = list.filter((row) => row.propertyId === propertyId);
+  } else if (propertyId || when) {
     list = filterReservations(list, {
       propertyId: propertyId ?? undefined,
       when: when ?? undefined,

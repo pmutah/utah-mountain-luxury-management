@@ -18,6 +18,8 @@ export type OwnerRentDeskProps = {
   expenses?: readonly OwnerRentExpense[];
   onOpenHouse?: (house: HospitableMoneyHouse) => void;
   onSynced?: () => void;
+  /** Bumps when the dashboard reloads, so this month's rent does not stay on first-paint figures. */
+  refreshAt?: number;
 };
 
 export function OwnerRentDesk({
@@ -26,6 +28,7 @@ export function OwnerRentDesk({
   expenses = [],
   onOpenHouse,
   onSynced,
+  refreshAt,
 }: OwnerRentDeskProps) {
   const [snapshot, setSnapshot] = useState<HospitablePayoutSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,7 +45,7 @@ export function OwnerRentDesk({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshAt]);
 
   async function syncYear() {
     setBusy(true);

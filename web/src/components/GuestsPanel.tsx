@@ -12,6 +12,7 @@ import { GuestDossierPage } from './GuestDossierPage';
 import { GuestAppEditor } from './GuestAppEditor';
 import { GuestTimeline } from './GuestTimeline';
 import { GuestLinkBackfill } from './GuestLinkBackfill';
+import { CancelledStays } from './CancelledStays';
 import { RequestInbox } from './RequestInbox';
 import { ArrivalReadiness } from './ArrivalReadiness';
 import { StayRequestDesk } from './StayRequestDesk';
@@ -354,6 +355,7 @@ export function GuestsPanel({
         </p>
       </section>
       <GuestLinkBackfill />
+      <CancelledStays />
       {viewer.role === 'admin' && !viewer.readOnly && (
         <ChannelPayoutImport onApplied={async () => {
           await Promise.all([load(), onPayoutsChanged?.()]);

@@ -33,6 +33,8 @@ const SCRIPT_CHECKS: Check[] = [
   { fix: 'The split mode is switchable', text: 'Suggest only' },
   { fix: 'The part calendar lists all three parts', text: 'Garage Suite, Recreation Wing, Main Lodge' },
   { fix: 'One door code opens every part', text: 'One door code covers the whole building' },
+  { fix: 'The dashboard stamps when the books were last read', text: 'Data as of' },
+  { fix: 'Cancelled stays stay reviewable after they leave the calendar', text: 'cancelled-stays' },
 ];
 
 async function get(path: string): Promise<string> {

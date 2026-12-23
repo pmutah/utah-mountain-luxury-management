@@ -13,6 +13,7 @@ import { loadComps, opportunities, pickTop } from '../../../src/lib/platform/mar
 import {
   getAllReservations,
   filterReservations,
+  findReservationAnyStatus,
   createReservation,
   updateReservationStatus,
 } from '../reservations-store';
@@ -511,6 +512,14 @@ async function handleReservations(
   const all = await getAllReservations(env);
 
   if (action === 'list') {
+    if (args.status === 'cancelled') {
+      const cancelled = (await getAllReservations(env, { reconciliation: true })).filter((row) => {
+        if (row.status !== 'cancelled') return false;
+        if (args.propertyId && row.propertyId !== args.propertyId) return false;
+        return true;
+      });
+      return { reservations: cancelled, count: cancelled.length };
+    }
     const list = filterReservations(all, {
       propertyId: args.propertyId as PropertyId | undefined,
       when: args.when as 'upcoming' | 'current' | 'past' | 'checkout_today' | undefined,
@@ -520,8 +529,9 @@ async function handleReservations(
 
   if (action === 'get') {
     const id = String(args.id ?? '');
-    const r = all.find((x) => x.id === id);
-    return r ? { reservation: r } : { error: 'Not found' };
+    const r = await findReservationAnyStatus(env, id);
+    if (!r) return { error: 'Not found' };
+    return { reservation: r.status === 'cancelled' ? r : receivedPayoutView(r) };
   }
 
   if (action === 'create') {
