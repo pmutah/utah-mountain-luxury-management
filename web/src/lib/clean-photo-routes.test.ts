@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { RESERVATIONS } from '../../functions/_lib/data.ts';
 
 type Store = Map<string, string>;
 
@@ -31,6 +32,16 @@ function futureCheckout(daysAhead: number) {
   const day = new Date(`${today}T00:00:00Z`);
   day.setUTCDate(day.getUTCDate() + daysAhead);
   return { today, checkout: day.toISOString().slice(0, 10) };
+}
+
+/** A day inside the 14-day turnover window that this house does not already check out on. */
+function futureCheckoutClearOf(house: string, minDays = 3) {
+  for (let daysAhead = minDays; daysAhead <= 13; daysAhead += 1) {
+    const next = futureCheckout(daysAhead);
+    const clash = RESERVATIONS.some((stay) => stay.propertyId === house && stay.checkOut === next.checkout);
+    if (!clash) return next;
+  }
+  throw new Error(`No free ${house} checkout in the next two weeks`);
 }
 
 async function mint(store: Store) {
@@ -110,7 +121,7 @@ test('the photo list for a turn starts empty and says so', async () => {
 
 test('a turn that is not on the list cannot take a photo', async () => {
   const store: Store = new Map();
-  const { checkout, today } = futureCheckout(3);
+  const { checkout, today } = futureCheckoutClearOf('ranch');
   seedStay(store, 'river', checkout, today);
   const { token } = await mint(store);
   const env = { SETTINGS: fakeKv(store), ...STORAGE_ENV };
