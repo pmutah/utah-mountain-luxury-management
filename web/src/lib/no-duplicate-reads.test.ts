@@ -131,3 +131,22 @@ test('the cache cannot leak between requests', async () => {
   const second: Record<string, unknown> = {};
   assert.equal(await cachedGet(second, async () => stored, 'kv:x'), 'request two');
 });
+
+test('a warm isolate that reuses env does not keep the previous request cache', async () => {
+  const { cachedGet, resetRequestCache } = await import('../../functions/_lib/request-cache.ts');
+  const env: Record<string, unknown> = {};
+  let stored = 'before cancel';
+  assert.equal(await cachedGet(env, async () => stored, 'kv:hospitable-payouts-2026'), 'before cancel');
+  stored = 'after cancel';
+  // Same bindings object, which a warm isolate can hand the next request.
+  assert.equal(await cachedGet(env, async () => stored, 'kv:hospitable-payouts-2026'), 'before cancel');
+  resetRequestCache(env);
+  assert.equal(await cachedGet(env, async () => stored, 'kv:hospitable-payouts-2026'), 'after cancel');
+});
+
+test('the middleware clears the request cache before any route reads', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const middleware = readFileSync(join(process.cwd(), 'functions', '_middleware.ts'), 'utf8');
+  assert.match(middleware, /resetRequestCache\(context\.env\)/);
+});

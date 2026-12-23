@@ -6,9 +6,10 @@
  * KV read limit, and the request fan-out was part of the cost: a single page load spent eight reads
  * for four values.
  *
- * The cache lives on the env object, which Cloudflare creates fresh for each request. That is what
- * makes it safe: it cannot outlive the request, so a value written during the request is never served
- * stale to a later one.
+ * The cache lives on the env object. Cloudflare can reuse that object on a warm isolate, so the
+ * middleware clears the cache at the start of every request. Without that clear, a later request
+ * would keep serving the value this isolate read last time — including a Hospitable payout snapshot
+ * from before a cancellation.
  *
  * Reads only. A `put` clears the matching key, so a save followed by a read in the same request sees
  * the new value rather than the one loaded a moment earlier.
@@ -51,6 +52,18 @@ export async function cachedGet<T>(
 /** A save replaces the cached value, so a read after a write in the same request sees the new one. */
 export function forgetCached(env: unknown, key: string): void {
   box(env)[CACHE]?.delete(key);
+}
+
+/**
+ * Drop every value this isolate remembered on `env`.
+ *
+ * A warm Pages isolate can hand the next request the same bindings object. Leaving the map in place
+ * is how `/api/hospitable/payouts` kept answering with a snapshot from before a stay was cancelled.
+ */
+export function resetRequestCache(env: unknown): void {
+  const holder = box(env);
+  holder[CACHE]?.clear();
+  if (holder[READ_STATS]) holder[READ_STATS] = { reads: 0, hits: 0 };
 }
 
 /**

@@ -4,6 +4,7 @@ import { isMuseAuthorized, isPublicMusePath } from './_lib/muse/auth';
 import { SECURITY_HEADERS } from '../src/lib/platform/back-office';
 import { hospitableRedirect } from '../src/lib/domain-cutover';
 import { staticCacheControl } from './_lib/static-cache';
+import { resetRequestCache } from './_lib/request-cache';
 
 /**
  * An owner portal page. `owner/links` is the host route that mints these, so it must not match: the
@@ -83,6 +84,8 @@ export const onRequest: PagesFunction<{
   MUSE_BOT_SECRET?: string;
   AMANDA_BOT_SECRET?: string;
 }> = async (context) => {
+  // A warm isolate can reuse env. Start every request with an empty read cache.
+  resetRequestCache(context.env);
   const url = new URL(context.request.url);
   const redirectTarget = url.pathname.startsWith('/api/') ? null : hospitableRedirect(url.hostname, url.pathname);
   if (redirectTarget) {
