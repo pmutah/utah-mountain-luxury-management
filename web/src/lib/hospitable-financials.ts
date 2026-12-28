@@ -478,8 +478,8 @@ function riverUtilityGap(labels: readonly string[]): number {
 /**
  * Mortgage, utilities, and maintenance for one house and one rent window.
  *
- * The mortgage is the standing monthly mortgage. River's starts in December 2026.
- * A stored mortgage row is not added on top of it.
+ * The mortgage is the logged Mortgage expense when one is stored for the month.
+ * With none stored, the standing monthly mortgage is used. River's standing mortgage starts in December 2026.
  * Utilities are the bills stored for each month in the window. River also keeps internet and
  * Rocky Mountain Power when no bill already covers that line. Maintenance is only what is stored.
  */
@@ -492,7 +492,13 @@ export function ownerRentCarryCosts(
   let utilitiesCents = 0;
   let maintenanceCents = 0;
   for (const one of monthsInWindow(month)) {
-    mortgageCents += standingMortgageCents(house, one);
+    const loggedMortgage = expenses
+      .filter((expense) => expense.propertyId === house && expense.month === one && classifyExpense(expense.category) === 'mortgage')
+      .reduce((sum, expense) => sum + (dollarsToCents(expense.amount) ?? 0), 0);
+    const hasLoggedMortgage = expenses.some(
+      (expense) => expense.propertyId === house && expense.month === one && classifyExpense(expense.category) === 'mortgage',
+    );
+    mortgageCents += hasLoggedMortgage ? loggedMortgage : standingMortgageCents(house, one);
     let utilities = 0;
     let maintenance = 0;
     const utilityLabels: string[] = [];

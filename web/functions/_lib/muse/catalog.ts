@@ -21,8 +21,8 @@ const DASHBOARD_REQUEST: MuseTool = {
     properties: {
       method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] },
       path: { type: 'string', description: 'Path beginning with /api/, for example /api/portfolio/metrics' },
-      query: { type: 'object', additionalProperties: true, description: 'Query string fields' },
-      body: { type: 'object', additionalProperties: true, description: 'JSON body for write methods' },
+      query: { type: 'object', properties: {}, description: 'Query string fields' },
+      body: { type: 'object', properties: {}, description: 'JSON body for write methods' },
     },
     required: ['method', 'path'],
   },

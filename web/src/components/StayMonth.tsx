@@ -21,6 +21,7 @@ export function RateCardMonth({
   shownMonth,
   onShownMonth,
   sheet = [],
+  hostBases = {},
 }: {
   house: HouseId;
   checkIn: string;
@@ -34,6 +35,7 @@ export function RateCardMonth({
   onShownMonth?: (month: string) => void;
   /** Host-approved guest rates, so a cell agrees with the quote below it. */
   sheet?: readonly QuotedSheetNight[];
+  hostBases?: Readonly<Record<string, number>>;
 }) {
   const today = denverToday();
   const [localMonth, setLocalMonth] = useState(checkIn.slice(0, 7) || today.slice(0, 7));
@@ -43,7 +45,7 @@ export function RateCardMonth({
     else setLocalMonth(next);
   }
   const stay = { checkIn, checkOut };
-  const days = rateCardDays(month, house, today, taken, closed, pace, sheet);
+  const days = rateCardDays(month, house, today, taken, closed, pace, sheet, hostBases);
   const choosingCheckout = Boolean(checkIn) && !checkOut;
   const stop = choosingCheckout ? checkoutStopLine(checkIn, house, taken ?? [], closed ?? []) : null;
   const earliest = today.slice(0, 7);
@@ -143,6 +145,7 @@ export function StayMonth({
   prices = true,
   onPick,
   sheet = [],
+  hostBases = {},
 }: {
   house: HouseId;
   taken: readonly string[];
@@ -155,11 +158,12 @@ export function StayMonth({
   onPick: (stay: StayPick) => void;
   /** Host-approved guest rates, so a cell agrees with the quote below it. */
   sheet?: readonly QuotedSheetNight[];
+  hostBases?: Readonly<Record<string, number>>;
 }) {
   const today = denverToday();
   const [month, setMonth] = useState(checkIn.slice(0, 7) || today.slice(0, 7));
   const stay = { checkIn, checkOut };
-  const days = monthDays(month, house, taken, stay, today, pace, blocked, sheet);
+  const days = monthDays(month, house, taken, stay, today, pace, blocked, sheet, hostBases);
   const choosingCheckout = Boolean(checkIn) && !checkOut;
   const stop = choosingCheckout ? checkoutStopLine(checkIn, house, taken, blocked) : null;
   const earliest = today.slice(0, 7);

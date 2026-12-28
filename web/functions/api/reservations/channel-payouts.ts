@@ -1,4 +1,4 @@
-import { payoutPlatform, postedChannelPayout, receivedPayoutView, usdCents, type PayoutSource } from '../../../src/lib/channel-payout';
+import { usdCents, type PayoutSource } from '../../../src/lib/channel-payout';
 import type { AgentEnv } from '../../_lib/agent/types';
 import { readAirbnbPayoutMail } from '../../_lib/airbnb-payout-mail';
 import { hostDenied, hostOnly } from '../../_lib/auth';
@@ -9,8 +9,9 @@ import { readJsonBody } from '../../_lib/json-body';
 import { readExpectedVersion, versionConflict } from '../../_lib/ledger-db';
 import { audit, auditActorFor } from '../../_lib/platform/audit-store';
 import { withPausedGuard } from '../../_lib/read-guard';
-import { findReservationAnyStatus, getAllReservations, updateReservation } from '../../_lib/reservations-store';
+import { getAllReservations, updateReservation } from '../../_lib/reservations-store';
 import { refuseReadOnly } from '../../_lib/roles';
+import { dollarsToCents, recordVerifiedPayout } from '../../_lib/record-payout';
 
 const PRIVATE = { 'Cache-Control': 'no-store' };
 const WRITE_BATCH = 8;
@@ -26,41 +27,32 @@ export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env }) =
   const today = new Date().toISOString().slice(0, 10);
 
   if (mode === 'verify') {
-    const cents = typeof amountUsd === 'string' ? usdCents(amountUsd) : undefined;
+    const cents = typeof amountUsd === 'string'
+      ? usdCents(amountUsd)
+      : typeof parsed.body.amount === 'number'
+        ? dollarsToCents(parsed.body.amount)
+        : undefined;
     const expected = readExpectedVersion(request, parsed.body);
     if (typeof reservationId !== 'string' || !reservationId.trim() || cents === undefined || expected === 'invalid') {
       return reply({ error: 'Choose a booking and enter its final USD payout from the platform.' }, 400);
     }
     return withPausedGuard(request, async () => {
-      const stay = await findReservationAnyStatus(env, reservationId);
-      const platform = payoutPlatform(stay?.source);
-      if (!stay || !platform || stay.status === 'blocked') {
-        return reply({ error: 'This Airbnb or Vrbo booking is not available.' }, 404);
-      }
-      const code = stay.confirmationCode?.trim().toUpperCase();
-      if (!code) return reply({ error: 'Add the platform confirmation code to this booking first.' }, 400);
-      if (expected !== undefined && expected !== stay.version) {
-        return reply({ error: 'The booking changed. Reload it before recording a payout.' }, 409);
-      }
-      const previous = postedChannelPayout(stay);
-      if (previous?.amountCents === cents) return reply({ ok: true, stay: receivedPayoutView(stay) });
-      if (previous?.entries?.length) {
-        return reply({ error: 'This booking has posted transactions. Import the correcting transaction so the payment history is kept.' }, 409);
-      }
-      try {
-        const updated = await updateReservation(env, stay.id, channelPayoutPatch(stay, {
-          platform, confirmationCode: code, currency: 'USD', amountCents: cents, source: 'host-verified', verifiedOn: today,
-        }), stay.version);
-        if (!updated) return reply({ error: 'The booking is no longer available.' }, 404);
+      const saved = await recordVerifiedPayout(env, {
+        reservationId,
+        amountCents: cents,
+        platform: typeof parsed.body.platform === 'string' ? parsed.body.platform : undefined,
+        reference: typeof parsed.body.reference === 'string' ? parsed.body.reference : undefined,
+        expectedVersion: expected,
+        today,
+      });
+      if (!saved.ok) return reply({ error: saved.error }, saved.status);
+      if (!saved.unchanged) {
         await audit(env, {
-          actor: auditActorFor(request, env), action: 'reservation.payout.verify', target: stay.id,
+          actor: auditActorFor(request, env), action: 'reservation.payout.verify', target: reservationId,
           note: 'Host verified the platform’s final USD payout.',
         });
-        return reply({ ok: true, stay: receivedPayoutView(updated) });
-      } catch (error) {
-        if (versionConflict(error)) return reply({ error: 'The booking changed. Reload it before recording a payout.' }, 409);
-        throw error;
       }
+      return reply({ ok: true, stay: saved.stay });
     }, 'Saved bookings');
   }
 

@@ -19,6 +19,10 @@ export type ChannelPayout = {
   verifiedOn: string;
   source: 'statement' | 'host-verified';
   entries?: PostedPayout[];
+  /** External payout id or host reference, when one was supplied. */
+  reference?: string;
+  /** Instant the host or import recorded the verification. */
+  verifiedAt?: string;
 };
 
 export function payoutPlatform(source: string | undefined): PayoutPlatform | null {

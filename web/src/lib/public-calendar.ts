@@ -25,6 +25,11 @@ export type PublicCalendar = {
    * could not be read, so a stand-in price is never shown as approved.
    */
   approved: Record<HouseId, Array<{ date: string; guest: number }>> | null;
+  /**
+   * Host-net nightly bases set by set_rates. Null when they could not be read.
+   * A guest quote grosses these up the same way the published card does.
+   */
+  hostBases: Record<HouseId, Record<string, number>> | null;
   pace: Record<HouseId, YearPace>;
   turns: PublicTurn[] | null;
   /**
@@ -93,6 +98,7 @@ export function publicCalendarFromLists(
   holds: readonly { propertyId: string; checkIn: string; checkOut: string }[] = [],
   approved: readonly ApprovedRate[] | null = [],
   unitRates: RiverUnitRates | null = null,
+  hostBases: Record<string, Record<string, number>> | null = {},
 ): PublicCalendar {
   const until = /^\d{4}-\d{2}-\d{2}$/.test(asOf) ? addDays(asOf, 540) : '';
   if (!until) {
@@ -104,6 +110,7 @@ export function publicCalendarFromLists(
       closed: null,
       held: null,
       approved: null,
+      hostBases: null,
       pace: UNKNOWN,
       turns: null,
       units: null,
@@ -127,6 +134,7 @@ export function publicCalendarFromLists(
     // A held night is not booked. It is listed apart so the quote can name it and still explain.
     held: occupiedByHouse(heldStays, asOf, until),
     approved: approvedSheet(approved),
+    hostBases: publicHostBases(hostBases),
     pace,
     turns: checkoutTurns(stays, asOf),
     units: publicUnits(unitRates, [...stays, ...closedStays, ...heldStays], asOf, until),
@@ -180,6 +188,22 @@ function approvedSheet(approved: readonly ApprovedRate[] | null): Record<HouseId
     out[row.house].push({ date: row.date, guest: Math.round(row.guest) });
   }
   for (const house of HOUSES) out[house].sort((a, b) => a.date.localeCompare(b.date));
+  return out;
+}
+
+function publicHostBases(
+  rates: Record<string, Record<string, number>> | null,
+): Record<HouseId, Record<string, number>> | null {
+  if (rates === null) return null;
+  const out: Record<HouseId, Record<string, number>> = { ranch: {}, lindon: {}, river: {} };
+  for (const house of HOUSES) {
+    const row = rates[house];
+    if (!row || typeof row !== 'object') continue;
+    for (const [date, amount] of Object.entries(row)) {
+      if (!isRealDay(date) || !Number.isFinite(amount) || amount <= 0) continue;
+      out[house][date] = amount;
+    }
+  }
   return out;
 }
 

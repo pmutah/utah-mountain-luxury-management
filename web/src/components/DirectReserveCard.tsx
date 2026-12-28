@@ -100,6 +100,7 @@ export function DirectReserveCard({
   closed,
   held,
   approved,
+  hostBases,
   pace,
   calendar,
   units: providedUnits,
@@ -131,6 +132,7 @@ export function DirectReserveCard({
   /** Nights another guest is finishing a request for. Not booked, and not this guest's to ask for yet. */
   held: Record<HouseId, string[]>;
   approved: Record<HouseId, Array<{ date: string; guest: number }>>;
+  hostBases: Record<HouseId, Record<string, number>>;
   pace: Record<HouseId, YearPace>;
   calendar: 'loading' | 'live' | 'off';
   units?: PublicUnit[] | null;
@@ -242,10 +244,11 @@ export function DirectReserveCard({
         pace: pace[house] ?? 'unknown',
         closed: closedNights,
         sheet: approved[house] ?? [],
+        hostBases: hostBases[house] ?? {},
         ...(guestCount !== null ? { guests: guestCount, ...(childCount !== null ? { children: childCount } : {}) } : {}),
         ...(dogCount !== null ? { dogs: dogCount } : {}),
       }),
-    [house, checkIn, checkOut, taken, closed, held, approved, today, pace, guestCount, childCount, dogCount],
+    [house, checkIn, checkOut, taken, closed, held, approved, hostBases, today, pace, guestCount, childCount, dogCount],
   );
 
   const basePartTotal =
@@ -540,6 +543,7 @@ export function DirectReserveCard({
             taken={takenNights}
             blocked={closedNights}
             sheet={approved[house] ?? []}
+            hostBases={hostBases[house] ?? {}}
             checkIn={checkIn}
             checkOut={checkOut}
             pace={pace[house] ?? 'unknown'}

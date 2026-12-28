@@ -1,5 +1,7 @@
 import { calculateMetrics, isExpenseProperty, PROPERTIES } from '../data';
-import { mergeAllExpenses, saveCustomExpenses, loadCustomExpenses, newExpenseId } from '../expenses';
+import { mergeAllExpenses, saveCustomExpenses, loadCustomExpenses, newExpenseId, withReceiptUrls } from '../expenses';
+import { archiveExpense } from '../expense-archive';
+import { storeReceiptForExpense, appendReceiptWarning } from '../receipt-store';
 import { parsePaidBy, summarizePartnerContributions, tracksPartnerContributions } from '../paid-by';
 import { parseConstructionStage } from '../construction/types';
 import { loadExtraCleaningFees } from '../kv';
@@ -7,7 +9,7 @@ import { kvGet, storageReadPaused } from '../kv-json';
 import { authCookieHeader } from '../auth';
 import { propertyShareCatalog } from '../../../src/content/properties';
 import { occupiedNights } from '../../../src/lib/availability';
-import { CHANNEL_PAYOUT_BASIS_NOTE, receivedPayoutView } from '../../../src/lib/channel-payout';
+import { CHANNEL_PAYOUT_BASIS_NOTE, receivedPayoutView, usesChannelPayout } from '../../../src/lib/channel-payout';
 import { guardNight } from '../market/rate-engine';
 import { loadComps, opportunities, pickTop } from '../../../src/lib/platform/market-intel';
 import {
@@ -16,10 +18,18 @@ import {
   findReservationAnyStatus,
   createReservation,
   updateReservationStatus,
+  updateReservation,
+  deleteReservation,
 } from '../reservations-store';
+import { dollarsToCents, recordVerifiedPayout } from '../record-payout';
+import { loadSurveys } from '../survey-store';
+import { listStayRequests } from '../platform/stay-request-store';
+import { addDays, isRealDay } from '../../../src/lib/market/dates';
 import {
   loadCalendarBlocks,
   addCalendarBlock,
+  updateCalendarBlock,
+  deleteCalendarBlock,
   syncIcalAndReservations,
   findCalendarGaps,
   checkCalendarDiscrepancies,
@@ -29,6 +39,7 @@ import {
 import {
   loadOpsTasks,
   createOpsTask,
+  updateOpsTask,
   loadPropertyConfig,
   draftGuestCheckInMessage,
   draftCleanerNotification,
@@ -44,6 +55,8 @@ import {
   addPriceSnapshot,
   dismissPricingAlert,
   runPricingAlertCheck,
+  loadBaseNightlyRates,
+  saveBaseNightlyRates,
 } from '../pricing-store';
 import { buildYieldPlan, suggestRateAdjustment } from '../pricing-doctrine';
 import { annotateYieldPlan, applySharedWork, type WorkOwner } from '../agent-work';
@@ -246,6 +259,68 @@ async function handleFinances(
     custom.push(item);
     await saveCustomExpenses(env, custom);
     return { ok: true, expense: item };
+  }
+
+  if (action === 'update_expense') {
+    const id = String(args.id ?? '').trim();
+    if (!id) return { error: 'id is required for update_expense' };
+    const custom = await loadCustomExpenses(env);
+    const idx = custom.findIndex((row) => row.id === id);
+    if (idx < 0) return { error: 'Expense not found. Built-in seed rows cannot be edited; log a custom expense instead.' };
+    const next = { ...custom[idx]! };
+    if (args.amount !== undefined) {
+      const amount = Number(args.amount);
+      if (!Number.isFinite(amount) || amount <= 0) return { error: 'amount must be a positive number' };
+      next.amount = amount;
+    }
+    if (args.category !== undefined) next.category = String(args.category);
+    if (args.vendor !== undefined) next.vendor = String(args.vendor);
+    if (args.note !== undefined) next.note = String(args.note);
+    if (args.month !== undefined) next.month = String(args.month);
+    if (args.propertyId !== undefined) {
+      if (!isExpenseProperty(String(args.propertyId))) return { error: 'propertyId must be ranch, lindon, river, construction, or household' };
+      next.propertyId = String(args.propertyId) as typeof next.propertyId;
+    }
+    const paidBy = parsePaidBy(args.paidBy);
+    if (args.paidBy !== undefined) {
+      if (!paidBy) return { error: 'paidBy must be brandon or todd' };
+      next.paidBy = paidBy;
+    }
+    if (args.stage !== undefined) next.stage = parseConstructionStage(args.stage);
+    custom[idx] = next;
+    await saveCustomExpenses(env, custom);
+    return { ok: true, expense: next };
+  }
+
+  if (action === 'delete_expense') {
+    const id = String(args.id ?? '').trim();
+    if (!id) return { error: 'id is required for delete_expense' };
+    const custom = await loadCustomExpenses(env);
+    const idx = custom.findIndex((row) => row.id === id);
+    if (idx < 0) return { error: 'Expense not found or cannot delete built-in expense' };
+    const expense = custom[idx]!;
+    await archiveExpense(env, expense, args.note ? String(args.note) : undefined);
+    custom.splice(idx, 1);
+    await saveCustomExpenses(env, custom);
+    return { ok: true, id, archived: true };
+  }
+
+  if (action === 'attach_receipt') {
+    const id = String(args.id ?? '').trim();
+    const receiptBase64 = typeof args.receiptBase64 === 'string' ? args.receiptBase64 : '';
+    const receiptMimeType = typeof args.receiptMimeType === 'string' ? args.receiptMimeType : '';
+    if (!id) return { error: 'id is required for attach_receipt' };
+    if (!receiptBase64 || !receiptMimeType) return { error: 'receiptBase64 and receiptMimeType are required for attach_receipt' };
+    const custom = await loadCustomExpenses(env);
+    const idx = custom.findIndex((row) => row.id === id);
+    if (idx < 0) return { error: 'Expense not found' };
+    const expense = custom[idx]!;
+    const { meta, warning } = await storeReceiptForExpense(env, expense.propertyId, expense.id, receiptBase64, receiptMimeType);
+    if (!meta.receiptStoragePath) return { error: warning ?? 'Could not store bill file' };
+    custom[idx] = { ...expense, ...meta, note: appendReceiptWarning(expense.note, warning) };
+    await saveCustomExpenses(env, custom);
+    const [enriched] = withReceiptUrls([custom[idx]!]);
+    return { ok: true, expense: enriched };
   }
 
   if (action === 'list_expenses') {
@@ -584,6 +659,15 @@ async function handleReservations(
   }
 
   if (action === 'update_status') {
+    const unused = ['payout', 'amount', 'note', 'guestName', 'guestEmail', 'guestPhone', 'checkIn', 'checkOut', 'source', 'confirmationCode', 'platform', 'reference']
+      .filter((key) => args[key] !== undefined);
+    if (unused.length > 0) {
+      return {
+        error: `update_status only changes status. These fields were not applied: ${unused.join(', ')}. Use action update for booking fields, or record_payout for a verified channel payout.`,
+        refused: true,
+      };
+    }
+    if (!args.status) return { error: 'status is required for update_status' };
     if (args.status === 'cancelled' && !args.confirm) {
       return { pendingApproval: true, message: 'Confirm cancellation with confirm:true' };
     }
@@ -593,6 +677,80 @@ async function handleReservations(
       args.status as 'confirmed' | 'cancelled' | 'blocked' | 'pending',
     );
     return updated ? { ok: true, reservation: receivedPayoutView(updated) } : { error: 'Not found' };
+  }
+
+  if (action === 'update') {
+    const id = String(args.id ?? '').trim();
+    if (!id) return { error: 'id is required for update' };
+    const current = await findReservationAnyStatus(env, id);
+    if (!current) return { error: 'Not found' };
+    if (args.payout !== undefined && usesChannelPayout(current.source)) {
+      return {
+        error: 'A channel payout is not set with update. Use manage_reservations action record_payout with id, amount, and optional platform and reference.',
+        refused: true,
+      };
+    }
+    const patch: Record<string, unknown> = {};
+    if (args.guestName !== undefined) patch.guestName = String(args.guestName);
+    if (args.guestEmail !== undefined) patch.guestEmail = String(args.guestEmail);
+    if (args.guestPhone !== undefined) patch.guestPhone = String(args.guestPhone);
+    if (args.confirmationCode !== undefined) patch.confirmationCode = String(args.confirmationCode);
+    if (args.note !== undefined) patch.note = String(args.note);
+    if (args.source !== undefined) patch.source = String(args.source);
+    if (args.status !== undefined) patch.status = args.status;
+    if (args.checkIn !== undefined) patch.checkIn = String(args.checkIn);
+    if (args.checkOut !== undefined) patch.checkOut = String(args.checkOut);
+    if (args.payout !== undefined) {
+      const payout = Number(args.payout);
+      if (!Number.isFinite(payout) || payout < 0) return { error: 'payout must be a number ≥ 0' };
+      patch.payout = payout;
+    }
+    if (Object.keys(patch).length === 0) return { error: 'Nothing to update. Supply guestName, dates, source, status, note, contacts, or a non-channel payout.' };
+    const updated = await updateReservation(env, id, patch);
+    return updated ? { ok: true, reservation: receivedPayoutView(updated) } : { error: 'Not found' };
+  }
+
+  if (action === 'record_payout') {
+    const id = String(args.id ?? '').trim();
+    const amount = Number(args.amount ?? args.payout);
+    const cents = dollarsToCents(amount);
+    if (!id) return { error: 'id is required for record_payout' };
+    if (cents === undefined) return { error: 'amount is required for record_payout (USD dollars)' };
+    const saved = await recordVerifiedPayout(env, {
+      reservationId: id,
+      amountCents: cents,
+      platform: args.platform ? String(args.platform) : args.source ? String(args.source) : undefined,
+      reference: args.reference ? String(args.reference) : undefined,
+    });
+    if (!saved.ok) return { error: saved.error, refused: true, status: saved.status };
+    return { ok: true, reservation: saved.stay, unchanged: saved.unchanged === true };
+  }
+
+  if (action === 'delete') {
+    const id = String(args.id ?? '').trim();
+    if (!id) return { error: 'id is required for delete' };
+    if (args.confirm !== true) {
+      return { pendingApproval: true, message: 'Confirm deletion with confirm:true. The audit trail keeps the removal.' };
+    }
+    const removed = await deleteReservation(env, id);
+    return removed ? { ok: true, ...removed } : { error: 'Not found' };
+  }
+
+  if (action === 'get_dossier') {
+    const id = String(args.id ?? '').trim();
+    if (!id) return { error: 'id is required for get_dossier' };
+    const stay = await findReservationAnyStatus(env, id);
+    if (!stay) return { error: 'Not found' };
+    const surveys = (await loadSurveys(env)).filter((survey) => survey.reservationId === id);
+    const requests = await listStayRequests(env, id);
+    const view = stay.status === 'cancelled' ? stay : receivedPayoutView(stay);
+    return {
+      reservation: view,
+      surveys,
+      payout: { amount: view.payout, pending: view.channelPayoutPending === true, channelPayout: view.channelPayout ?? null },
+      stayRequests: requests.ok ? requests.items : [],
+      stayRequestsError: requests.ok ? undefined : requests.reason,
+    };
   }
 
   if (action === 'create_block') {
@@ -634,6 +792,27 @@ async function handleCalendar(
     return { ok: true, block };
   }
 
+  if (action === 'update_block') {
+    const id = String(args.id ?? '').trim();
+    if (!id) return { error: 'id is required for update_block' };
+    const patch: Record<string, unknown> = {};
+    if (args.propertyId !== undefined) patch.propertyId = args.propertyId;
+    if (args.start !== undefined) patch.start = String(args.start);
+    if (args.end !== undefined) patch.end = String(args.end);
+    if (args.type !== undefined) patch.type = args.type;
+    if (args.note !== undefined) patch.note = String(args.note);
+    if (Object.keys(patch).length === 0) return { error: 'Nothing to update on the block' };
+    const block = await updateCalendarBlock(env, id, patch);
+    return block ? { ok: true, block } : { error: 'Not found' };
+  }
+
+  if (action === 'delete_block') {
+    const id = String(args.id ?? '').trim();
+    if (!id) return { error: 'id is required for delete_block' };
+    const ok = await deleteCalendarBlock(env, id);
+    return ok ? { ok: true, id } : { error: 'Not found' };
+  }
+
   if (action === 'set_ical_feed') {
     const feeds = await loadIcalFeeds(env);
     const propertyId = args.propertyId as PropertyId;
@@ -644,14 +823,19 @@ async function handleCalendar(
     return { ok: true, feeds };
   }
 
-  if (action === 'sync_ical') {
+  if (action === 'sync_ical' || action === 'resync_hospitable') {
     const result = await syncIcalAndReservations(env);
+    const issues = await checkCalendarDiscrepancies(env);
     return {
       ok: true,
       eventCount: result.events.length,
       fetchedAt: result.fetchedAt,
       reservationSync: result.reservationSync,
-      discrepancyCount: result.discrepancies.length,
+      discrepancyCount: issues.length,
+      discrepancies: issues,
+      report: action === 'resync_hospitable'
+        ? `Resynced ${result.events.length} calendar events. ${issues.length} discrepancies remain.`
+        : undefined,
     };
   }
 
@@ -882,7 +1066,12 @@ async function handleOperations(
             : `${turn.houseName} checks out ${turn.checkout}${turn.nextCheckIn ? `; next arrival ${turn.nextCheckIn} (${turn.gapNights} empty ${turn.gapNights === 1 ? 'night' : 'nights'})` : '; no next booking yet'}.`,
       }));
     return {
-      tasks: propertyId ? tasks.filter((t) => t.propertyId === propertyId) : tasks,
+      tasks: (propertyId ? tasks.filter((t) => t.propertyId === propertyId) : tasks).map((task) => ({
+        ...task,
+        assignee: task.assignee ?? null,
+        status: task.status,
+        paymentStatus: task.paymentStatus ?? 'unpaid',
+      })),
       turnovers: turns,
       note:
         turns.length > 0 && tasks.length === 0
@@ -900,6 +1089,28 @@ async function handleOperations(
       notes: args.notes ? String(args.notes) : undefined,
     });
     return { ok: true, task };
+  }
+
+  if (action === 'update_task') {
+    const id = String(args.id ?? '').trim();
+    if (!id) return { error: 'id is required for update_task' };
+    const patch: Record<string, unknown> = {};
+    if (args.dueDate !== undefined) patch.dueDate = String(args.dueDate);
+    if (args.assignee !== undefined) patch.assignee = String(args.assignee);
+    if (args.notes !== undefined) patch.notes = String(args.notes);
+    if (args.taskStatus !== undefined) patch.status = args.taskStatus;
+    if (args.paymentStatus !== undefined) patch.paymentStatus = args.paymentStatus;
+    if (args.propertyId !== undefined) patch.propertyId = args.propertyId;
+    if (Object.keys(patch).length === 0) return { error: 'Nothing to update on the task' };
+    const task = await updateOpsTask(env, id, patch);
+    return task ? { ok: true, task } : { error: 'Not found' };
+  }
+
+  if (action === 'cancel_task') {
+    const id = String(args.id ?? '').trim();
+    if (!id) return { error: 'id is required for cancel_task' };
+    const task = await updateOpsTask(env, id, { status: 'cancelled' });
+    return task ? { ok: true, task } : { error: 'Not found' };
   }
 
   if (action === 'draft_guest_message') {
@@ -1107,6 +1318,38 @@ async function handlePricing(
   if (action === 'yield_plan') {
     const days = Math.min(365, Math.max(14, Number(args.days) || 90));
     return annotateYieldPlan(env, await buildYieldPlan(env, days));
+  }
+
+  if (action === 'get_rates') {
+    const rates = await loadBaseNightlyRates(env);
+    const propertyId = args.propertyId === 'ranch' || args.propertyId === 'lindon' || args.propertyId === 'river' ? args.propertyId : undefined;
+    return { rates: propertyId ? { [propertyId]: rates[propertyId] ?? {} } : rates };
+  }
+
+  if (action === 'set_rates') {
+    const propertyId = args.propertyId === 'ranch' || args.propertyId === 'lindon' || args.propertyId === 'river' ? args.propertyId : '';
+    const from = String(args.from ?? '');
+    const to = String(args.to ?? '');
+    const nightlyRate = Number(args.nightlyRate);
+    if (!propertyId) return { error: 'propertyId must be ranch, lindon, or river' };
+    if (!isRealDay(from) || !isRealDay(to) || to < from) return { error: 'from and to must be real days, and to must be on or after from' };
+    if (!Number.isFinite(nightlyRate) || nightlyRate <= 0) return { error: 'nightlyRate must be a host-net dollar amount above zero' };
+    const overrides = args.overrides && typeof args.overrides === 'object' && !Array.isArray(args.overrides)
+      ? args.overrides as Record<string, unknown>
+      : {};
+    const rates = await loadBaseNightlyRates(env);
+    const house = { ...(rates[propertyId] ?? {}) };
+    const set: Array<{ date: string; nightlyRate: number }> = [];
+    for (let day = from; day <= to; day = addDays(day, 1)) {
+      const override = Number(overrides[day]);
+      const rate = Number.isFinite(override) && override > 0 ? override : nightlyRate;
+      house[day] = rate;
+      set.push({ date: day, nightlyRate: rate });
+      if (set.length > 366) return { error: 'set_rates covers at most 366 nights' };
+    }
+    rates[propertyId] = house;
+    await saveBaseNightlyRates(env, rates);
+    return { ok: true, propertyId, from, to, set, note: 'Host-net base rates saved. Channels gross these up. Nothing was sent to Airbnb, VRBO, or Hospitable.' };
   }
 
   if (action === 'dismiss_alert' && args.id) {

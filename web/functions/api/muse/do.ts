@@ -38,6 +38,7 @@ export const onRequestPost: PagesFunction<MusePagesEnv> = async ({ request, env 
       runId,
       {},
       actor,
+      request,
     );
     return corsJson(request, {
       ok: true,

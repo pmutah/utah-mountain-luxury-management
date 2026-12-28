@@ -259,6 +259,7 @@ function PropertyBook({ page }: { page: PropertyPage }) {
   const [blocked, setBlocked] = useState<string[]>([]);
   const [pace, setPace] = useState<YearPace>('unknown');
   const [sheet, setSheet] = useState<QuotedSheetNight[]>([]);
+  const [hostBases, setHostBases] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (!house) return;
@@ -274,6 +275,7 @@ function PropertyBook({ page }: { page: PropertyPage }) {
         setBlocked([...(result.closed[house] ?? []), ...(result.held[house] ?? [])]);
         setPace(result.pace[house] ?? 'unknown');
         setSheet(result.approved?.[house] ?? []);
+        setHostBases(result.hostBases?.[house] ?? {});
         setCalendar('live');
       })
       .catch(() => {
@@ -353,6 +355,7 @@ function PropertyBook({ page }: { page: PropertyPage }) {
             blocked={blocked}
             pace={pace}
             sheet={sheet}
+            hostBases={hostBases}
             checkIn={checkIn}
             checkOut={checkOut}
             onPick={pick}
@@ -514,6 +517,7 @@ function StayPicker({
   blocked,
   pace,
   sheet,
+  hostBases,
   checkIn,
   checkOut,
   onPick,
@@ -523,13 +527,14 @@ function StayPicker({
   blocked: readonly string[];
   pace: YearPace;
   sheet: readonly QuotedSheetNight[];
+  hostBases: Readonly<Record<string, number>>;
   checkIn: string;
   checkOut: string;
   onPick: (stay: { checkIn: string; checkOut: string }) => void;
 }) {
   const today = denverToday();
   const [month, setMonth] = useState(checkIn.slice(0, 7) || today.slice(0, 7));
-  const days = monthDays(month, house, taken, { checkIn, checkOut }, today, pace, blocked, sheet);
+  const days = monthDays(month, house, taken, { checkIn, checkOut }, today, pace, blocked, sheet, hostBases);
   const choosingCheckout = Boolean(checkIn) && !checkOut;
   const earliest = today.slice(0, 7);
   const latest = shiftMonth(earliest, 17);

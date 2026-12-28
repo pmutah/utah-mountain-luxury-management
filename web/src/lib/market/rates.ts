@@ -39,11 +39,11 @@ export function arrivalMinNights(house: HouseId, checkIn: string, nights: readon
   return minimum;
 }
 
-export function nightAsk(house: HouseId, iso: string): NightAsk {
+export function nightAsk(house: HouseId, iso: string, hostBase?: number): NightAsk {
   if (house === 'river') {
     const season = riverSeasonOn(iso);
     const weekend = isWeekendNight(iso);
-    const host = weekend ? season.weekendHostNet : season.weekdayHostNet;
+    const host = typeof hostBase === 'number' && hostBase > 0 ? hostBase : weekend ? season.weekendHostNet : season.weekdayHostNet;
     return {
       guest: listPriceForHostNet(host),
       host,
@@ -58,9 +58,10 @@ export function nightAsk(house: HouseId, iso: string): NightAsk {
   const published = PUBLISHED[house];
   const weekend = isWeekendNight(iso);
   const guest = weekend ? published.weekend : published.weekday;
+  const host = typeof hostBase === 'number' && hostBase > 0 ? hostBase : Math.round(guest * AIRBNB_KEEP);
   return {
-    guest,
-    host: Math.round(guest * AIRBNB_KEEP),
+    guest: typeof hostBase === 'number' && hostBase > 0 ? listPriceForHostNet(hostBase) : guest,
+    host,
     floorGuest: listPriceForHostNet(published.floorHost),
     floorHost: published.floorHost,
     season: null,

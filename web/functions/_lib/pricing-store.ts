@@ -574,3 +574,15 @@ export async function runPricingAlertCheck(env: SettingsEnv): Promise<number> {
   }
   return created;
 }
+
+const KV_BASE_RATES = 'baseNightlyRates';
+
+export type BaseNightlyRates = Record<string, Record<string, number>>;
+
+export async function loadBaseNightlyRates(env: SettingsEnv): Promise<BaseNightlyRates> {
+  return kvGet(env, KV_BASE_RATES, {});
+}
+
+export async function saveBaseNightlyRates(env: SettingsEnv, rates: BaseNightlyRates): Promise<BaseNightlyRates> {
+  return kvPut(env, KV_BASE_RATES, rates);
+}

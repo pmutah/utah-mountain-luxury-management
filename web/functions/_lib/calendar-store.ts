@@ -24,6 +24,19 @@ export async function addCalendarBlock(
   return item;
 }
 
+export async function updateCalendarBlock(
+  env: SettingsEnv,
+  id: string,
+  patch: Partial<Omit<CalendarBlock, 'id' | 'createdAt'>>,
+): Promise<CalendarBlock | null> {
+  const list = await loadCalendarBlocks(env);
+  const idx = list.findIndex((block) => block.id === id);
+  if (idx < 0) return null;
+  list[idx] = { ...list[idx]!, ...patch };
+  await kvPut(env, KV_BLOCKS, list);
+  return list[idx]!;
+}
+
 export async function deleteCalendarBlock(env: SettingsEnv, id: string): Promise<boolean> {
   const list = await loadCalendarBlocks(env);
   const next = list.filter((b) => b.id !== id);

@@ -6,6 +6,7 @@ import { failSoft, jsonResponse, refuseIfLedgerUnreadable } from '../../_lib/pla
 import { marketDb, readRows } from '../../_lib/platform/market-db';
 import { readPause } from '../../_lib/platform/pause-store';
 import { getAllReservations } from '../../_lib/reservations-store';
+import { loadBaseNightlyRates } from '../../_lib/pricing-store';
 import { allowedHouses, mayReadHouse, resolveCaller, stripHouses, type Role, type RoleEnv } from '../../_lib/roles';
 import type { Expense, Reservation } from '../../../src/lib/api';
 import { cleanJobs } from '../../../src/lib/clean';
@@ -390,10 +391,17 @@ async function executeMcpTool(
     if (!mayReadHouse(role, house)) {
       return { status: 403, error: 'That house is not available to this role.', extra: { send: false } };
     }
+    let hostBases: Record<string, number> = {};
+    try {
+      hostBases = (await loadBaseNightlyRates(env as never))[house] ?? {};
+    } catch {
+      hostBases = {};
+    }
     const quote = quoteStay(house, checkIn, checkOut, taken[house], {
       asOf: today,
       pace: 'unknown',
       closed: closed[house],
+      hostBases,
       ...(guests !== undefined ? { guests } : {}),
       ...(children !== undefined ? { children } : {}),
       ...(dogs !== undefined ? { dogs } : {}),

@@ -25,6 +25,7 @@ Do **not** fight the top nav chips if clicks are intercepted. Use:
 - In-app Co-host (`POST /api/agent/chat`) and Construction Manager (`POST /api/agent/construction/chat`) already take actions via tools.
 - Gallery links to send a guest: `https://wilhite-portfolio.pages.dev/properties/river/`, `https://wilhite-portfolio.pages.dev/properties/ranch/`, and `https://wilhite-portfolio.pages.dev/properties/lindon/`. Tool `property_share_links` returns those. `utahmountainluxury.com` does not serve them. `/properties/river-house/` is not a page. To email one, draft it with `gmail_service` action `draft_reply`.
 - Meta Muse and Amanda (Grok bot): `GET /api/muse/openapi.json` and `GET /api/amanda/openapi.json`. `GET/POST /api/muse/tools` and `/api/amanda/tools` with `Authorization: Bearer` `MUSE_BOT_SECRET` or `AMANDA_BOT_SECRET`. That bearer operates every `/api/*` route. Tool `dashboard_request` calls any path. Browser pass: `GET /api/muse/enter?token=` or `/api/amanda/enter?token=` (30-day cookie).
+- **Parity rule:** any capability added to the dashboard UI ships with an equivalent agent-tool action in the same release, and the OpenAPI spec is regenerated to match. No UI-only capabilities. A tool that accepts a field must apply it or error; silent field drops are bugs.
 
 ## Auth
 

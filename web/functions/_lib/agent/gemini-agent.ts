@@ -8,6 +8,41 @@ export type GeminiFunctionDeclaration = {
   parameters: Record<string, unknown>;
 };
 
+/**
+ * Gemini function-calling rejects JSON Schema fields that OpenAPI allows.
+ * `additionalProperties` is the one that took `/api/muse/do` down with HTTP 502.
+ * Strip those keys before the declarations leave this process.
+ */
+const GEMINI_SCHEMA_DROP = new Set([
+  'additionalProperties',
+  'unevaluatedProperties',
+  'patternProperties',
+  'propertyNames',
+  '$schema',
+  '$id',
+  '$defs',
+  'definitions',
+]);
+
+export function sanitizeGeminiSchema(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sanitizeGeminiSchema);
+  if (!value || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+    if (GEMINI_SCHEMA_DROP.has(key)) continue;
+    out[key] = sanitizeGeminiSchema(nested);
+  }
+  if (out.type === 'object' && out.properties === undefined) out.properties = {};
+  return out;
+}
+
+export function sanitizeGeminiTools(tools: GeminiFunctionDeclaration[]): GeminiFunctionDeclaration[] {
+  return tools.map((tool) => ({
+    ...tool,
+    parameters: sanitizeGeminiSchema(tool.parameters ?? { type: 'object', properties: {} }) as Record<string, unknown>,
+  }));
+}
+
 export type GeminiContent = {
   role: 'user' | 'model';
   parts: Array<
@@ -35,7 +70,7 @@ async function callOnce(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents,
-        tools: [{ functionDeclarations: tools }],
+        tools: [{ functionDeclarations: sanitizeGeminiTools(tools) }],
         toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
         generationConfig: { temperature: 0.2 },
       }),

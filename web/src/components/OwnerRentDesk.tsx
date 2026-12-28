@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../lib/api';
+import { api, formatCurrency, type Reservation } from '../lib/api';
 import {
   HOSPITABLE_MONEY_FIELD,
   HOSPITABLE_RESERVATIONS_URL,
@@ -8,14 +8,16 @@ import {
   ownerRentMonth,
   type HospitableMoneyHouse,
   type HospitablePayoutSnapshot,
-  type OwnerHouseRent,
   type OwnerRentExpense,
 } from '../lib/hospitable-financials';
+import { houseMonthMath, houseOwnerShare } from '../lib/month-math';
 
 export type OwnerRentDeskProps = {
   month: string;
   hideLindon?: boolean;
   expenses?: readonly OwnerRentExpense[];
+  reservations?: readonly Reservation[];
+  extraCleaningFees?: Readonly<Record<string, number>>;
   onOpenHouse?: (house: HospitableMoneyHouse) => void;
   onSynced?: () => void;
   /** Bumps when the dashboard reloads, so this month's rent does not stay on first-paint figures. */
@@ -26,6 +28,8 @@ export function OwnerRentDesk({
   month,
   hideLindon = false,
   expenses = [],
+  reservations = [],
+  extraCleaningFees = {},
   onOpenHouse,
   onSynced,
   refreshAt,
@@ -81,7 +85,10 @@ export function OwnerRentDesk({
         The dollars are {HOSPITABLE_MONEY_FIELD} on {HOSPITABLE_RESERVATIONS_URL} when the request includes financials
         for all of 2026, not the next two weeks.
       </p>
-      <p className="mt-2 max-w-3xl text-sm text-[var(--uml-ink)]">{monthRent.label}</p>
+      <p className="mt-2 max-w-3xl text-sm text-[var(--uml-ink)]">
+        House profit is recognized rent minus cleaning, the mortgage on the books, and every other logged expense.
+        That is the same figure as the metrics endpoint and the profit summary. Partner shares still take the 20% fee first.
+      </p>
       {error ? (
         <p className="mt-3 text-sm text-[var(--uml-danger)]" data-bot="owner-rent-error">
           {error}
@@ -94,7 +101,10 @@ export function OwnerRentDesk({
       ) : null}
 
       <div className="mt-5 grid gap-3 md:grid-cols-3">
-        {monthRent.houses.map((house) => (
+        {monthRent.houses.map((house) => {
+          const math = houseMonthMath(house.house, month, expenses, reservations, extraCleaningFees);
+          const share = houseOwnerShare(house.house, math);
+          return (
           <a
             key={house.house}
             href={`#/${house.house}`}
@@ -109,17 +119,18 @@ export function OwnerRentDesk({
             }}
           >
             <p className="text-[10px] uppercase tracking-[0.14em] text-[var(--uml-muted)]">{house.name}</p>
-            <p className="mt-2 text-[10px] uppercase tracking-[0.14em] text-[var(--uml-muted)]">Net</p>
+            <p className="mt-2 text-[10px] uppercase tracking-[0.14em] text-[var(--uml-muted)]">Profit</p>
             <p className="font-display uml-num mt-1 text-3xl text-[var(--uml-gold)]" data-bot={`owner-rent-${house.house}-net`}>
-              {formatHostCents(house.netCents)}
+              {formatCurrency(math.profit)}
             </p>
-            <p className="mt-1 text-xs text-[var(--uml-muted)]">{tileNote(house)}</p>
+            <p className="mt-1 text-xs text-[var(--uml-muted)]">{tileNote(house.house, math, share)}</p>
             {house.house === 'ranch' && snapshot?.ranchInHospitable === false ? (
               <p className="mt-2 text-xs text-[var(--uml-muted)]">{snapshot.ranchNote || RANCH_HOSPITABLE_NOTE}</p>
             ) : null}
             <p className="mt-2 text-[10px] uppercase tracking-[0.14em] text-[var(--uml-gold)]">Open house</p>
           </a>
-        ))}
+          );
+        })}
       </div>
 
       <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-3" data-bot="owner-rent-year">
@@ -146,10 +157,14 @@ export function OwnerRentDesk({
   );
 }
 
-function tileNote(house: OwnerHouseRent): string {
-  const costs = `Mortgage ${formatHostCents(house.mortgageCents)}. Utilities ${formatHostCents(house.utilitiesCents)}. Maintenance ${formatHostCents(house.maintenanceCents)}. Gross ${formatHostCents(house.grossCents)}.`;
-  if (house.house === 'lindon') {
-    return `No management fee. ${costs} Brandon ${formatHostCents(house.brandonCents)}.`;
+function tileNote(
+  house: string,
+  math: { revenue: number; mortgage: number; cleaning: number; operating: number },
+  share: { brandon: number; todd: number | null },
+): string {
+  const costs = `Revenue ${formatCurrency(math.revenue)}. Mortgage ${formatCurrency(math.mortgage)}. Cleaning ${formatCurrency(math.cleaning)}. Other ${formatCurrency(math.operating)}.`;
+  if (house === 'lindon' || share.todd == null) {
+    return `${costs} Brandon ${formatCurrency(share.brandon)}.`;
   }
-  return `After the management fee. ${costs} Brandon ${formatHostCents(house.brandonCents)}, Todd ${formatHostCents(house.toddCents)}.`;
+  return `${costs} After the management fee: Brandon ${formatCurrency(share.brandon)}, Todd ${formatCurrency(share.todd)}.`;
 }

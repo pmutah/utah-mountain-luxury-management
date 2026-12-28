@@ -346,6 +346,7 @@ import type { HouseId } from '../lib/market/types';
 const EMPTY_NIGHTS: Record<HouseId, string[]> = { ranch: [], lindon: [], river: [] };
 const EMPTY_LIST: string[] = [];
 const EMPTY_APPROVED: Record<HouseId, Array<{ date: string; guest: number }>> = { ranch: [], lindon: [], river: [] };
+const EMPTY_HOST_BASES: Record<HouseId, Record<string, number>> = { ranch: {}, lindon: {}, river: {} };
 /** The switcher's labels. Short enough to sit three-wide on a phone beside the Reserve button. */
 const HOUSES: HouseId[] = ['river', 'ranch', 'lindon'];
 const SHORT_NAME: Record<HouseId, string> = { river: 'River', ranch: 'Ranch', lindon: 'Lindon' };
@@ -397,6 +398,7 @@ export function HousePage({ house }: { house: PublicHouse }) {
    */
   const [held, setHeld] = useState(EMPTY_NIGHTS);
   const [approved, setApproved] = useState(EMPTY_APPROVED);
+  const [hostBases, setHostBases] = useState(EMPTY_HOST_BASES);
   const [paceMap, setPaceMap] = useState<Record<HouseId, YearPace>>({ ranch: 'unknown', lindon: 'unknown', river: 'unknown' });
   const [units, setUnits] = useState<PublicUnit[] | null | undefined>(undefined);
   const [chosenParts, setChosenParts] = useState<RiverUnitId[]>([]);
@@ -423,6 +425,7 @@ export function HousePage({ house }: { house: PublicHouse }) {
         setClosed(result.closed);
         setHeld(result.held);
         setApproved(result.approved ?? EMPTY_APPROVED);
+        setHostBases(result.hostBases ?? EMPTY_HOST_BASES);
         setPaceMap(result.pace);
         setUnits(result.units ?? null);
         setCalendar('live');
@@ -470,11 +473,12 @@ export function HousePage({ house }: { house: PublicHouse }) {
       pace: paceMap[house.id] ?? 'unknown',
       closed: [...(closed[house.id] ?? []), ...(held[house.id] ?? [])],
       sheet: approved[house.id] ?? [],
+      hostBases: hostBases[house.id] ?? {},
       ...(guestCount !== null ? { guests: guestCount, ...(childCount !== null ? { children: childCount } : {}) } : {}),
       ...(dogCount !== null ? { dogs: dogCount } : {}),
     });
     return quoted.ok ? quoted.stayTotal : null;
-  }, [calendar, chosenParts.length, house.id, checkIn, checkOut, taken, today, paceMap, closed, held, approved, guestCount, childCount, dogCount]);
+  }, [calendar, chosenParts.length, house.id, checkIn, checkOut, taken, today, paceMap, closed, held, approved, hostBases, guestCount, childCount, dogCount]);
   const finderBlocked = useMemo(
     () => [...(closed[house.id] ?? []), ...(held[house.id] ?? [])],
     [closed, held, house.id],
@@ -771,6 +775,7 @@ export function HousePage({ house }: { house: PublicHouse }) {
                           taken={monthCal.both ? monthCal.taken : taken[house.id] ?? []}
                           blocked={monthCal.both ? monthCal.closed : [...(closed[house.id] ?? []), ...(held[house.id] ?? [])]}
                           sheet={approved[monthCal.house] ?? []}
+                          hostBases={hostBases[monthCal.house] ?? {}}
                           checkIn={checkIn}
                           checkOut={checkOut}
                           pace={paceMap[monthCal.house] ?? 'unknown'}
@@ -1452,6 +1457,7 @@ export function HousePage({ house }: { house: PublicHouse }) {
               closed={closed}
               held={held}
               approved={approved}
+              hostBases={hostBases}
               pace={paceMap}
               calendar={calendar}
               units={units === undefined ? undefined : units}

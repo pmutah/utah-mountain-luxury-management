@@ -157,7 +157,7 @@ export function PropertyDetail({
             <div>
               <p className="text-[10px] font-bold text-slate-500 uppercase">Monthly mortgage</p>
               <p className="text-lg font-black text-white">
-                {formatCurrency(PROPERTIES[tab].mortgage)}
+                {formatCurrency(metrics.mortgage)}
               </p>
             </div>
             <div className="text-right">

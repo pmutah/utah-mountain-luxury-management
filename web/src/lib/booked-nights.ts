@@ -51,6 +51,8 @@ export type QuoteCalendar = {
    * the published card rather than showing a stand-in as approved.
    */
   approved: Record<HouseId, Array<{ date: string; guest: number }>> | null;
+  /** Host-net nightly bases. Null when they could not be read. */
+  hostBases: Record<HouseId, Record<string, number>> | null;
   pace: Record<HouseId, YearPace>;
   turns: QuoteTurn[] | null;
   /** The Riverhouse parts, or null when their prices could not be read. */
@@ -73,6 +75,25 @@ export type PublicUnit = {
 };
 
 const NO_APPROVED: Record<HouseId, Array<{ date: string; guest: number }>> = { ranch: [], lindon: [], river: [] };
+const NO_HOST_BASES: Record<HouseId, Record<string, number>> = { ranch: {}, lindon: {}, river: {} };
+
+function asHostBases(value: unknown): Record<HouseId, Record<string, number>> | null {
+  if (value === undefined) return NO_HOST_BASES;
+  if (value === null) return null;
+  if (typeof value !== 'object') return null;
+  const row = value as Record<string, unknown>;
+  const out: Record<HouseId, Record<string, number>> = { ranch: {}, lindon: {}, river: {} };
+  for (const house of ['ranch', 'lindon', 'river'] as const) {
+    const nights = row[house];
+    if (nights === undefined) continue;
+    if (!nights || typeof nights !== 'object' || Array.isArray(nights)) return null;
+    for (const [date, amount] of Object.entries(nights as Record<string, unknown>)) {
+      if (!isRealDay(date) || typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) continue;
+      out[house][date] = amount;
+    }
+  }
+  return out;
+}
 
 /**
  * Approved nights from the calendar. A field that is absent is an older payload with no approvals.
@@ -182,6 +203,7 @@ export function quoteCalendarFromAvailability(body: unknown): QuoteCalendar | nu
     closed,
     held,
     approved: asApproved((body as { approved?: unknown }).approved),
+    hostBases: asHostBases((body as { hostBases?: unknown }).hostBases),
     pace: asPace((body as { pace?: unknown }).pace),
     turns: asTurns((body as { turns?: unknown }).turns),
     units: asUnits((body as { units?: unknown }).units),

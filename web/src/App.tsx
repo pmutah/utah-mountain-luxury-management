@@ -460,6 +460,8 @@ function Dashboard() {
                 month={currentMonth}
                 hideLindon={hideLindon}
                 expenses={data.expenses}
+                reservations={data.reservations}
+                extraCleaningFees={data.extraCleaningFees}
                 onOpenHouse={(id) => go(id)}
                 onSynced={() => void load()}
                 refreshAt={loadedAt?.getTime()}

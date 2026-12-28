@@ -6,7 +6,7 @@ import type { SettingsEnv } from '../../_lib/kv';
 import { storageReadPaused } from '../../_lib/kv-json';
 import { getAllReservations } from '../../_lib/reservations-store';
 import { loadActiveHolds } from '../../_lib/hold-store';
-import { loadApprovedRates, loadRiverUnitRates } from '../../_lib/pricing-store';
+import { loadApprovedRates, loadBaseNightlyRates, loadRiverUnitRates } from '../../_lib/pricing-store';
 import { cacheKey, cachedCalendar } from '../../_lib/public-calendar-cache';
 import type { RiverUnitRates } from '../../../src/lib/river-unit-rates';
 import type { ApprovedRate } from '../../../src/lib/market/rate-sheet';
@@ -27,6 +27,7 @@ async function buildCalendar(env: SettingsEnv, from: string): Promise<unknown> {
    * concluding the house has no parts for sale.
    */
   let unitRates: RiverUnitRates | null = null;
+  let hostBases: Record<string, Record<string, number>> | null = {};
   try {
     approved = await loadApprovedRates(env);
   } catch {
@@ -37,7 +38,12 @@ async function buildCalendar(env: SettingsEnv, from: string): Promise<unknown> {
   } catch {
     unitRates = null;
   }
-  return publicCalendarFromLists(stays, blocks, from, holds, approved, unitRates);
+  try {
+    hostBases = await loadBaseNightlyRates(env);
+  } catch {
+    hostBases = null;
+  }
+  return publicCalendarFromLists(stays, blocks, from, holds, approved, unitRates, hostBases);
 }
 
 /** Public booked nights only. No guest names, payouts, or contact details. */
@@ -69,6 +75,7 @@ export const onRequestGet: PagesFunction<SettingsEnv> = async ({ request, env })
         closed: null,
         held: null,
         approved: null,
+        hostBases: null,
         units: null,
         error: 'Saved bookings could not be read. Nothing was written over them.',
       });

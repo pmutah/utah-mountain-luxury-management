@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../lib/api';
+import { api, formatCurrency, type Reservation } from '../lib/api';
 import {
   formatHostCents,
-  ownerRentCarryCosts,
   ownerRentHouseDetail,
   type HospitableMoneyHouse,
   type HospitablePayoutSnapshot,
@@ -11,6 +10,7 @@ import {
   type OwnerRentHouseDetail,
 } from '../lib/hospitable-financials';
 import { MANAGEMENT_FEE_LABEL } from '../lib/owner-fee';
+import { houseMonthMath, houseOwnerShare } from '../lib/month-math';
 
 export function HouseRentBreakdown({
   house,
@@ -22,7 +22,7 @@ export function HouseRentBreakdown({
   house: HospitableMoneyHouse;
   month: string;
   expenses?: readonly OwnerRentExpense[];
-  reservations?: readonly OwnerRentGuestHint[];
+  reservations?: readonly (OwnerRentGuestHint & Partial<Reservation>)[];
   extraCleaningFees?: Readonly<Record<string, number>>;
 }) {
   const [snapshot, setSnapshot] = useState<HospitablePayoutSnapshot | null>(null);
@@ -42,7 +42,9 @@ export function HouseRentBreakdown({
   }, [load]);
 
   const pulled = Boolean(snapshot?.syncedAt);
-  const carry = ownerRentCarryCosts(house, month, expenses);
+  const math = houseMonthMath(house, month, expenses, reservations as Reservation[], extraCleaningFees);
+  const share = houseOwnerShare(house, math);
+  const dollarsToCents = (value: number) => Math.round((value + Number.EPSILON) * 100);
   const detail: OwnerRentHouseDetail = ownerRentHouseDetail(
     snapshot?.stays ?? [],
     house,
@@ -57,9 +59,13 @@ export function HouseRentBreakdown({
       <p className="uml-kicker">This month's rent</p>
       <h3 className="font-display mt-1 text-3xl text-[var(--uml-ink)]">{month}</h3>
       <p className="mt-2 max-w-3xl text-sm text-[var(--uml-muted)]">
+        House profit is recognized rent minus cleaning, the mortgage on the books, and every other logged expense — the same figure as the overview tile and the metrics endpoint.
         {house === 'lindon'
-          ? 'Lindon stays with Brandon. There is no management fee. Mortgage, utilities, and maintenance come off the gross.'
-          : `The ${MANAGEMENT_FEE_LABEL} management fee comes off first. Mortgage, utilities, and maintenance come off after that fee, and the net splits 50/50.`}
+          ? ' Lindon stays with Brandon. There is no management fee.'
+          : ` Partner shares take the ${MANAGEMENT_FEE_LABEL} management fee first, then split 50/50.`}
+      </p>
+      <p className="mt-3 font-display uml-num text-3xl text-[var(--uml-gold)]" data-bot="house-rent-profit">
+        {formatCurrency(math.profit)}
       </p>
       {error ? (
         <p className="mt-3 text-sm text-[var(--uml-danger)]" data-bot="house-rent-error">
@@ -68,29 +74,25 @@ export function HouseRentBreakdown({
       ) : null}
       {!pulled && !error ? (
         <p className="mt-3 text-sm text-[var(--uml-muted)]" data-bot="house-rent-empty">
-          No 2026 Hospitable financials are stored yet. Gross rent is $0.00 until that pull, and the net below is the costs only.
+          No 2026 Hospitable financials are stored yet. Recognized booking payouts still count toward house profit.
         </p>
       ) : null}
 
       <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-3" data-bot="house-rent-settlement">
-        <Money label="Gross rent" cents={detail.grossCents} />
-        <Money label="Management fee" cents={detail.feeCents} bot="house-rent-fee" />
-        <Money label="Mortgage" cents={detail.mortgageCents} bot="house-rent-mortgage" />
-        <Money label="Utilities" cents={detail.utilitiesCents} bot="house-rent-utilities" />
-        <Money label="Maintenance" cents={detail.maintenanceCents} bot="house-rent-maintenance" />
-        <Money label="Net after costs" cents={detail.netCents} bot="house-rent-net" emphasize />
+        <Money label="Gross rent" cents={dollarsToCents(math.revenue)} />
+        <Money label="Management fee" cents={dollarsToCents(share.mgtFee ?? 0)} bot="house-rent-fee" />
+        <Money label="Mortgage" cents={dollarsToCents(math.mortgage)} bot="house-rent-mortgage" />
+        <Money label="Cleaning" cents={dollarsToCents(math.cleaning)} bot="house-rent-cleaning" />
+        <Money label="Other" cents={dollarsToCents(math.operating)} bot="house-rent-other" />
+        <Money label="House profit" cents={dollarsToCents(math.profit)} bot="house-rent-net" emphasize />
       </dl>
       <p className="mt-3 text-sm text-[var(--uml-ink)]" data-bot="house-rent-shares">
-        {house === 'lindon'
-          ? `Brandon ${formatHostCents(detail.brandonCents)}.`
-          : `Brandon ${formatHostCents(detail.brandonCents)}, Todd ${formatHostCents(detail.toddCents)}.`}
+        {house === 'lindon' || share.todd == null
+          ? `Brandon ${formatCurrency(share.brandon)}.`
+          : `Brandon ${formatCurrency(share.brandon)}, Todd ${formatCurrency(share.todd)}.`}
       </p>
       <p className="mt-2 max-w-3xl text-xs text-[var(--uml-muted)]">
-        Mortgage is the monthly mortgage on the house. Utilities and maintenance are the bills stored for {month}.
-        {house === 'river'
-          ? ' River also counts internet $65.00 and Rocky Mountain Power $300.00 when those bills are not already entered.'
-          : ''}
-        {carry.maintenanceCents === 0 ? ' No maintenance bill is stored for this month.' : ''}
+        Mortgage is the logged mortgage bill when one is stored, otherwise the standing monthly mortgage. Cleaning and other costs are the bills stored for {month}.
       </p>
 
       {detail.stays.length === 0 ? (

@@ -42,6 +42,7 @@ export async function devPublicCalendar(): Promise<PublicCalendar> {
       closed: null,
       held: null,
       approved: null,
+      hostBases: null,
       pace: { ranch: 'unknown', lindon: 'unknown', river: 'unknown' },
       turns: null,
       units: null,
@@ -75,6 +76,7 @@ function devStubCalendar(): PublicCalendar {
     closed: { ranch: [at(37)], lindon: [], river: [] },
     held: { ranch: [at(40)], lindon: [], river: [] },
     approved: { ranch: [{ date: at(34), guest: 1180 }], lindon: [], river: [] },
+    hostBases: { ranch: {}, lindon: {}, river: {} },
     pace: { ranch: 'short', lindon: 'met', river: 'short' },
     turns: [],
     units: [

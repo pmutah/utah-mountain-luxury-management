@@ -165,7 +165,7 @@ test('stored utilities and maintenance come off after the fee, and a mortgage bi
   const month = ownerRentMonth(stays, '2026-12', false, [
     { propertyId: 'ranch', month: '2026-12', category: 'Utilities', amount: 40 },
     { propertyId: 'ranch', month: '2026-12', category: 'Maintenance', amount: 25 },
-    { propertyId: 'ranch', month: '2026-12', category: 'Mortgage', amount: 999 },
+    { propertyId: 'ranch', month: '2026-12', category: 'Mortgage', amount: 3133.36 },
     { propertyId: 'river', month: '2026-12', category: 'Internet', amount: 70 },
     { propertyId: 'river', month: '2026-12', category: 'Plumbing repair', amount: 12.5 },
     { propertyId: 'river', month: '2026-11', category: 'Maintenance', amount: 80 },
@@ -267,7 +267,7 @@ test('a house detail lists each stay and keeps the month gross, with missing ded
   assert.deepEqual(after, before);
   assert.equal(detail.grossCents, before.houses.find((house) => house.house === 'river')?.grossCents);
   assert.equal(detail.feeCents, 6_000);
-  assert.equal(detail.mortgageCents, HOUSE_MONTHLY_MORTGAGE_CENTS.river);
+  assert.equal(detail.mortgageCents, 1_000);
   assert.equal(detail.utilitiesCents, RIVER_MONTHLY_HARD_COST_CENTS - HOUSE_MONTHLY_MORTGAGE_CENTS.river);
   assert.equal(detail.maintenanceCents, 100);
   assert.equal(detail.netCents, detail.grossCents - detail.feeCents - detail.mortgageCents - detail.utilitiesCents - detail.maintenanceCents);

@@ -21,6 +21,7 @@ const HOST_ROUTES = [
   'portfolio/extra-cleaning.ts',
   'reservations/index.ts',
   'reservations/[id].ts',
+  'reservations/[id]/dossier.ts',
   'reservations/channel-payouts.ts',
   'ledger/migrate.ts',
   'expenses/index.ts',
@@ -78,6 +79,7 @@ const HOST_ROUTES = [
   'pricing/refresh.ts',
   'pricing/snapshots.ts',
   'pricing/yield-plan.ts',
+  'pricing/base-rates.ts',
   'pricing/push-plan.ts',
   /*
    * The Riverhouse units. Host only, like every other pricing route: it writes the host's own unit prices and reports

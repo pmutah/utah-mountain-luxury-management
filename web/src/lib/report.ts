@@ -9,6 +9,7 @@ import {
 import { addMonths } from './months';
 import { cancellationIncomeOf } from './cancellation-income';
 import { recognizedHostRentDollars } from './hospitable-financials';
+import { houseMonthMath } from './month-math';
 import { managementFeeRaw } from './owner-fee';
 
 export const REPORT_PROPERTY_IDS: RentalPropertyId[] = ['ranch', 'lindon', 'river'];
@@ -320,7 +321,6 @@ function monthPropertyMetrics(
     channels[channelLabel(res.source)].occupiedNights += nights;
   }
 
-  const extra = Number(extraCleaningFees[`${propertyId}-${month}`] || 0);
   const cleaningExpenses = expenses
     .filter((e) => e.propertyId === propertyId && e.month === month && e.category === 'Cleaning')
     .reduce((sum, e) => sum + e.amount, 0);
@@ -334,18 +334,10 @@ function monthPropertyMetrics(
    * him on a real cost, but `estimatedCleaning` records it so the statement can say so out loud.
    */
   const assumedCleaning = cleaningExpenses > 0 ? 0 : stayCount * PROPERTIES[propertyId].cleaningFee;
-  const baseCleaning = cleaningExpenses > 0 ? cleaningExpenses : assumedCleaning;
-  const cleaning = open ? baseCleaning + extra : 0;
-  const mortgage = open ? PROPERTIES[propertyId].mortgage : 0;
-  const operating = expenses
-    .filter(
-      (e) =>
-        e.propertyId === propertyId &&
-        e.month === month &&
-        e.category !== 'Mortgage' &&
-        e.category !== 'Cleaning',
-    )
-    .reduce((sum, e) => sum + e.amount, 0);
+  const math = houseMonthMath(propertyId, month, expenses, reservations, extraCleaningFees);
+  const cleaning = open ? math.cleaning : 0;
+  const mortgage = open ? math.mortgage : 0;
+  const operating = math.operating;
   const profit = revenue - (mortgage + cleaning + operating);
 
   return finalizeRow({

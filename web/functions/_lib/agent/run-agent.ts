@@ -9,6 +9,8 @@
 import { AGENT_TOOLS } from './tool-registry';
 import { AGENT_PERSONA, buildAgentContext } from './system-prompt';
 import { executeAgentTool } from './execute-tool';
+import { listMuseTools, runMuseTool } from '../muse/catalog';
+import type { ConstructionEnv } from '../construction/types';
 import { loadSession, saveSession, newSessionId } from './sessions';
 import type {
   AgentChatContext,
@@ -60,6 +62,7 @@ export async function runAgentChat(
   sessionId?: string,
   uiContext: AgentChatContext = {},
   actor: 'muse' | 'amanda' | 'co-host' = 'co-host',
+  request?: Request,
 ): Promise<AgentChatResponse> {
   const apiKey = env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error('GEMINI_API_KEY not configured');
@@ -83,15 +86,32 @@ export async function runAgentChat(
   const toolSteps: ToolStep[] = [];
   let reply = '';
 
+  const tools = actor === 'muse' || actor === 'amanda' ? listMuseTools() : AGENT_TOOLS;
+
   for (let turn = 0; turn < MAX_TURNS; turn++) {
-    const result = await generateAgentTurn(apiKey, systemPrompt, geminiContents, AGENT_TOOLS);
+    const result = await generateAgentTurn(apiKey, systemPrompt, geminiContents, tools);
 
     if (result.functionCalls?.length) {
       geminiContents.push(modelFunctionCalls(result.functionCalls));
       const toolResultParts: Array<{ name: string; response: Record<string, unknown> }> = [];
 
       for (const call of result.functionCalls) {
-        const { result: toolOut, step } = await executeAgentTool(env, call.name, call.args, actor);
+        let toolOut: Record<string, unknown>;
+        let step: ToolStep;
+        if (actor === 'muse' || actor === 'amanda') {
+          try {
+            const ran = await runMuseTool(env as AgentEnv & ConstructionEnv, call.name, call.args, request);
+            toolOut = ran.data;
+            step = { tool: call.name, action: String(call.args.action ?? call.name), summary: ran.summary };
+          } catch (err) {
+            toolOut = { error: err instanceof Error ? err.message : String(err) };
+            step = { tool: call.name, action: String(call.args.action ?? call.name), summary: String(toolOut.error) };
+          }
+        } else {
+          const ran = await executeAgentTool(env, call.name, call.args, actor);
+          toolOut = ran.result;
+          step = ran.step;
+        }
         toolSteps.push(step);
         toolResultParts.push({ name: call.name, response: toolOut });
         /*

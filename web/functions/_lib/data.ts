@@ -1,6 +1,5 @@
-import { cancellationIncomeOf } from '../../src/lib/cancellation-income';
 import { receivedPayoutView, type ChannelPayout } from '../../src/lib/channel-payout';
-import { recognizedHostRentDollars } from '../../src/lib/hospitable-financials';
+import { houseMonthMath, houseOwnerShare } from '../../src/lib/month-math';
 
 export const PROPERTIES = {
   ranch: {
@@ -227,65 +226,32 @@ export function calculateMetrics(
     cancellationIncome?: number;
   }> = RESERVATIONS.map((stay) => receivedPayoutView(stay)),
 ) {
-  let revenue = 0;
   let occupied = 0;
-  let stayCount = 0;
 
   const stays = reservationList.filter(
     (r) => r.propertyId === propId && r.status !== 'cancelled' && r.status !== 'blocked',
   );
 
   for (const res of stays) {
-    if (res.checkIn.startsWith(currentMonth)) {
-      revenue += recognizedHostRentDollars(res);
-      stayCount++;
-    }
     occupied += getOverlappingNights(res.checkIn, res.checkOut, currentMonth);
   }
 
-  /*
-   * A cancellation fee the channel kept and paid out is real money on a stay that never happened.
-   *
-   * Added to revenue and to nothing else. It is not a stay, so `stayCount` is untouched; it has no nights to occupy;
-   * and because the cleaning fallback below is `stayCount × the house fee`, leaving the count alone is also what stops
-   * a clean being charged for a house nobody slept in. The fee lands in the check-in month, the same rule every other
-   * payout follows — and the month it is actually paid: Airbnb released this one on 2026-03-30 for a March 29 arrival.
-   */
-  for (const res of reservationList) {
-    if (res.propertyId !== propId) continue;
-    if (!res.checkIn.startsWith(currentMonth)) continue;
-    revenue += cancellationIncomeOf(res);
-  }
-
+  const math = houseMonthMath(propId, currentMonth, expenseList, reservationList, extraCleaningFees);
+  const revenue = math.revenue;
+  const stayCount = math.stayCount;
   const extra = Number(extraCleaningFees[`${propId}-${currentMonth}`] || 0);
-  const cleaningExpenses = expenseList
-    .filter((e) => e.propertyId === propId && e.month === currentMonth && e.category === 'Cleaning')
-    .reduce((sum, e) => sum + e.amount, 0);
-  const baseCleaning =
-    cleaningExpenses > 0 ? cleaningExpenses : stayCount * PROPERTIES[propId].cleaningFee;
-  const totalCleaning = baseCleaning + extra;
-  const mortgage = PROPERTIES[propId].mortgage;
-  const operationalExpenses = expenseList
-    .filter(
-      (e) =>
-        e.propertyId === propId &&
-        e.month === currentMonth &&
-        e.category !== 'Mortgage' &&
-        e.category !== 'Cleaning',
-    )
-    .reduce((sum, e) => sum + e.amount, 0);
+  const totalCleaning = math.cleaning;
+  const baseCleaning = cents(totalCleaning - extra);
+  const mortgage = math.mortgage;
+  const operationalExpenses = math.operating;
   const [yearStr, monthStr] = currentMonth.split('-');
   const days = new Date(Number(yearStr), Number(monthStr), 0).getDate();
-  const profit = revenue - (mortgage + totalCleaning + operationalExpenses);
+  const profit = math.profit;
 
-  let dist = null;
-  if (OWNER_SPLIT_PROPERTY_IDS.includes(propId)) {
-    const basis = revenue - totalCleaning;
-    const mgtFee = basis > 0 ? basis * 0.2 : 0;
-    const leftover = basis - mgtFee - (mortgage + operationalExpenses);
-    const share = leftover / 2;
-    dist = { brandon: cents(mgtFee + share), todd: cents(share), mgtFee: cents(mgtFee) };
-  }
+  const share = houseOwnerShare(propId, math);
+  const dist = share.todd == null || share.mgtFee == null
+    ? null
+    : { brandon: share.brandon, todd: share.todd, mgtFee: share.mgtFee };
 
   return {
     propertyId: propId,

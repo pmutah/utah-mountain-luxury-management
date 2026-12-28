@@ -75,8 +75,9 @@ export function directNight(
   asOf: string,
   pace: YearPace,
   sheet: readonly QuotedSheetNight[] = [],
+  hostBases: Readonly<Record<string, number>> = {},
 ): QuotedNight {
-  const ask = nightAsk(house, iso);
+  const ask = nightAsk(house, iso, hostBases[iso]);
   // A night the host approved is the one place a comp-driven price reaches a guest. The approved
   // rate is a guest price, so the direct price is its host net, and the night takes no promotion:
   // the host already set this price on purpose.
@@ -191,6 +192,8 @@ export function quoteStay(
     held?: readonly string[];
     /** Host-approved guest rates. A night with none keeps the published card. */
     sheet?: readonly QuotedSheetNight[];
+    /** Host-net nightly bases set by manage_pricing set_rates. Channels gross these up. */
+    hostBases?: Readonly<Record<string, number>>;
     /**
      * Dogs the guest declared. The owner's pet fee is per stay, so this adds `PET_FEE` once for any positive count and
      * nothing when it is absent. Absent is not "zero dogs" in the type, but it is in the price: a guest who did not say
@@ -232,9 +235,10 @@ export function quoteStay(
   const dates = stayNights(checkIn, checkOut);
   if (dates.length > MAX_NIGHTS) return empty(`A request can cover up to ${MAX_NIGHTS} nights.`);
 
-  const asks = dates.map((date) => nightAsk(house, date));
+  const hostBases = options?.hostBases ?? {};
+  const asks = dates.map((date) => nightAsk(house, date, hostBases[date]));
   const sheet = options?.sheet ?? [];
-  const nights = dates.map((date) => directNight(house, date, taken, asOf, pace, sheet));
+  const nights = dates.map((date) => directNight(house, date, taken, asOf, pace, sheet, hostBases));
   const minNights = arrivalMinNights(house, checkIn, dates);
   const lodging = nights.reduce((sum, night) => sum + night.direct, 0);
   const channelLodging = nights.reduce((sum, night) => sum + night.guest, 0);

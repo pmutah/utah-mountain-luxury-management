@@ -178,6 +178,19 @@ test('playoff arrivals on Dec 17 and Dec 18 can book 2 nights, and Christmas arr
   assert.equal(january.minNights, 5);
 });
 
+test('a host-net base set for a night is what the quote grosses up from', () => {
+  const plain = quoteStay('river', '2026-11-06', '2026-11-08', [], { asOf: '2026-10-29', pace: 'unknown' });
+  const priced = quoteStay('river', '2026-11-06', '2026-11-08', [], {
+    asOf: '2026-10-29',
+    pace: 'unknown',
+    hostBases: { '2026-11-06': 1800, '2026-11-07': 1800 },
+  });
+  assert.equal(plain.ok, true);
+  assert.equal(priced.ok, true);
+  assert.equal(priced.nights[0]?.direct, 1800);
+  assert.notEqual(priced.lodging, plain.lodging);
+});
+
 test('a River stay that crosses seasons names each one and does not quote a price', () => {
   const crossed = seasonSpan('river', '2026-11-28', '2026-12-02');
   assert.match(crossed ?? '', /Thanksgiving, then Shoulder, then Early ski season/);

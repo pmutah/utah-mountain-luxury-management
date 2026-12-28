@@ -73,7 +73,8 @@ Any route: dashboard_request
 - GET /api/portfolio/metrics?month=YYYY-MM
 - GET /api/portfolio/history?end=YYYY-MM&count=12
 - GET/POST /api/expenses  PATCH/DELETE /api/expenses/:id
-- GET/POST /api/reservations  PATCH/DELETE /api/reservations/:id  POST /api/ledger/migrate  POST /api/calendar/sync
+- GET/POST /api/reservations  PATCH/DELETE /api/reservations/:id  GET /api/reservations/:id/dossier  POST /api/reservations/channel-payouts  POST /api/ledger/migrate  POST /api/calendar/sync
+- dashboard_request is the supported path for any /api route a named tool does not cover. It accepts GET, POST, PUT, PATCH, and DELETE.
 - POST /api/calendar/sync
 - GET /api/surveys  POST /api/surveys/send
 - GET/POST /api/esign/templates  GET/POST /api/esign/documents

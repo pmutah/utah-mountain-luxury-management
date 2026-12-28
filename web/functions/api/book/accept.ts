@@ -9,7 +9,7 @@ import { forgetCalendar } from '../../_lib/public-calendar-cache';
 import { occupiedNights, type StaySpan } from '../../../src/lib/availability';
 import { unitBookingConflict, otherPartsOccupied } from '../../../src/lib/river-units';
 import { partStayQuote } from '../../../src/lib/part-stay-quote';
-import { loadRiverUnitRates } from '../../_lib/pricing-store';
+import { loadBaseNightlyRates, loadRiverUnitRates } from '../../_lib/pricing-store';
 import type { RiverUnitRates } from '../../../src/lib/river-unit-rates';
 import { acceptHold, acceptedLine, sharedHouseWarning, quotedTotalNote, stayPlans } from '../../../src/lib/booking-accept';
 import { quoteStay } from '../../../src/lib/quote';
@@ -39,6 +39,7 @@ function houseShares(
   request: BookingRequestRow,
   checkIn: string,
   checkOut: string,
+  hostBases: Record<string, Record<string, number>> = {},
 ): { payouts: Partial<Record<HouseId, number>>; guestTotals: Partial<Record<HouseId, number>> } | null {
   const also = request.alsoPropertyId;
   if (also !== 'river' && also !== 'ranch') return null;
@@ -51,6 +52,7 @@ function houseShares(
     quoteStay(house, checkIn, checkOut, [], {
       pace: 'unknown',
       guests: party,
+      hostBases: hostBases[house] ?? {},
       ...(children > 0 && party > children ? { children } : {}),
     });
   // The same party divide the desk shows, so the figures a host approves are the figures written.
@@ -232,7 +234,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   // When the party spans both houses, each house's own quote total sets the payout proportion. That
   // follows the guest split, so a party of 30 does not book the Ranch as if it earned half.
-  const shares = houseShares(saved, result.plan.checkIn, result.plan.checkOut);
+  let hostBases: Record<string, Record<string, number>> = {};
+  try {
+    hostBases = await loadBaseNightlyRates(env);
+  } catch {
+    hostBases = {};
+  }
+  const shares = houseShares(saved, result.plan.checkIn, result.plan.checkOut, hostBases);
   /*
    * A one-house request never reaches `houseShares`, so its guest total comes from its own quote here.
    * Without this the booking recorded only the host net and there was no way to invoice the guest.
@@ -280,6 +288,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         ? { ok: true as const, stayTotal: saved.quotedTotal }
         : quoteStay(result.plan.propertyId, result.plan.checkIn, result.plan.checkOut, [], {
             pace: 'unknown',
+            hostBases: hostBases[result.plan.propertyId] ?? {},
             ...(saved.guests !== undefined ? { guests: saved.guests } : {}),
             ...(typeof saved.children === 'number' && (saved.children ?? 0) > 0 ? { children: saved.children } : {}),
           });

@@ -122,6 +122,7 @@ export interface OpsTask {
   type: 'cleaning' | 'maintenance' | 'other';
   assignee?: string;
   notes?: string;
+  paymentStatus?: 'unpaid' | 'paid' | 'waived';
   createdAt?: string;
 }
 

@@ -58,6 +58,7 @@ export function monthDays(
   pace: YearPace = 'unknown',
   blocked: readonly string[] = [],
   sheet: readonly QuotedSheetNight[] = [],
+  hostBases: Readonly<Record<string, number>> = {},
 ): StayDay[] {
   const first = `${yearMonth}-01`;
   const gridStart = addDays(first, -weekdayIndex(first));
@@ -66,8 +67,8 @@ export function monthDays(
   const days: StayDay[] = [];
   for (let i = 0; i < 42; i += 1) {
     const iso = addDays(gridStart, i);
-    const ask = nightAsk(house, iso);
-    const priced = directNight(house, iso, taken, today, pace, sheet);
+    const ask = nightAsk(house, iso, hostBases[iso]);
+    const priced = directNight(house, iso, taken, today, pace, sheet, hostBases);
     const held = blocks.has(iso);
     const stayNight = booked.has(iso) && !held;
     const canStart = iso >= today && !ask.closed && !booked.has(iso) && !blocks.has(iso);
@@ -143,6 +144,7 @@ export function rateCardDays(
   pace: YearPace = 'unknown',
   /** Host-approved guest rates. A night with none keeps the published card. */
   sheet: readonly QuotedSheetNight[] = [],
+  hostBases: Readonly<Record<string, number>> = {},
 ): RateCardDay[] {
   const first = `${yearMonth}-01`;
   const gridStart = addDays(first, -weekdayIndex(first));
@@ -152,7 +154,7 @@ export function rateCardDays(
   const days: RateCardDay[] = [];
   for (let i = 0; i < 42; i += 1) {
     const iso = addDays(gridStart, i);
-    const ask = nightAsk(house, iso);
+    const ask = nightAsk(house, iso, hostBases[iso]);
     const past = iso < today;
     const notYet = ask.closed;
     const held = taken !== null && blocks.has(iso);
@@ -160,7 +162,7 @@ export function rateCardDays(
     const start = !past && !notYet && !booked && !held
       ? shortestStay(house, iso, taken ?? [], today, 'unknown', undefined, [...blocks])
       : null;
-    const priced = directNight(house, iso, taken ?? [], today, knownPace, sheet);
+    const priced = directNight(house, iso, taken ?? [], today, knownPace, sheet, hostBases);
     days.push({
       iso,
       inMonth: iso.slice(0, 7) === yearMonth,

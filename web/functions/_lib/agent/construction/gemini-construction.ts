@@ -1,4 +1,4 @@
-import type { GeminiContent, GeminiFunctionDeclaration, GeminiAgentTurn } from '../gemini-agent';
+import { sanitizeGeminiTools, type GeminiContent, type GeminiFunctionDeclaration, type GeminiAgentTurn } from '../gemini-agent';
 
 const CONSTRUCTION_MODELS = ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash'] as const;
 
@@ -15,7 +15,7 @@ async function callOnce(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents,
-        tools: [{ functionDeclarations: tools }],
+        tools: [{ functionDeclarations: sanitizeGeminiTools(tools) }],
         toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
         generationConfig: { temperature: 0.2 },
       }),

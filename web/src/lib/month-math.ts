@@ -1,0 +1,157 @@
+/**
+ * One month's house profit, from the same inputs everywhere it is shown.
+ *
+ * The dashboard tile, `/api/portfolio/metrics`, and `get_profit_summary` used to disagree:
+ * metrics ignored a logged Mortgage expense and used a standing River mortgage of $0, while the
+ * owner-rent tile used a standing $8,800 mortgage, a 20% fee, and left cleaning off. This is the
+ * shared figure: recognized rent, minus cleaning, minus the mortgage on the books, minus every
+ * other logged house expense.
+ */
+import { cancellationIncomeOf } from './cancellation-income';
+import type { ChannelPayout } from './channel-payout';
+import { recognizedHostRentDollars } from './hospitable-financials';
+import { managementFeeRaw, SPLIT_HOUSES } from './owner-fee';
+
+export type MonthMathExpense = {
+  propertyId: string;
+  month: string;
+  category: string;
+  amount: number;
+};
+
+export type MonthMathStay = {
+  propertyId: string;
+  checkIn: string;
+  checkOut: string;
+  payout: number;
+  status?: string;
+  source?: string;
+  confirmationCode?: string;
+  channelPayout?: ChannelPayout;
+  hospitableHostRevenueCents?: number;
+  cancellationIncome?: number;
+};
+
+export type HouseMonthMath = {
+  propertyId: string;
+  month: string;
+  revenue: number;
+  cleaning: number;
+  mortgage: number;
+  operating: number;
+  expenses: number;
+  profit: number;
+  stayCount: number;
+};
+
+const STANDING_MORTGAGE: Record<string, number> = {
+  ranch: 3133.36,
+  lindon: 1265.14,
+  river: 8800,
+};
+
+const CLEANING_FEE: Record<string, number> = {
+  ranch: 350,
+  lindon: 160,
+  river: 600,
+};
+
+function cents(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function isMortgage(category: string): boolean {
+  return /mortgage|loan/i.test(category);
+}
+
+function isCleaning(category: string): boolean {
+  return category === 'Cleaning' || /clean/i.test(category);
+}
+
+/** Standing mortgage when no Mortgage row is logged. River starts December 2026. */
+export function standingMortgageDollars(propertyId: string, month: string): number {
+  if (propertyId === 'river' && month < '2026-12') return 0;
+  return STANDING_MORTGAGE[propertyId] ?? 0;
+}
+
+/**
+ * Mortgage for the month. A logged Mortgage (or loan) expense is the figure.
+ * With none logged, the standing house mortgage is used so a month is not silently $0.
+ */
+export function monthMortgageDollars(
+  propertyId: string,
+  month: string,
+  expenses: readonly MonthMathExpense[],
+): number {
+  const logged = expenses.filter(
+    (row) => row.propertyId === propertyId && row.month === month && isMortgage(row.category),
+  );
+  if (logged.length > 0) return cents(logged.reduce((sum, row) => sum + (Number(row.amount) || 0), 0));
+  return cents(standingMortgageDollars(propertyId, month));
+}
+
+export function houseMonthMath(
+  propertyId: string,
+  month: string,
+  expenses: readonly MonthMathExpense[],
+  reservations: readonly MonthMathStay[],
+  extraCleaningFees: Record<string, number> = {},
+): HouseMonthMath {
+  let revenue = 0;
+  let stayCount = 0;
+  for (const stay of reservations) {
+    if (stay.propertyId !== propertyId) continue;
+    if (stay.status === 'cancelled' || stay.status === 'blocked') continue;
+    if (!stay.checkIn.startsWith(month)) continue;
+    revenue += recognizedHostRentDollars(stay);
+    stayCount += 1;
+  }
+  for (const stay of reservations) {
+    if (stay.propertyId !== propertyId) continue;
+    if (!stay.checkIn.startsWith(month)) continue;
+    revenue += cancellationIncomeOf(stay);
+  }
+
+  const monthRows = expenses.filter((row) => row.propertyId === propertyId && row.month === month);
+  const cleaningLogged = monthRows.filter((row) => isCleaning(row.category)).reduce((sum, row) => sum + row.amount, 0);
+  const extra = Number(extraCleaningFees[`${propertyId}-${month}`] || 0);
+  const cleaning = (cleaningLogged > 0 ? cleaningLogged : stayCount * (CLEANING_FEE[propertyId] ?? 0)) + extra;
+  const mortgage = monthMortgageDollars(propertyId, month, expenses);
+  const operating = monthRows
+    .filter((row) => !isMortgage(row.category) && !isCleaning(row.category))
+    .reduce((sum, row) => sum + row.amount, 0);
+  const expenseTotal = cents(cleaning + mortgage + operating);
+  return {
+    propertyId,
+    month,
+    revenue: cents(revenue),
+    cleaning: cents(cleaning),
+    mortgage: cents(mortgage),
+    operating: cents(operating),
+    expenses: expenseTotal,
+    profit: cents(revenue - expenseTotal),
+    stayCount,
+  };
+}
+
+export type HouseOwnerShare = {
+  brandon: number;
+  todd: number | null;
+  mgtFee: number | null;
+};
+
+/**
+ * Partner shares from the same month math as house profit.
+ * Ranch and River take the 20% fee on rent after cleaning, then split what remains 50/50.
+ * Lindon stays with Brandon and takes no fee.
+ */
+export function houseOwnerShare(propertyId: string, math: HouseMonthMath): HouseOwnerShare {
+  if (!(SPLIT_HOUSES as readonly string[]).includes(propertyId)) {
+    return { brandon: math.profit, todd: null, mgtFee: null };
+  }
+  const basis = math.revenue - math.cleaning;
+  const mgtFee = managementFeeRaw(basis);
+  const leftover = basis - mgtFee - (math.mortgage + math.operating);
+  const share = leftover / 2;
+  return { brandon: cents(mgtFee + share), todd: cents(share), mgtFee: cents(mgtFee) };
+}
