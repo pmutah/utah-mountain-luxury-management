@@ -318,7 +318,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
        */
       ...(stay.units && stay.units.length > 0 ? { units: stay.units } : {}),
     });
-    created.push({ id: row.id, propertyId: row.propertyId });
+    created.push({ id: row.id, propertyId: row.propertyId as HouseId });
   }
   const primary = created[0]!;
   // Read the holds before releasing them: whether one had already expired decides whether the host

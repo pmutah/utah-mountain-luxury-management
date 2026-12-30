@@ -101,6 +101,12 @@ Signed-in browser: `/api/muse/enter?token=` or `/api/amanda/enter?token=`.
 - GET `/api/construction/project`
 - GET `/api/esign/templates`
 - POST `/api/esign/parse-invoice` — import a contractor invoice or email onto a lien waiver (`type`: text / image / gmail / gmail-search)
+- GET `/api/portfolio/snapshot?month=YYYY-MM` — live snapshot of upcoming stays (including River units `river-main`, `river-wing`, `river-suite`), bills, cash with as-of, outgoing queue, and Brandon's take. Past months are actuals; the current month is month-to-date plus booked remainder; future months are a booked projection labeled as a projection.
+- GET/POST `/api/portfolio/cash` — cash snapshots. POST `{ bank, accountName, mask, current, available, asOf }`. Display only; never profit math. No bank credentials.
+- GET/POST `/api/bills`, PATCH/DELETE `/api/bills/:id`, POST `/api/bills/:id/pay` — bills and payables. Marking paid logs the expense.
+- GET `/api/payments`, GET/POST `/api/payments/payees`, POST `/api/payments/approve`, POST `/api/payments/:id/observe` — Melio payment queue. Bank details stay with Melio.
+- GET/POST `/api/operations/cleaning` — UML cleaning tasks. POST `{ id, action }` notify/accept/decline/complete/mark_paid.
+- DELETE `/api/book/requests/:id` — silent dismiss of a direct booking request. Same as POST `/api/book/discard`. No guest notification.
 - GET/POST `/api/reservations` and PATCH/DELETE `/api/reservations/:id` — GET does not import. `GET /api/reservations?status=cancelled` is the cancelled-stay audit list. DELETE removes a custom stay or hides a built-in one. If-Match is the row version; 409 means reload. On Guests, `[data-bot="reservation-delete"]` asks first. Cancelled stays are listed read-only under `[data-bot="cancelled-stays"]`.
 - POST `/api/reservations/channel-payouts` — preview and record previously disbursed Airbnb or Vrbo host payouts. `{ mode: "verify", reservationId, amountUsd }` or `amount` records a verified payout, stores provenance, and clears `channelPayoutPending`. The same write is `manage_reservations` action `record_payout`. Guests → **Import paid channel payouts** takes Airbnb Earnings → Paid or Vrbo Payment history CSV; the dossier can record a platform-verified amount. `channelPayoutPending` means unknown, not zero. P&L excludes pending amounts and does not use a booking confirmation as payment evidence.
 - GET `/api/reservations/:id/dossier` — the guest dossier for one stay: booking, surveys, payout history, and stay requests.

@@ -27,6 +27,7 @@ export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env }) =
       eventCount: synced.events.length,
       fetchedAt: synced.fetchedAt,
       reservationSync: synced.reservationSync,
+      hospitableSync: synced.hospitableSync,
       discrepancyCount: synced.discrepancies.length,
       channelContacts: synced.channelContacts,
       portals,

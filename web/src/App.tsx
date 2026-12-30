@@ -18,6 +18,12 @@ import { Header } from './components/Header';
 const PortfolioOverview = lazy(() =>
   import('./components/PortfolioOverview').then((m) => ({ default: m.PortfolioOverview })),
 );
+const PortfolioSnapshot = lazy(() =>
+  import('./components/PortfolioSnapshot').then((m) => ({ default: m.PortfolioSnapshot })),
+);
+const PaymentsDesk = lazy(() =>
+  import('./components/PaymentsDesk').then((m) => ({ default: m.PaymentsDesk })),
+);
 const GuestsPanel = lazy(() =>
   import('./components/GuestsPanel').then((m) => ({ default: m.GuestsPanel })),
 );
@@ -456,6 +462,12 @@ function Dashboard() {
                 (activeTab === 'river' && riverView === 'rental')) && <BooksUnread />}
             {activeTab === 'portfolio' && booksPaused && <HomePausedDesk />}
             {activeTab === 'portfolio' && !booksPaused && (
+              <PortfolioSnapshot refreshAt={loadedAt?.getTime()} />
+            )}
+            {activeTab === 'portfolio' && !booksPaused && (
+              <PaymentsDesk refreshAt={loadedAt?.getTime()} />
+            )}
+            {activeTab === 'portfolio' && !booksPaused && (
               <OwnerRentDesk
                 month={currentMonth}
                 hideLindon={hideLindon}
@@ -464,6 +476,7 @@ function Dashboard() {
                 extraCleaningFees={data.extraCleaningFees}
                 onOpenHouse={(id) => go(id)}
                 onSynced={() => void load()}
+                onMonthChange={setCurrentMonth}
                 refreshAt={loadedAt?.getTime()}
               />
             )}

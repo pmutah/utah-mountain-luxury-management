@@ -1,5 +1,5 @@
 import { hostDenied, hostOnly } from '../../_lib/auth';
-import { corsJson, PROPERTIES } from '../../_lib/data';
+import { corsJson, propertyName } from '../../_lib/data';
 import { readJsonBody } from '../../_lib/json-body';
 import { findReservationAnyStatus, updateReservation } from '../../_lib/reservations-store';
 import { upsertSurveyForStay, markSurveySent } from '../../_lib/survey-store';
@@ -43,7 +43,7 @@ async function sendQuickSurvey(request: Request, env: AgentEnv, reservationId: s
         return corsJson(request, { error: 'No valid guest email is on file.', link, token: survey.token }, 400, headers);
       }
 
-      const property = PROPERTIES[stay.propertyId]?.name ?? stay.propertyId;
+      const property = propertyName(stay.propertyId);
       const firstName = stay.guestName.trim().split(/\s+/)[0] || 'there';
       const sent = await gmailSend(
         env,
@@ -69,7 +69,7 @@ async function sendQuickSurvey(request: Request, env: AgentEnv, reservationId: s
         return corsJson(request, { error: 'No guest phone is on file.', link, token: survey.token }, 400, headers);
       }
       const firstName = stay.guestName.trim().split(/\s+/)[0] || 'there';
-      const property = PROPERTIES[stay.propertyId]?.name ?? stay.propertyId;
+      const property = propertyName(stay.propertyId);
       const sent = await sendTwilioSms(
         env,
         phone,
@@ -139,7 +139,7 @@ export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env }) =
 
   const origin = new URL(request.url).origin;
   const link = surveyPublicUrl(origin, survey.token);
-  const propertyName = PROPERTIES[stay.propertyId]?.name ?? stay.propertyId;
+  const stayPropertyName = propertyName(stay.propertyId);
   const variant = survey.variant ?? surveyVariantForProperty(stay.propertyId);
   const guideOn = await guideEnabled(env, stay.propertyId);
 
@@ -148,10 +148,10 @@ export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env }) =
     const sent = await gmailSend(
       env,
       email,
-      surveyEmailSubject(propertyName, guideOn),
+      surveyEmailSubject(stayPropertyName, guideOn),
       surveyEmailBody({
         guestName: stay.guestName,
-        propertyName,
+        propertyName: stayPropertyName,
         checkIn: stay.checkIn,
         checkOut: stay.checkOut,
         link,
@@ -184,7 +184,7 @@ export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env }) =
     const sent = await sendTwilioSms(
       env,
       phone,
-      surveySmsBody({ guestName: stay.guestName, propertyName, link, guideOn }),
+      surveySmsBody({ guestName: stay.guestName, propertyName: stayPropertyName, link, guideOn }),
     );
     if (sent.error) {
       // Same rule for the text channel: the link is the useful part, so it goes back with the failure.

@@ -56,7 +56,8 @@ export function allowedHouses(role: Role): readonly ('ranch' | 'lindon' | 'river
 
 export function mayReadHouse(role: Role, house: string): boolean {
   const allowed = allowedHouses(role);
-  return allowed === null || allowed.includes(house as 'ranch' | 'lindon' | 'river');
+  const rolled = house === 'river-main' || house === 'river-wing' || house === 'river-suite' ? 'river' : house;
+  return allowed === null || allowed.includes(rolled as 'ranch' | 'lindon' | 'river');
 }
 
 export type RoleEnv = {
@@ -252,7 +253,8 @@ export function stripHouses<T extends { propertyId?: string }>(rows: readonly T[
   return rows.filter((row) => {
     const house = row.propertyId;
     if (!house) return true;
-    return allowed.includes(house as 'ranch' | 'lindon' | 'river');
+    const rolled = house === 'river-main' || house === 'river-wing' || house === 'river-suite' ? 'river' : house;
+    return allowed.includes(rolled as 'ranch' | 'lindon' | 'river');
   });
 }
 

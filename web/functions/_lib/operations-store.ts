@@ -54,6 +54,18 @@ const DEFAULT_PROPERTY_CONFIG: Record<PropertyId, PropertyOpsConfig> = {
     lockCodeTemplate:
       'Your door code is {code}. Check-in after 4pm. House manual and lock details are sent after booking.',
   },
+  'river-main': {
+    houseRules: 'River Main Lodge. Same house rules as the River House.',
+    lockCodeTemplate: 'Your door code is {code}. Check-in after 4pm.',
+  },
+  'river-wing': {
+    houseRules: 'River Recreation Wing. Same house rules as the River House.',
+    lockCodeTemplate: 'Your door code is {code}. Check-in after 4pm.',
+  },
+  'river-suite': {
+    houseRules: 'River Garage Suite. Same house rules as the River House.',
+    lockCodeTemplate: 'Your door code is {code}. Check-in after 4pm.',
+  },
 };
 
 export async function loadPropertyConfig(
@@ -64,6 +76,9 @@ export async function loadPropertyConfig(
     ranch: { ...DEFAULT_PROPERTY_CONFIG.ranch, ...stored.ranch },
     lindon: { ...DEFAULT_PROPERTY_CONFIG.lindon, ...stored.lindon },
     river: { ...DEFAULT_PROPERTY_CONFIG.river, ...stored.river },
+    'river-main': { ...DEFAULT_PROPERTY_CONFIG['river-main'], ...stored['river-main'] },
+    'river-wing': { ...DEFAULT_PROPERTY_CONFIG['river-wing'], ...stored['river-wing'] },
+    'river-suite': { ...DEFAULT_PROPERTY_CONFIG['river-suite'], ...stored['river-suite'] },
   };
 }
 

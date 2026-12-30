@@ -155,6 +155,38 @@ export async function publishApprovedRates(
   if (!gate.on || gate.unit === null) {
     return { ok: false, sent: [], refused: nights.map((n) => ({ listing: String(n.listing), date: n.date, why: gate.line })), line: gate.line };
   }
+  return sendCalendarNights(env, nights, gate.unit, fetchImpl);
+}
+
+/**
+ * Push a host-net base set by `set_rates`. UML is the pricing front door, so this does not wait
+ * on the approved-rate publish switch. It still refuses without a token and a declared price unit.
+ */
+export async function pushHostNetCalendar(
+  env: PublishEnv,
+  nights: readonly PublishNight[],
+  fetchImpl: typeof fetch = fetch,
+): Promise<PublishOutcome> {
+  const token = hospitableToken(env);
+  const rawUnit = (env.HOSPITABLE_PRICE_UNIT ?? '').trim().toLowerCase();
+  const unit: PriceUnit | null = rawUnit === 'cents' || rawUnit === 'dollars' ? rawUnit : null;
+  if (!token) {
+    const line = 'Hospitable is not connected, so the base rate was saved in UML and not pushed.';
+    return { ok: false, sent: [], refused: nights.map((n) => ({ listing: String(n.listing), date: n.date, why: line })), line };
+  }
+  if (unit === null) {
+    const line = 'HOSPITABLE_PRICE_UNIT must be `cents` or `dollars` before a base rate can be pushed. The UML rate was saved.';
+    return { ok: false, sent: [], refused: nights.map((n) => ({ listing: String(n.listing), date: n.date, why: line })), line };
+  }
+  return sendCalendarNights(env, nights, unit, fetchImpl);
+}
+
+async function sendCalendarNights(
+  env: PublishEnv,
+  nights: readonly PublishNight[],
+  unit: PriceUnit,
+  fetchImpl: typeof fetch,
+): Promise<PublishOutcome> {
 
   const refused: PublishOutcome['refused'] = [];
   const byProperty = new Map<string, PushNightForSend[]>();
@@ -171,12 +203,12 @@ export async function publishApprovedRates(
       });
       continue;
     }
-    if (amountFor(night.rate, gate.unit) === null) {
+    if (amountFor(night.rate, unit) === null) {
       refused.push({
         listing: String(night.listing),
         date: night.date,
         why:
-          gate.unit === 'cents'
+          unit === 'cents'
             ? `A rate of ${night.rate} is not a whole number of cents.`
             : `A rate of ${night.rate} is not a price above zero.`,
       });
@@ -189,7 +221,7 @@ export async function publishApprovedRates(
 
   const sent: PublishOutcome['sent'] = [];
   for (const [property, list] of byProperty) {
-    const batches = calendarBatches(list, gate.unit);
+    const batches = calendarBatches(list, unit);
     if (!Array.isArray(batches)) {
       // The union's failure arm carries `error`; anything that is not a batch list is a refusal, not a send.
       refused.push({ listing: property, why: String((batches as { error?: unknown }).error ?? 'The plan could not be batched.') });

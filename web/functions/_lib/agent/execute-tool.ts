@@ -1,4 +1,4 @@
-import { calculateMetrics, isExpenseProperty, PROPERTIES } from '../data';
+import { calculateMetrics, isExpenseProperty, propertyName } from '../data';
 import { mergeAllExpenses, saveCustomExpenses, loadCustomExpenses, newExpenseId, withReceiptUrls } from '../expenses';
 import { archiveExpense } from '../expense-archive';
 import { storeReceiptForExpense, appendReceiptWarning } from '../receipt-store';
@@ -61,6 +61,28 @@ import {
 import { buildYieldPlan, suggestRateAdjustment } from '../pricing-doctrine';
 import { annotateYieldPlan, applySharedWork, type WorkOwner } from '../agent-work';
 import type { AgentEnv, PropertyId, ToolStep } from './types';
+import { parseCashSnapshot, recordCashSnapshot, latestCashAccounts } from '../cash-store';
+import {
+  billsDueWithin,
+  createBill,
+  deleteBill,
+  loadBills,
+  markBillPaid,
+  parseBillInput,
+  updateBill,
+} from '../bills-store';
+import { ensureCheckoutCleaningTasks, completeCleaningTask, notifyCleanerForTask, setCleanerAssignment } from '../cleaning-ops';
+import {
+  approvePayments,
+  loadPayees,
+  markPaymentDebitObserved,
+  refreshPaymentQueue,
+  upsertPayee,
+} from '../payments-store';
+import { buildPortfolioSnapshot } from '../snapshot';
+import { stayPropertyName } from '../../../src/lib/stay-properties';
+import { pushHostNetCalendar } from '../../../src/lib/market/rate-publish';
+import { AIRBNB_KEEP, VRBO_KEEP } from '../../../src/lib/revenue-goals';
 import { bookingInbox } from '../../../src/lib/booking-inbox';
 import { suggestedPayoutLine, suggestedPayouts } from '../../../src/lib/payout-suggest';
 import { isDeclineReason } from '../../../src/lib/booking-decline';
@@ -79,6 +101,7 @@ import {
 import { reconcileStatementAgainstExpenses } from '../../../src/lib/statement-reconciler';
 import { onRequestPost as acceptRoute } from '../../api/book/accept';
 import { onRequestPost as declineRoute } from '../../api/book/decline';
+import { onRequestPost as discardRoute } from '../../api/book/discard';
 import { runGovernanceAction } from '../muse/governance';
 import {
   executeSmartCommand,
@@ -230,7 +253,7 @@ async function handleFinances(
   if (action === 'log_expense') {
     const propertyIdRaw = String(args.propertyId ?? '');
     if (!isExpenseProperty(propertyIdRaw)) {
-      return { error: 'propertyId must be ranch, lindon, river, construction, or household' };
+      return { error: 'propertyId must be ranch, lindon, river, river-main, river-wing, river-suite, construction, or household' };
     }
     const month = String(args.month ?? new Date().toISOString().slice(0, 7));
     const amount = Number(args.amount);
@@ -396,7 +419,7 @@ async function handleFinances(
      */
     const owner: Record<string, { todd: number | null; brandon: number | null; mgtFee: number | null }> = {};
     for (const month of months) {
-      for (const pid of ['ranch', 'lindon', 'river'] as PropertyId[]) {
+      for (const pid of ['ranch', 'lindon', 'river'] as const) {
         const metrics = calculateMetrics(pid, month, fees, allExpenses, reservations);
         totalRevenue += metrics.revenue;
         totalProfit += metrics.profit;
@@ -576,6 +599,101 @@ async function handleFinances(
     };
   }
 
+  if (action === 'record_cash_snapshot') {
+    const parsed = parseCashSnapshot(args);
+    if ('error' in parsed) return parsed;
+    const saved = await recordCashSnapshot(env, parsed);
+    return { ok: true, account: saved, displayOnly: true, profitMath: false };
+  }
+
+  if (action === 'list_cash') {
+    const accounts = await latestCashAccounts(env);
+    return { accounts, displayOnly: true, profitMath: false };
+  }
+
+  if (action === 'list_bills') {
+    const bills = await loadBills(env);
+    const dueWithinDays = args.dueWithinDays !== undefined ? Number(args.dueWithinDays) : undefined;
+    const list = dueWithinDays !== undefined && Number.isFinite(dueWithinDays) ? billsDueWithin(bills, dueWithinDays) : bills;
+    return { bills: list, count: list.length };
+  }
+
+  if (action === 'create_bill') {
+    const parsed = parseBillInput(args);
+    if ('error' in parsed) return parsed;
+    const bill = await createBill(env, parsed);
+    return { ok: true, bill };
+  }
+
+  if (action === 'update_bill') {
+    const id = String(args.id ?? '').trim();
+    if (!id) return { error: 'id is required for update_bill' };
+    const parsed = parseBillInput(args, true);
+    if ('error' in parsed) return parsed;
+    const bill = await updateBill(env, id, parsed);
+    return bill ? { ok: true, bill } : { error: 'Bill not found' };
+  }
+
+  if (action === 'mark_bill_paid') {
+    const id = String(args.id ?? '').trim();
+    if (!id) return { error: 'id is required for mark_bill_paid' };
+    const paid = await markBillPaid(env, id, args.paidDate ? String(args.paidDate) : undefined);
+    if ('error' in paid) return paid;
+    return { ok: true, bill: paid.bill, expense: paid.expense, expenseId: paid.expense.id, nextBill: paid.nextBill ?? null };
+  }
+
+  if (action === 'delete_bill') {
+    const id = String(args.id ?? '').trim();
+    if (!id) return { error: 'id is required for delete_bill' };
+    const ok = await deleteBill(env, id);
+    return ok ? { ok: true, id } : { error: 'Bill not found' };
+  }
+
+  if (action === 'get_snapshot') {
+    const month = args.month ? String(args.month) : undefined;
+    return buildPortfolioSnapshot(env, month);
+  }
+
+  if (action === 'list_payees') {
+    return { payees: await loadPayees(env), rail: 'melio', bankDetailsHeldByRail: true };
+  }
+
+  if (action === 'upsert_payee') {
+    if (args.account !== undefined || args.routing !== undefined) {
+      return { error: 'Bank details stay with Melio. UML does not store them.' };
+    }
+    const name = String(args.name ?? args.payee ?? '').trim();
+    const purpose = String(args.purpose ?? '').trim();
+    if (!name || !purpose) return { error: 'name and purpose are required' };
+    const payee = await upsertPayee(env, {
+      id: args.id ? String(args.id) : undefined,
+      name,
+      purpose,
+      defaultAmount: args.amount !== undefined ? Number(args.amount) : undefined,
+      schedule: args.schedule ? String(args.schedule) : undefined,
+    });
+    return { ok: true, payee };
+  }
+
+  if (action === 'list_payments') {
+    const payments = await refreshPaymentQueue(env, args.month ? String(args.month) : undefined);
+    return { payments, rail: 'melio' };
+  }
+
+  if (action === 'approve_payments') {
+    const ids = Array.isArray(args.ids) ? args.ids.map(String) : args.id ? [String(args.id)] : [];
+    if (ids.length === 0) return { error: 'id or ids is required' };
+    const approved = await approvePayments(env, ids);
+    return { ok: true, approved, note: 'Approved in UML. Melio sends ACH after the Melio account is connected.' };
+  }
+
+  if (action === 'observe_payment_debit') {
+    const id = String(args.id ?? '').trim();
+    if (!id) return { error: 'id is required' };
+    const paid = await markPaymentDebitObserved(env, id, args.paidDate ? String(args.paidDate) : undefined);
+    return 'error' in paid ? paid : { ok: true, payment: paid };
+  }
+
   return { error: `Unknown action: ${action}` };
 }
 
@@ -590,7 +708,9 @@ async function handleReservations(
     if (args.status === 'cancelled') {
       const cancelled = (await getAllReservations(env, { reconciliation: true })).filter((row) => {
         if (row.status !== 'cancelled') return false;
-        if (args.propertyId && row.propertyId !== args.propertyId) return false;
+        if (args.propertyId === 'river') {
+          if (row.propertyId !== 'river' && row.propertyId !== 'river-main' && row.propertyId !== 'river-wing' && row.propertyId !== 'river-suite') return false;
+        } else if (args.propertyId && row.propertyId !== args.propertyId) return false;
         return true;
       });
       return { reservations: cancelled, count: cancelled.length };
@@ -831,10 +951,11 @@ async function handleCalendar(
       eventCount: result.events.length,
       fetchedAt: result.fetchedAt,
       reservationSync: result.reservationSync,
+      hospitableSync: result.hospitableSync,
       discrepancyCount: issues.length,
       discrepancies: issues,
       report: action === 'resync_hospitable'
-        ? `Resynced ${result.events.length} calendar events. ${issues.length} discrepancies remain.`
+        ? `Resynced ${result.events.length} calendar events and Hospitable reservations (${result.hospitableSync.datesCorrected} date corrections, ${result.hospitableSync.created} created). ${issues.length} discrepancies remain.`
         : undefined,
     };
   }
@@ -876,7 +997,7 @@ async function deskCall(
   route: (context: never) => Response | Promise<Response>,
   env: AgentEnv,
   body: Record<string, unknown>,
-  what: 'accept' | 'decline',
+  what: 'accept' | 'decline' | 'discard',
 ): Promise<Record<string, unknown>> {
   const password = typeof (env as { DASHBOARD_PASSWORD?: string }).DASHBOARD_PASSWORD === 'string'
     ? (env as { DASHBOARD_PASSWORD?: string }).DASHBOARD_PASSWORD
@@ -1040,6 +1161,7 @@ async function handleOperations(
   }
 
   if (action === 'list_tasks') {
+    await ensureCheckoutCleaningTasks(env);
     const tasks = await loadOpsTasks(env);
     const propertyId = args.propertyId as PropertyId | undefined;
     /*
@@ -1066,7 +1188,14 @@ async function handleOperations(
             : `${turn.houseName} checks out ${turn.checkout}${turn.nextCheckIn ? `; next arrival ${turn.nextCheckIn} (${turn.gapNights} empty ${turn.gapNights === 1 ? 'night' : 'nights'})` : '; no next booking yet'}.`,
       }));
     return {
-      tasks: (propertyId ? tasks.filter((t) => t.propertyId === propertyId) : tasks).map((task) => ({
+      tasks: (propertyId
+        ? tasks.filter((t) =>
+            propertyId === 'river'
+              ? t.propertyId === 'river' || t.propertyId === 'river-main' || t.propertyId === 'river-wing' || t.propertyId === 'river-suite'
+              : t.propertyId === propertyId,
+          )
+        : tasks
+      ).map((task) => ({
         ...task,
         assignee: task.assignee ?? null,
         status: task.status,
@@ -1115,34 +1244,63 @@ async function handleOperations(
 
   if (action === 'draft_guest_message') {
     const propertyId = args.propertyId as PropertyId;
-    const prop = PROPERTIES[propertyId];
+    const name = propertyName(propertyId);
     const body = draftGuestCheckInMessage(
       String(args.guestName ?? 'Guest'),
-      prop.name,
+      name,
       String(args.checkIn ?? ''),
       config[propertyId],
       args.lockCode ? String(args.lockCode) : '****',
     );
     const draft = await createEmailDraft(env, {
-      subject: `Check-in info — ${prop.name}`,
+      subject: `Check-in info — ${name}`,
       body,
     });
     return { ok: true, draft, message: body };
   }
 
   if (action === 'notify_cleaner') {
+    await ensureCheckoutCleaningTasks(env);
+    const tasks = await loadOpsTasks(env);
+    const taskId = args.id ? String(args.id) : '';
+    const task = taskId
+      ? tasks.find((row) => row.id === taskId)
+      : tasks.find((row) => row.propertyId === args.propertyId && row.dueDate === String(args.dueDate ?? '') && row.type === 'cleaning');
+    if (task) {
+      const notice = await notifyCleanerForTask(env, task);
+      return { ok: true, ...notice, notification: notice.body };
+    }
     const propertyId = args.propertyId as PropertyId;
-    const prop = PROPERTIES[propertyId];
     const body = draftCleanerNotification(
-      prop.name,
+      stayPropertyName(propertyId),
       String(args.dueDate ?? new Date().toISOString().slice(0, 10)),
-      config[propertyId],
+      config[propertyId] ?? config.river,
     );
     const draft = await createEmailDraft(env, {
-      subject: `Cleaning turnover — ${prop.name}`,
+      subject: `Cleaning turnover — ${stayPropertyName(propertyId)}`,
       body,
     });
     return { ok: true, draft, notification: body };
+  }
+
+  if (action === 'accept_cleaning' || action === 'decline_cleaning') {
+    const id = String(args.id ?? '').trim();
+    if (!id) return { error: 'id is required' };
+    const task = await setCleanerAssignment(env, id, action === 'accept_cleaning' ? 'accepted' : 'declined');
+    return task ? { ok: true, task } : { error: 'Not found' };
+  }
+
+  if (action === 'complete_cleaning') {
+    const id = String(args.id ?? '').trim();
+    if (!id) return { error: 'id is required' };
+    const done = await completeCleaningTask(env, id);
+    return 'error' in done ? done : { ok: true, ...done };
+  }
+
+  if (action === 'dismiss_request') {
+    const requestId = String(args.requestId ?? args.id ?? '').trim();
+    if (!requestId) return { error: 'requestId is required' };
+    return deskCall(discardRoute, env, { id: requestId }, 'discard');
   }
 
   return { error: `Unknown action: ${action}` };
@@ -1322,16 +1480,32 @@ async function handlePricing(
 
   if (action === 'get_rates') {
     const rates = await loadBaseNightlyRates(env);
-    const propertyId = args.propertyId === 'ranch' || args.propertyId === 'lindon' || args.propertyId === 'river' ? args.propertyId : undefined;
+    const propertyId =
+      args.propertyId === 'ranch' ||
+      args.propertyId === 'lindon' ||
+      args.propertyId === 'river' ||
+      args.propertyId === 'river-main' ||
+      args.propertyId === 'river-wing' ||
+      args.propertyId === 'river-suite'
+        ? args.propertyId
+        : undefined;
     return { rates: propertyId ? { [propertyId]: rates[propertyId] ?? {} } : rates };
   }
 
   if (action === 'set_rates') {
-    const propertyId = args.propertyId === 'ranch' || args.propertyId === 'lindon' || args.propertyId === 'river' ? args.propertyId : '';
+    const propertyId =
+      args.propertyId === 'ranch' ||
+      args.propertyId === 'lindon' ||
+      args.propertyId === 'river' ||
+      args.propertyId === 'river-main' ||
+      args.propertyId === 'river-wing' ||
+      args.propertyId === 'river-suite'
+        ? args.propertyId
+        : '';
     const from = String(args.from ?? '');
     const to = String(args.to ?? '');
     const nightlyRate = Number(args.nightlyRate);
-    if (!propertyId) return { error: 'propertyId must be ranch, lindon, or river' };
+    if (!propertyId) return { error: 'propertyId must be ranch, lindon, river, river-main, river-wing, or river-suite' };
     if (!isRealDay(from) || !isRealDay(to) || to < from) return { error: 'from and to must be real days, and to must be on or after from' };
     if (!Number.isFinite(nightlyRate) || nightlyRate <= 0) return { error: 'nightlyRate must be a host-net dollar amount above zero' };
     const overrides = args.overrides && typeof args.overrides === 'object' && !Array.isArray(args.overrides)
@@ -1349,7 +1523,24 @@ async function handlePricing(
     }
     rates[propertyId] = house;
     await saveBaseNightlyRates(env, rates);
-    return { ok: true, propertyId, from, to, set, note: 'Host-net base rates saved. Channels gross these up. Nothing was sent to Airbnb, VRBO, or Hospitable.' };
+    const airbnb = set.map((night) => ({ date: night.date, rate: Math.ceil(night.nightlyRate / AIRBNB_KEEP) }));
+    const vrbo = set.map((night) => ({ date: night.date, rate: Math.ceil(night.nightlyRate / VRBO_KEEP) }));
+    const pushed = await pushHostNetCalendar(
+      env as never,
+      set.map((night) => ({ listing: propertyId, date: night.date, rate: night.nightlyRate })),
+    );
+    return {
+      ok: true,
+      propertyId,
+      from,
+      to,
+      set,
+      channels: { airbnb, vrbo, rule: 'Airbnb list = host-net ÷ 0.845, Vrbo list = host-net ÷ 0.92, both rounded up.' },
+      hospitable: pushed,
+      note: pushed.ok
+        ? 'Host-net base rates saved and pushed to the Hospitable calendar. Channels gross these up.'
+        : `Host-net base rates saved. Hospitable push: ${pushed.line}`,
+    };
   }
 
   if (action === 'dismiss_alert' && args.id) {
@@ -1367,7 +1558,7 @@ async function handleSmartHome(
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const propertyId = typeof args.propertyId === 'string' && ['river', 'ranch', 'lindon'].includes(args.propertyId)
-    ? (args.propertyId as PropertyId)
+    ? (args.propertyId as 'river' | 'ranch' | 'lindon')
     : undefined;
 
   if (action === 'list_audit') {
@@ -1409,7 +1600,7 @@ async function handleSmartHome(
 
   const all = await seedDefaultDevicesIfEmpty(env);
   const filtered = propertyId ? all.filter((d) => d.propertyId === propertyId) : all;
-  const targets: PropertyId[] = propertyId ? [propertyId] : ['river', 'ranch', 'lindon'];
+  const targets: Array<'river' | 'ranch' | 'lindon'> = propertyId ? [propertyId] : ['river', 'ranch', 'lindon'];
   const stateGroups = await Promise.all(targets.map((pid) => readPropertyStates(env, pid)));
   const states = stateGroups.flat();
   const summaries = summarizeDevices(all, states);
@@ -1435,7 +1626,7 @@ async function handleConciergeBudgets(
       return { ok: false, error: 'Provide propertyId, stayCapCents, and perOrderCapCents.' };
     }
     const saved = await savePropertyBudgetPolicy(env, {
-      propertyId: args.propertyId as PropertyId,
+      propertyId: args.propertyId as 'ranch' | 'lindon' | 'river',
       stayCapCents: args.stayCapCents,
       perOrderCapCents: args.perOrderCapCents,
       merchants: (args.merchants as Partial<Record<ConciergeMerchant, boolean>>) ?? undefined,
@@ -1450,7 +1641,7 @@ async function handleConciergeBudgets(
     }
     const saved = await setStayBudgetOverride(env, {
       stayKey: args.stayKey,
-      propertyId: args.propertyId as PropertyId,
+      propertyId: args.propertyId as 'ranch' | 'lindon' | 'river',
       ...(typeof args.stayCapCents === 'number' ? { stayCapCents: args.stayCapCents } : {}),
       ...(typeof args.perOrderCapCents === 'number' ? { perOrderCapCents: args.perOrderCapCents } : {}),
       ...(typeof args.paused === 'boolean' ? { paused: args.paused } : {}),

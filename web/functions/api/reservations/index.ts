@@ -12,6 +12,7 @@ import {
 import type { AgentEnv } from '../../_lib/agent/types';
 import { readOrRefuse } from '../../_lib/read-guard';
 import { allowedHouses, refuseReadOnly, resolveCaller, stripHouses } from '../../_lib/roles';
+import { isStayProperty } from '../../_lib/data';
 import { audit, auditActorFor } from '../../_lib/platform/audit-store';
 
 /** A booking list is a live read. A cached copy is how version 1 and version 2 take turns. */
@@ -24,7 +25,7 @@ export const onRequestGet: PagesFunction<AgentEnv> = async ({ request, env }) =>
    * copies of the reservation list kept replacing each other. Import runs from POST /api/calendar/sync.
    */
   const url = new URL(request.url);
-  const propertyId = url.searchParams.get('propertyId') as 'ranch' | 'lindon' | 'river' | null;
+  const propertyId = url.searchParams.get('propertyId');
   const when = url.searchParams.get('when') as 'upcoming' | 'current' | 'past' | null;
   const wantCancelled = url.searchParams.get('status') === 'cancelled';
 
@@ -54,10 +55,12 @@ export const onRequestGet: PagesFunction<AgentEnv> = async ({ request, env }) =>
      * `filterReservations` also drops cancelled rows, so house and date filters are applied here by hand.
      */
     list = list.filter((row) => row.status === 'cancelled');
-    if (propertyId) list = list.filter((row) => row.propertyId === propertyId);
+    if (propertyId === 'river') {
+      list = list.filter((row) => row.propertyId === 'river' || row.propertyId === 'river-main' || row.propertyId === 'river-wing' || row.propertyId === 'river-suite');
+    } else if (propertyId) list = list.filter((row) => row.propertyId === propertyId);
   } else if (propertyId || when) {
     list = filterReservations(list, {
-      propertyId: propertyId ?? undefined,
+      propertyId: (propertyId as 'ranch' | 'lindon' | 'river' | 'river-main' | 'river-wing' | 'river-suite' | null) ?? undefined,
       when: when ?? undefined,
     });
   }
@@ -87,7 +90,7 @@ export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env }) =
   if (readOnly) return readOnly;
   const parsed = await readJsonBody<{
     guestName: string;
-    propertyId: 'ranch' | 'lindon' | 'river';
+    propertyId: 'ranch' | 'lindon' | 'river' | 'river-main' | 'river-wing' | 'river-suite';
     checkIn: string;
     checkOut: string;
     payout?: number;
@@ -118,6 +121,9 @@ export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env }) =
 
   if (!body.propertyId || !body.checkIn || !body.checkOut) {
     return corsJson(request, { error: 'propertyId, checkIn, checkOut required' }, 400);
+  }
+  if (!isStayProperty(body.propertyId)) {
+    return corsJson(request, { error: 'propertyId must be ranch, lindon, river, river-main, river-wing, or river-suite' }, 400);
   }
   if (usesChannelPayout(body.source) &&
       ((body.payout !== undefined && Number(body.payout) !== 0) || body.cancellationIncome !== undefined)) {

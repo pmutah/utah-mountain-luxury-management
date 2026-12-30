@@ -858,6 +858,19 @@ export const api = {
     request<HistoryData>(
       `/api/portfolio/history?end=${encodeURIComponent(endMonth)}&count=${count}`,
     ),
+  getSnapshot: (month?: string) =>
+    request<Record<string, unknown>>(
+      `/api/portfolio/snapshot${month ? `?month=${encodeURIComponent(month)}` : ''}`,
+    ),
+  getCash: () => request<{ accounts: Array<Record<string, unknown>> }>('/api/portfolio/cash'),
+  getBills: (dueWithinDays?: number) =>
+    request<{ bills: Array<Record<string, unknown>> }>(
+      `/api/bills${dueWithinDays ? `?dueWithinDays=${dueWithinDays}` : ''}`,
+    ),
+  getPayments: (month?: string) =>
+    request<Record<string, unknown>>(`/api/payments${month ? `?month=${encodeURIComponent(month)}` : ''}`),
+  approvePayments: (ids: string[]) =>
+    request<Record<string, unknown>>('/api/payments/approve', { method: 'POST', body: JSON.stringify({ ids }) }),
   updateExtraCleaning: (fees: Record<string, number | string>) =>
     request<Record<string, number>>('/api/portfolio/extra-cleaning', {
       method: 'PUT',
@@ -1336,6 +1349,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ id }),
     }),
+  dismissBookingRequest: (id: string) =>
+    request<{ ok: boolean; id: string; remaining: number; sent: number; note: string }>(
+      `/api/book/requests/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    ),
   declineBookingRequest: (body: { id: string; reason: string; note?: string; notify?: boolean }) =>
     request<{
       ok: boolean;
@@ -1852,6 +1870,33 @@ export const PROPERTIES: Record<string, Property> = {
     cleaningFee: 600,
     accentColor: 'bg-cyan-500',
     mortgage: 8800,
+    status: 'active',
+  },
+  'river-main': {
+    id: 'river-main',
+    name: 'River Main Lodge',
+    address: 'Vivian Park, Provo Canyon, Utah 84604',
+    cleaningFee: 600,
+    accentColor: 'bg-cyan-500',
+    mortgage: 0,
+    status: 'active',
+  },
+  'river-wing': {
+    id: 'river-wing',
+    name: 'River Recreation Wing',
+    address: 'Vivian Park, Provo Canyon, Utah 84604',
+    cleaningFee: 600,
+    accentColor: 'bg-cyan-500',
+    mortgage: 0,
+    status: 'active',
+  },
+  'river-suite': {
+    id: 'river-suite',
+    name: 'River Garage Suite',
+    address: 'Vivian Park, Provo Canyon, Utah 84604',
+    cleaningFee: 600,
+    accentColor: 'bg-cyan-500',
+    mortgage: 0,
     status: 'active',
   },
   construction: {

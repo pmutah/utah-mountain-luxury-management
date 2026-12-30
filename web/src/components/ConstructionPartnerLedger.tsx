@@ -134,10 +134,10 @@ export function ConstructionPartnerLedger({
   const settlement =
     summary.totalAssigned <= 0
       ? 'No tagged construction bills yet.'
-      : summary.toddStillOwes > 0.005
-        ? `Todd still needs to contribute ${formatCurrency(summary.toddStillOwes)} to stay 50/50.`
-        : summary.toddStillOwes < -0.005
-          ? `Brandon & Stephanie still need to contribute ${formatCurrency(Math.abs(summary.toddStillOwes))} to stay 50/50.`
+      : summary.toddShortfall > 0.005
+        ? `Todd still needs to contribute ${formatCurrency(summary.toddShortfall)} to stay 50/50.`
+        : summary.brandonShortfall > 0.005
+          ? `Brandon & Stephanie still need to contribute ${formatCurrency(summary.brandonShortfall)} to stay 50/50.`
           : 'Contributions are even.';
 
   return (

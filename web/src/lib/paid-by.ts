@@ -28,8 +28,9 @@ export type PartnerContributionSummary = {
   unassigned: number;
   totalAssigned: number;
   eachShare: number;
-  /** Positive: Todd still needs to put this in. Negative: Brandon & Stephanie still need to. */
-  toddStillOwes: number;
+  /** Non-negative. Exactly one of brandonShortfall / toddShortfall is non-zero when the split is uneven. */
+  brandonShortfall: number;
+  toddShortfall: number;
   brandonCount: number;
   toddCount: number;
   unassignedCount: number;
@@ -113,7 +114,8 @@ export function summarizePartnerContributions(
 
   const totalAssigned = brandon + todd;
   const eachShare = totalAssigned / 2;
-  const toddStillOwes = brandon - eachShare;
+  const brandonShortfall = Math.max(0, eachShare - brandon);
+  const toddShortfall = Math.max(0, eachShare - todd);
 
   return {
     brandon,
@@ -121,7 +123,8 @@ export function summarizePartnerContributions(
     unassigned,
     totalAssigned,
     eachShare,
-    toddStillOwes,
+    brandonShortfall,
+    toddShortfall,
     brandonCount,
     toddCount,
     unassignedCount,

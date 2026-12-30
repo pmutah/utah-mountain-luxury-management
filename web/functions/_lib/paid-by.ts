@@ -28,7 +28,8 @@ export type PartnerContributionSummary = {
   unassigned: number;
   totalAssigned: number;
   eachShare: number;
-  toddStillOwes: number;
+  brandonShortfall: number;
+  toddShortfall: number;
   brandonCount: number;
   toddCount: number;
   unassignedCount: number;
@@ -76,7 +77,8 @@ export function summarizePartnerContributions(
 
   const totalAssigned = brandon + todd;
   const eachShare = totalAssigned / 2;
-  const toddStillOwes = brandon - eachShare;
+  const brandonShortfall = Math.max(0, eachShare - brandon);
+  const toddShortfall = Math.max(0, eachShare - todd);
 
   return {
     brandon,
@@ -84,7 +86,8 @@ export function summarizePartnerContributions(
     unassigned,
     totalAssigned,
     eachShare,
-    toddStillOwes,
+    brandonShortfall,
+    toddShortfall,
     brandonCount,
     toddCount,
     unassignedCount,

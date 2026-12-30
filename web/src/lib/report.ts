@@ -11,6 +11,7 @@ import { cancellationIncomeOf } from './cancellation-income';
 import { recognizedHostRentDollars } from './hospitable-financials';
 import { houseMonthMath } from './month-math';
 import { managementFeeRaw } from './owner-fee';
+import { houseOfStay, stayBelongsToHouse } from './stay-properties';
 
 export const REPORT_PROPERTY_IDS: RentalPropertyId[] = ['ranch', 'lindon', 'river'];
 export const RIVER_OPEN_MONTH = '2026-11';
@@ -282,7 +283,7 @@ function monthPropertyMetrics(
 ): PropertyReportRow {
   const open = isPropertyOpen(propertyId, month);
   const availableNights = open ? daysInMonth(month) : 0;
-  const active = reservations.filter((r) => r.propertyId === propertyId && isActiveStay(r));
+  const active = reservations.filter((r) => stayBelongsToHouse(r.propertyId, propertyId) && isActiveStay(r));
   const checkIns = active.filter((r) => r.checkIn.startsWith(month));
   const channels = emptyChannels();
 
@@ -306,7 +307,7 @@ function monthPropertyMetrics(
    * calendar, or in the `stays × fee` cleaning fallback below.
    */
   for (const res of reservations) {
-    if (res.propertyId !== propertyId) continue;
+    if (!stayBelongsToHouse(res.propertyId, propertyId)) continue;
     if (!res.checkIn.startsWith(month)) continue;
     const fee = cancellationIncomeOf(res);
     if (fee === 0) continue;
@@ -322,7 +323,7 @@ function monthPropertyMetrics(
   }
 
   const cleaningExpenses = expenses
-    .filter((e) => e.propertyId === propertyId && e.month === month && e.category === 'Cleaning')
+    .filter((e) => (houseOfStay(e.propertyId) ?? e.propertyId) === propertyId && e.month === month && e.category === 'Cleaning')
     .reduce((sum, e) => sum + e.amount, 0);
   const stayCount = checkIns.length;
   /*
@@ -434,7 +435,7 @@ function expenseSource(expense: Expense): ReportExpenseSource {
 }
 
 function toReportExpenseItem(expense: Expense): ReportExpenseItem | null {
-  const propertyId = expense.propertyId as RentalPropertyId;
+  const propertyId = (houseOfStay(expense.propertyId) ?? expense.propertyId) as RentalPropertyId;
   if (!REPORT_PROPERTY_IDS.includes(propertyId)) return null;
   if (expense.category === 'Mortgage') return null;
   return {

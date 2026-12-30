@@ -1,6 +1,6 @@
 import type { ChannelPayout } from '../../../src/lib/channel-payout';
 
-export type PropertyId = 'ranch' | 'lindon' | 'river';
+export type PropertyId = 'ranch' | 'lindon' | 'river' | 'river-main' | 'river-wing' | 'river-suite';
 
 /** One payment received against a booking. A refund is a negative `amount`, never a deletion. */
 export interface PaymentRow {
@@ -70,6 +70,11 @@ export interface ReservationRecord {
   hospitableGuestTotalCents?: number;
   hospitableReservationId?: string;
   /**
+   * Channel estimate until a verified payout lands. Hospitable host revenue fills this at sync;
+   * `record_payout` replaces it with the verified amount.
+   */
+  expectedPayout?: number;
+  /**
    * Which parts of the Riverhouse this stay occupies.
    *
    * Absent means the **whole house**, which is what every stay recorded before the house was sold in parts means — so
@@ -100,6 +105,9 @@ export interface ICalFeedConfig {
   ranch?: string;
   lindon?: string;
   river?: string;
+  'river-main'?: string;
+  'river-wing'?: string;
+  'river-suite'?: string;
   lastSyncedAt?: string;
 }
 
@@ -124,6 +132,18 @@ export interface OpsTask {
   notes?: string;
   paymentStatus?: 'unpaid' | 'paid' | 'waived';
   createdAt?: string;
+  hospitableTaskId?: string;
+  hospitableReservationId?: string;
+  assignmentStatus?: 'pending' | 'accepted' | 'declined';
+  fee?: number;
+  windowStart?: string;
+  windowEnd?: string;
+  timezone?: string;
+  source?: 'uml' | 'hospitable';
+  notifiedAt?: string;
+  completedAt?: string;
+  expenseId?: string;
+  guestCount?: number;
 }
 
 export interface PropertyOpsConfig {
@@ -163,7 +183,7 @@ export interface CompListing {
   url: string;
   label: string;
   bedrooms?: number;
-  propertyId?: PropertyId | 'both';
+  propertyId?: 'ranch' | 'lindon' | 'river' | 'both';
   notes?: string;
   createdAt?: string;
   /** Guests the listing sleeps. Without it the comp cannot set the rate band. */

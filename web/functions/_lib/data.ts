@@ -42,8 +42,10 @@ export const PROPERTIES = {
 
 export type PropertyId = keyof typeof PROPERTIES;
 export type RentalPropertyId = 'ranch' | 'lindon' | 'river';
+export type StayPropertyId = RentalPropertyId | 'river-main' | 'river-wing' | 'river-suite';
 
 export const RENTAL_PROPERTY_IDS: RentalPropertyId[] = ['ranch', 'lindon', 'river'];
+export const STAY_PROPERTY_IDS: StayPropertyId[] = ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite'];
 
 /** 50/50 Brandon–Todd after a 20% management fee to Brandon. Losses after the fee are split the same way (negative shares). */
 export const OWNER_SPLIT_PROPERTY_IDS: RentalPropertyId[] = ['ranch', 'river'];
@@ -52,23 +54,37 @@ export function isRentalProperty(id: string): id is RentalPropertyId {
   return id === 'ranch' || id === 'lindon' || id === 'river';
 }
 
+export function isStayProperty(id: string): id is StayPropertyId {
+  return isRentalProperty(id) || id === 'river-main' || id === 'river-wing' || id === 'river-suite';
+}
+
+export function houseOfStayProperty(id: string): RentalPropertyId | null {
+  if (isRentalProperty(id)) return id;
+  if (id === 'river-main' || id === 'river-wing' || id === 'river-suite') return 'river';
+  return null;
+}
+
 /**
  * The published name for a house. A caller that already has a rental id gets the real name; an id
  * that is not one of the three falls back to the id itself, so a log line still says something
  * useful instead of throwing on an index.
  */
 export function propertyName(id: string): string {
-  return isRentalProperty(id) ? PROPERTIES[id].name : id;
+  if (isRentalProperty(id)) return PROPERTIES[id].name;
+  if (id === 'river-main') return 'River Main Lodge';
+  if (id === 'river-wing') return 'River Recreation Wing';
+  if (id === 'river-suite') return 'River Garage Suite';
+  return id;
 }
 
-export type ExpensePropertyId = RentalPropertyId | 'construction' | 'household';
+export type ExpensePropertyId = StayPropertyId | 'construction' | 'household';
 
 /** Brandon & Stephanie furnishings / house purchases — off the rental P&L. */
 export const HOUSEHOLD_PROPERTY_ID = 'household' as const;
 
 /** Rental P&L, construction partner spend, and Brandon & Stephanie household ledger. */
 export function isExpenseProperty(id: string): id is ExpensePropertyId {
-  return isRentalProperty(id) || id === 'construction' || id === 'household';
+  return isStayProperty(id) || id === 'construction' || id === 'household';
 }
 
 /** Host-net after Airbnb/VRBO taxes and fees (what we keep). Dates match Hospitable iCal. */
@@ -229,7 +245,7 @@ export function calculateMetrics(
   let occupied = 0;
 
   const stays = reservationList.filter(
-    (r) => r.propertyId === propId && r.status !== 'cancelled' && r.status !== 'blocked',
+    (r) => houseOfStayProperty(r.propertyId) === propId && r.status !== 'cancelled' && r.status !== 'blocked',
   );
 
   for (const res of stays) {

@@ -41,3 +41,17 @@ test('December 2026 River profit is revenue minus every logged expense, mortgage
   assert.equal(share.brandon, metrics.dist?.brandon);
   assert.equal(share.todd, metrics.dist?.todd);
 });
+
+test('a River unit stay counts in the River month once', () => {
+  const unitStay = {
+    propertyId: 'river-suite',
+    checkIn: '2027-02-12',
+    checkOut: '2027-02-15',
+    payout: 1200,
+    status: 'confirmed',
+    source: 'Airbnb',
+  };
+  const math = houseMonthMath('river', '2027-02', [], [unitStay]);
+  assert.equal(math.stayCount, 1);
+  assert.equal(math.revenue, 1200);
+});

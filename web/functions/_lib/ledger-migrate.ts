@@ -12,7 +12,7 @@
  * kept in `ledger_unresolved`. It is not given a stand-in house, and it does not roll the batch back.
  */
 import type { PropertyId, ReservationRecord } from './agent/types';
-import { PROPERTIES, RESERVATIONS, isExpenseProperty, isRentalProperty, type ExpensePropertyId } from './data';
+import { PROPERTIES, RESERVATIONS, isExpenseProperty, isRentalProperty, isStayProperty, type ExpensePropertyId } from './data';
 import { applyPortfolioVendorNormalization } from './expense-vendors';
 import { normalizeYearMonth, parseYearMonthFromText } from './expense-month';
 import type { ExpenseRecord } from './expenses';
@@ -215,7 +215,7 @@ function idFrom(value: unknown): string | null {
 
 /** The house id GET keeps, or the published name of that house (`The Lindon House`). */
 function stayHouseFromValue(value: unknown): PropertyId | null {
-  if (typeof value === 'string' && isRentalProperty(value)) return value;
+  if (typeof value === 'string' && isStayProperty(value)) return value;
   if (typeof value !== 'string') return null;
   const norm = value.trim().toLowerCase().replace(/^the\s+/, '').replace(/\s+/g, ' ');
   if (!norm) return null;
@@ -412,7 +412,7 @@ export async function migrateKvLedger(env: SettingsEnv, options: LedgerImportOpt
     if (!propertyId) missing.push('property_id');
     if (!checkIn) missing.push('check_in');
     if (!checkOut) missing.push('check_out');
-    if (!id || !propertyId || !checkIn || !checkOut || !isRentalProperty(propertyId)) {
+    if (!id || !propertyId || !checkIn || !checkOut || !isStayProperty(propertyId)) {
       report(
         {
           id: id ?? anonId('reservations', raw),

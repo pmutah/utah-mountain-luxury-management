@@ -330,7 +330,8 @@ export async function ensureTurnoverCleaningExpenses(
   const keepIds = new Set(active.map((r) => `${CLEAN_PREFIX}${r.id}`));
 
   for (const r of active) {
-    const property = PROPERTIES[r.propertyId as keyof typeof PROPERTIES];
+    const house = r.propertyId === 'river-main' || r.propertyId === 'river-wing' || r.propertyId === 'river-suite' ? 'river' : r.propertyId;
+    const property = PROPERTIES[house as keyof typeof PROPERTIES];
     const fee = property?.cleaningFee;
     if (!fee) continue;
     const id = `${CLEAN_PREFIX}${r.id}`;
@@ -338,7 +339,7 @@ export async function ensureTurnoverCleaningExpenses(
     const next: ExpenseRecord = {
       id,
       month,
-      propertyId: r.propertyId,
+      propertyId: house as ExpenseRecord['propertyId'],
       category: 'Cleaning',
       amount: fee,
       vendor: 'Turnover cleaning',

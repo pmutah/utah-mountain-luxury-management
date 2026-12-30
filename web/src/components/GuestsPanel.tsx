@@ -30,6 +30,7 @@ import { usesChannelPayout } from '../lib/channel-payout';
 import { guestDossierHash } from '../lib/bot-nav';
 import { useViewer } from '../lib/platform/viewer';
 import type { HouseId } from '../lib/market/types';
+import { houseOfStay, stayPropertyName } from '../lib/stay-properties';
 
 type HouseFilter = 'all' | 'ranch' | 'lindon' | 'river';
 
@@ -56,8 +57,8 @@ function houseSearchHaystack(stay: Reservation): string {
       ? 'lindon house linden house the lindon house'
       : stay.propertyId === 'ranch'
         ? 'ranch house the ranch house'
-        : stay.propertyId === 'river'
-          ? 'river house riverhouse the river house provo riverhouse'
+        : stay.propertyId === 'river' || houseOfStay(stay.propertyId) === 'river'
+          ? `river house riverhouse the river house provo riverhouse ${stayPropertyName(stay.propertyId).toLowerCase()}`
           : stay.propertyId;
   return [
     stay.guestName,
@@ -161,7 +162,7 @@ export function GuestsPanel({
   const visibleStays = useMemo(() => {
     const q = houseQuery.trim().toLowerCase();
     return reservations.filter((stay) => {
-      if (houseFilter !== 'all' && stay.propertyId !== houseFilter) return false;
+      if (houseFilter !== 'all' && houseOfStay(stay.propertyId) !== houseFilter) return false;
       if (q && !houseSearchHaystack(stay).includes(q)) return false;
       return true;
     });

@@ -29,7 +29,7 @@ const KV_SHEET = 'approvedRates';
 export async function loadListingConfig(
   env: SettingsEnv,
 ): Promise<Record<PropertyId, ListingConfig>> {
-  return kvGet(env, KV_LISTINGS, { ranch: {}, lindon: {}, river: {} });
+  return kvGet(env, KV_LISTINGS, { ranch: {}, lindon: {}, river: {}, 'river-main': {}, 'river-wing': {}, 'river-suite': {} });
 }
 
 export async function saveListingConfig(

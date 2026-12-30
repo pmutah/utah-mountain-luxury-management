@@ -1,4 +1,4 @@
-import { RESERVATIONS, isRentalProperty } from './data';
+import { RESERVATIONS, houseOfStayProperty, isStayProperty } from './data';
 import { kvGet, kvPut, newId } from './kv-json';
 import type { SettingsEnv } from './kv';
 import type { PropertyId, ReservationRecord, ReservationStatus } from './agent/types';
@@ -186,7 +186,7 @@ export async function getAllReservations(
     .filter((r) => {
       if (!DAY.test(String(r.checkIn)) || !DAY.test(String(r.checkOut))) return false;
       // Same house check the KV import uses before it writes `reservations.property_id`.
-      if (typeof r.propertyId !== 'string' || !isRentalProperty(r.propertyId)) return false;
+      if (typeof r.propertyId !== 'string' || !isStayProperty(r.propertyId)) return false;
       return r.checkOut > r.checkIn;
     })
     .map((r) => {
@@ -255,7 +255,7 @@ function isRealDay(value: unknown): value is string {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month! - 1 && date.getUTCDate() === day;
 }
 
-const HOUSES = new Set(['ranch', 'lindon', 'river']);
+const HOUSES = new Set(['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite']);
 
 /**
  * Save a stay, refusing one that cannot be used.
@@ -675,7 +675,11 @@ export function filterReservations(
   const today = new Date().toISOString().slice(0, 10);
   return list.filter((r) => {
     if (r.status === 'cancelled') return false;
-    if (opts.propertyId && r.propertyId !== opts.propertyId) return false;
+    if (opts.propertyId) {
+      if (opts.propertyId === 'river') {
+        if (houseOfStayProperty(r.propertyId) !== 'river') return false;
+      } else if (r.propertyId !== opts.propertyId) return false;
+    }
     if (opts.from && r.checkOut < opts.from) return false;
     if (opts.to && r.checkIn > opts.to) return false;
     if (opts.when === 'upcoming') return r.checkIn > today;
@@ -690,14 +694,14 @@ export function getOccupancySummary(list: ReservationRecord[], today: string): R
   const summary = { ranch: 'Vacant', lindon: 'Vacant', river: 'Vacant' } as Record<PropertyId, string>;
   for (const pid of ['ranch', 'lindon', 'river'] as PropertyId[]) {
     const current = list.find(
-      (r) => r.propertyId === pid && r.checkIn <= today && r.checkOut > today && r.status !== 'cancelled',
+      (r) => houseOfStayProperty(r.propertyId) === pid && r.checkIn <= today && r.checkOut > today && r.status !== 'cancelled',
     );
     if (current) {
       summary[pid] = `${current.guestName} (checkout ${current.checkOut})`;
       continue;
     }
     const next = list
-      .filter((r) => r.propertyId === pid && r.checkIn > today && r.status !== 'cancelled')
+      .filter((r) => houseOfStayProperty(r.propertyId) === pid && r.checkIn > today && r.status !== 'cancelled')
       .sort((a, b) => a.checkIn.localeCompare(b.checkIn))[0];
     summary[pid] = next ? `Vacant — next: ${next.guestName} ${next.checkIn}` : 'Vacant — no upcoming';
   }

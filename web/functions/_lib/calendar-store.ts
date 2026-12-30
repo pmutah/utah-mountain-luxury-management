@@ -4,6 +4,13 @@ import type { CalendarBlock, ICalEvent, ICalFeedConfig, PropertyId } from './age
 import { importChannelContacts, type ContactImportResult } from './channel-contacts';
 import { syncReservationsFromIcal } from './ical-reservation-sync';
 import { getAllReservations } from './reservations-store';
+import {
+  hospitableDateDiscrepancies,
+  syncHospitableReservations,
+  type HospitableReservationSyncResult,
+} from './hospitable-reservation-sync';
+import { syncHospitableTasks } from './hospitable-task-sync';
+import { ensureCheckoutCleaningTasks } from './cleaning-ops';
 
 const KV_BLOCKS = 'calendarBlocks';
 const KV_FEEDS = 'icalFeeds';
@@ -89,7 +96,7 @@ export function parseIcalEvents(text: string, propertyId?: PropertyId): ICalEven
 export async function syncIcalFeeds(env: SettingsEnv): Promise<{ events: ICalEvent[]; fetchedAt: string }> {
   const feeds = await loadIcalFeeds(env);
   const all: ICalEvent[] = [];
-  for (const prop of ['ranch', 'lindon'] as PropertyId[]) {
+  for (const prop of ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite'] as PropertyId[]) {
     const url = feeds[prop];
     if (!url) continue;
     try {
@@ -117,11 +124,37 @@ export async function syncIcalAndReservations(env: SettingsEnv): Promise<{
   events: ICalEvent[];
   fetchedAt: string;
   reservationSync: Awaited<ReturnType<typeof syncReservationsFromIcal>>;
+  hospitableSync: HospitableReservationSyncResult;
   discrepancies: Awaited<ReturnType<typeof checkCalendarDiscrepancies>>;
   channelContacts: ContactImportResult;
 }> {
   const { events, fetchedAt } = await syncIcalFeeds(env);
   const reservationSync = await syncReservationsFromIcal(env, events);
+  let hospitableSync: HospitableReservationSyncResult;
+  try {
+    hospitableSync = await syncHospitableReservations(env);
+  } catch (err) {
+    hospitableSync = {
+      ok: false,
+      created: 0,
+      updated: 0,
+      datesCorrected: 0,
+      cancelled: 0,
+      skipped: 0,
+      stays: [],
+      error: err instanceof Error ? err.message : 'Hospitable reservations could not be synced.',
+    };
+  }
+  try {
+    await syncHospitableTasks(env);
+  } catch {
+    // Task mirror failure is reported on the snapshot as an incomplete cleaning queue.
+  }
+  try {
+    await ensureCheckoutCleaningTasks(env);
+  } catch {
+    // Checkout tasks are retried on the next snapshot/list.
+  }
   const discrepancies = await checkCalendarDiscrepancies(env);
   /*
    * iCal does not carry a guest email or phone. After the dates land, copy those from confirmed
@@ -138,13 +171,13 @@ export async function syncIcalAndReservations(env: SettingsEnv): Promise<{
       error: err instanceof Error ? err.message : 'Airbnb and VRBO contacts could not be read.',
     };
   }
-  return { events, fetchedAt, reservationSync, discrepancies, channelContacts };
+  return { events, fetchedAt, reservationSync, hospitableSync, discrepancies, channelContacts };
 }
 
 /** Sync when feeds are configured and cache is older than 30 minutes. */
 export async function syncIcalIfStale(env: SettingsEnv): Promise<void> {
   const feeds = await loadIcalFeeds(env);
-  if (!feeds.ranch && !feeds.lindon) return;
+  if (!feeds.ranch && !feeds.lindon && !feeds.river && !feeds['river-main'] && !feeds['river-wing'] && !feeds['river-suite']) return;
   if (!isIcalSyncStale(feeds.lastSyncedAt)) return;
   await syncIcalAndReservations(env);
 }
@@ -205,6 +238,10 @@ export async function checkCalendarDiscrepancies(env: SettingsEnv): Promise<
         event: ev,
       });
     }
+  }
+  const hospitableIssues = await hospitableDateDiscrepancies(env);
+  for (const issue of hospitableIssues) {
+    issues.push({ type: issue.type, message: issue.message });
   }
   return issues;
 }

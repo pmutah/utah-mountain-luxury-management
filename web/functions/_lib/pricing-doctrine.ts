@@ -5,6 +5,11 @@ import { compareMarket, loadApprovedRates, loadBandComps, loadCompSet, loadListi
 import { compsForHouse } from '../../src/lib/market/comp-house';
 import type { SettingsEnv } from './kv';
 import type { PropertyId } from './agent/types';
+import { houseOfStayProperty } from './data';
+
+function pricingHouse(propertyId: PropertyId): 'ranch' | 'lindon' | 'river' {
+  return houseOfStayProperty(propertyId) ?? 'river';
+}
 
 /** Standing yield rules for Muse, Amanda, and the in-app co-host. One source. */
 export const PRICING_DOCTRINE = `## Pricing — fill the night at the highest rate it will bear
@@ -170,7 +175,7 @@ export function grossGoalSnapshot(
   const openNightsLeft = eachNight(paceFrom, window.end).filter(
     (iso) => !taken.has(iso) && (propertyId !== 'river' || iso >= '2026-11-01'),
   ).length;
-  const target = ANNUAL_GROSS_GOAL[propertyId];
+  const target = ANNUAL_GROSS_GOAL[pricingHouse(propertyId)];
   const stillNeeded = Math.max(0, Math.round(target - booked));
   return {
     target,
@@ -595,8 +600,9 @@ function achievedHostNightly(
 async function compHostNetMedian(env: SettingsEnv, propertyId: PropertyId, from: string, to: string) {
   // The same band comps the board uses. Selecting by house alone let our own listing and a 28-night
   // rental into the host-net median, which then fed the rate doctrine.
-  const band = compsForHouse(await loadCompSet(env), propertyId);
-  const bandIds = new Set(await loadBandComps(env, propertyId as 'ranch' | 'lindon' | 'river').then((rows) => rows.map((row) => row.id)));
+  const house = pricingHouse(propertyId);
+  const band = compsForHouse(await loadCompSet(env), house);
+  const bandIds = new Set(await loadBandComps(env, house).then((rows) => rows.map((row) => row.id)));
   const snaps = await loadPriceSnapshots(env);
   const platformOf = new Map(band.map((comp) => [comp.id, comp.platform]));
   const hostNets: number[] = [];
@@ -781,7 +787,7 @@ export async function suggestRateAdjustment(
   const today = denverToday();
   const from = fromInput && fromInput >= today ? fromInput : today;
   const to = toInput && toInput > from ? toInput : addDays(from, 14);
-  const house = PROPERTIES[propertyId];
+  const house = PROPERTIES[pricingHouse(propertyId)];
   const floor =
     propertyId === 'river'
       ? RIVER_FLOOR_HOST_NET

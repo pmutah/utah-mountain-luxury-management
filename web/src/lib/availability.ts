@@ -1,11 +1,15 @@
 import { addDays } from './market/dates';
 import type { HouseId } from './market/types';
+import { unitsTakenBy } from './river-units';
+import { houseOfStay, riverUnitForStayProperty } from './stay-properties';
 
 export type StaySpan = {
   propertyId: string;
   checkIn: string;
   checkOut: string;
   status?: string;
+  units?: readonly string[];
+  wholeHouse?: boolean;
 };
 
 const HOUSES: HouseId[] = ['ranch', 'lindon', 'river'];
@@ -15,10 +19,16 @@ export function isHouseId(id: string): id is HouseId {
 }
 
 /** Nights a guest cannot book. Cancelled stays are free. Check-out day is free. */
-export function occupiedNights(stays: readonly StaySpan[], house: HouseId, from: string, until: string): string[] {
+export function occupiedNights(stays: readonly StaySpan[], house: HouseId | string, from: string, until: string): string[] {
   const taken = new Set<string>();
+  const wantUnit = riverUnitForStayProperty(house);
   for (const stay of stays) {
-    if (stay.propertyId !== house || stay.status === 'cancelled') continue;
+    if (stay.status === 'cancelled') continue;
+    if (wantUnit) {
+      if (!unitsTakenBy(stay).includes(wantUnit)) continue;
+    } else if (house === 'river') {
+      if (houseOfStay(stay.propertyId) !== 'river') continue;
+    } else if (stay.propertyId !== house) continue;
     if (!stay.checkIn || !stay.checkOut || stay.checkOut <= stay.checkIn) continue;
     let cursor = stay.checkIn > from ? stay.checkIn : from;
     const stop = stay.checkOut < until ? stay.checkOut : until;

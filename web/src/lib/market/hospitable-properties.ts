@@ -9,6 +9,7 @@
  */
 import type { HouseId } from './types';
 import { RIVER_UNIT_DETAIL, type RiverUnitId } from '../river-units';
+import { RIVER_UNIT_TO_PROPERTY, type StayPropertyId } from '../stay-properties';
 
 /** The whole-house listings, plus the three Riverhouse parts. */
 export type HospitableListing = HouseId | RiverUnitId;
@@ -32,6 +33,9 @@ const PARTS: Record<RiverUnitId, string> = {
  * Also accepts a raw uuid so a caller that already holds one does not have to re-map it.
  */
 export function hospitablePropertyFor(listing: HospitableListing | string): string | null {
+  if (listing === 'river-main') return PARTS['main-lodge'];
+  if (listing === 'river-wing') return PARTS['recreation-wing'];
+  if (listing === 'river-suite') return PARTS['garage-suite'];
   if ((RIVER_UNIT_DETAIL as readonly { id: string }[]).some((unit) => unit.id === listing)) {
     return PARTS[listing as RiverUnitId];
   }
@@ -59,11 +63,30 @@ export function houseForHospitableProperty(uuid: string): HouseId | null {
   return HOUSE_BY_PROPERTY.get(uuid) ?? null;
 }
 
+const STAY_BY_PROPERTY = new Map<string, StayPropertyId>();
+for (const [house, id] of Object.entries(WHOLE_HOUSE)) {
+  if (id) STAY_BY_PROPERTY.set(id, house as StayPropertyId);
+}
+for (const [unit, id] of Object.entries(PARTS)) {
+  STAY_BY_PROPERTY.set(id, RIVER_UNIT_TO_PROPERTY[unit as RiverUnitId]);
+}
+
+/**
+ * The UML stay property for a Hospitable uuid. A River part is `river-main` / `river-wing` /
+ * `river-suite`, not collapsed onto `river`, so a Garage Suite booking is listed under the suite.
+ */
+export function stayPropertyForHospitableProperty(uuid: string): StayPropertyId | null {
+  return STAY_BY_PROPERTY.get(uuid) ?? null;
+}
+
 /** Property uuids to ask Hospitable about for one house. River includes its three parts. */
 export function hospitablePropertyIdsForHouse(house: string): string[] {
   if (house === 'lindon') return WHOLE_HOUSE.lindon ? [WHOLE_HOUSE.lindon] : [];
   if (house === 'ranch') return WHOLE_HOUSE.ranch ? [WHOLE_HOUSE.ranch] : [];
   if (house === 'river') return [WHOLE_HOUSE.river, ...Object.values(PARTS)].filter((id): id is string => Boolean(id));
+  if (house === 'river-main') return [PARTS['main-lodge']];
+  if (house === 'river-wing') return [PARTS['recreation-wing']];
+  if (house === 'river-suite') return [PARTS['garage-suite']];
   return [];
 }
 

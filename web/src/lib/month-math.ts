@@ -11,6 +11,7 @@ import { cancellationIncomeOf } from './cancellation-income';
 import type { ChannelPayout } from './channel-payout';
 import { recognizedHostRentDollars } from './hospitable-financials';
 import { managementFeeRaw, SPLIT_HOUSES } from './owner-fee';
+import { houseOfStay, stayBelongsToHouse } from './stay-properties';
 
 export type MonthMathExpense = {
   propertyId: string;
@@ -84,7 +85,7 @@ export function monthMortgageDollars(
   expenses: readonly MonthMathExpense[],
 ): number {
   const logged = expenses.filter(
-    (row) => row.propertyId === propertyId && row.month === month && isMortgage(row.category),
+    (row) => (houseOfStay(row.propertyId) ?? row.propertyId) === propertyId && row.month === month && isMortgage(row.category),
   );
   if (logged.length > 0) return cents(logged.reduce((sum, row) => sum + (Number(row.amount) || 0), 0));
   return cents(standingMortgageDollars(propertyId, month));
@@ -100,19 +101,19 @@ export function houseMonthMath(
   let revenue = 0;
   let stayCount = 0;
   for (const stay of reservations) {
-    if (stay.propertyId !== propertyId) continue;
+    if (!stayBelongsToHouse(stay.propertyId, propertyId)) continue;
     if (stay.status === 'cancelled' || stay.status === 'blocked') continue;
     if (!stay.checkIn.startsWith(month)) continue;
     revenue += recognizedHostRentDollars(stay);
     stayCount += 1;
   }
   for (const stay of reservations) {
-    if (stay.propertyId !== propertyId) continue;
+    if (!stayBelongsToHouse(stay.propertyId, propertyId)) continue;
     if (!stay.checkIn.startsWith(month)) continue;
     revenue += cancellationIncomeOf(stay);
   }
 
-  const monthRows = expenses.filter((row) => row.propertyId === propertyId && row.month === month);
+  const monthRows = expenses.filter((row) => (houseOfStay(row.propertyId) ?? row.propertyId) === propertyId && row.month === month);
   const cleaningLogged = monthRows.filter((row) => isCleaning(row.category)).reduce((sum, row) => sum + row.amount, 0);
   const extra = Number(extraCleaningFees[`${propertyId}-${month}`] || 0);
   const cleaning = (cleaningLogged > 0 ? cleaningLogged : stayCount * (CLEANING_FEE[propertyId] ?? 0)) + extra;

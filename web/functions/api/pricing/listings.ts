@@ -29,6 +29,9 @@ export const onRequestPut: PagesFunction<AgentEnv> = async ({ request, env }) =>
     ranch: { ...current.ranch, ...(typeof body.ranch === 'object' && body.ranch !== null ? body.ranch : {}) },
     lindon: { ...current.lindon, ...(typeof body.lindon === 'object' && body.lindon !== null ? body.lindon : {}) },
     river: { ...current.river, ...(typeof body.river === 'object' && body.river !== null ? body.river : {}) },
+    'river-main': { ...current['river-main'] },
+    'river-wing': { ...current['river-wing'] },
+    'river-suite': { ...current['river-suite'] },
   };
   await saveListingConfig(env, merged);
   return corsJson(request, merged);

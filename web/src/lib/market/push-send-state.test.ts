@@ -74,6 +74,8 @@ test('the only Hospitable writer is the publish route, and it is behind the swit
   const readers = new Set([
     'functions/_lib/channel-contacts.ts',
     'functions/_lib/hospitable-payout-sync.ts',
+    'functions/_lib/hospitable-reservation-sync.ts',
+    'functions/_lib/hospitable-task-sync.ts',
     'src/lib/connector-types.ts',
     'src/lib/hospitable-financials.ts',
   ]);
@@ -89,6 +91,12 @@ test('the only Hospitable writer is the publish route, and it is behind the swit
   const payouts = readFileSync('functions/_lib/hospitable-payout-sync.ts', 'utf8');
   assert.match(payouts, /method:\s*'GET'/, 'the payout pull must read reservations');
   assert.equal(/method:\s*'(POST|PUT|PATCH|DELETE)'/.test(payouts), false, 'the payout pull writes to Hospitable');
+  const reservationSync = readFileSync('functions/_lib/hospitable-reservation-sync.ts', 'utf8');
+  assert.match(reservationSync, /method:\s*'GET'/, 'the reservation sync must only read Hospitable');
+  assert.equal(/method:\s*'(POST|PUT|PATCH|DELETE)'/.test(reservationSync), false, 'the reservation sync writes to Hospitable');
+  const taskSync = readFileSync('functions/_lib/hospitable-task-sync.ts', 'utf8');
+  assert.match(taskSync, /method:\s*'GET'/, 'the cleaning-task mirror must only read Hospitable');
+  assert.equal(/method:\s*'(POST|PUT|PATCH|DELETE)'/.test(taskSync), false, 'the cleaning-task mirror writes to Hospitable');
   const money = readFileSync('src/lib/hospitable-financials.ts', 'utf8');
   assert.doesNotMatch(money, /\bfetch\s*\(/, 'the payout math must not call Hospitable');
 

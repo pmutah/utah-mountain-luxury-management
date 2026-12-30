@@ -108,6 +108,7 @@ export function planChannelPayouts(
 export function channelPayoutPatch(stay: ReservationRecord, channelPayout: ChannelPayout): Partial<ReservationRecord> {
   return {
     channelPayout,
+    expectedPayout: channelPayout.amountCents / 100,
     ...(stay.status === 'cancelled'
       ? { payout: 0, cancellationIncome: channelPayout.amountCents / 100 }
       : { payout: channelPayout.amountCents / 100 }),

@@ -4,7 +4,7 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
   {
     name: 'manage_finances',
     description:
-      'Log expenses, list expenses, get a profit/revenue summary, prepare a Schedule E / §469 / 1099-NEC tax summary, simulate engineering cost-segregation & bonus depreciation, or reconcile pasted bank/card statement lines against logged bills. **This is the tool for any money, accounting, or tax question about a house** — revenue, costs, profit, the 20% management fee, owner share, Schedule E lines, the §469 7-day stay test, 1099-NEC vendor candidates, cost-segregation, or statement reconciliation. get_profit_summary answers P&L and partner shares; get_partner_contributions is construction only.',
+      'Log expenses, list expenses, get a profit/revenue summary, bills, cash snapshots, the portfolio snapshot, Melio payment queue, prepare a Schedule E / §469 / 1099-NEC tax summary, simulate engineering cost-segregation & bonus depreciation, or reconcile pasted bank/card statement lines against logged bills. **This is the tool for any money, accounting, or tax question about a house** — revenue, costs, profit, the 20% management fee, owner share, Schedule E lines, the §469 7-day stay test, 1099-NEC vendor candidates, cost-segregation, or statement reconciliation. get_profit_summary answers P&L and partner shares; get_partner_contributions is construction only. Cash balances are display-only and never enter profit math. Bank details stay with Melio and are never stored here.',
     parameters: {
       type: 'object',
       properties: {
@@ -21,10 +21,23 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
             'get_tax_packet',
             'simulate_cost_seg',
             'reconcile_statement',
+            'record_cash_snapshot',
+            'list_cash',
+            'list_bills',
+            'create_bill',
+            'update_bill',
+            'mark_bill_paid',
+            'delete_bill',
+            'get_snapshot',
+            'list_payees',
+            'upsert_payee',
+            'list_payments',
+            'approve_payments',
+            'observe_payment_debit',
           ],
         },
-        id: { type: 'string', description: 'Expense id for update_expense, delete_expense, or attach_receipt' },
-        propertyId: { type: 'string', enum: ['ranch', 'lindon', 'river', 'construction', 'household'] },
+        id: { type: 'string', description: 'Expense, bill, payee, or payment id' },
+        propertyId: { type: 'string', enum: ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite', 'construction', 'household'] },
         month: { type: 'string', description: 'YYYY-MM for log/list' },
         startMonth: { type: 'string', description: 'YYYY-MM range start for profit summary' },
         endMonth: { type: 'string', description: 'YYYY-MM range end for profit summary' },
@@ -53,6 +66,21 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
         },
         receiptBase64: { type: 'string', description: 'Base64 receipt or photo for attach_receipt' },
         receiptMimeType: { type: 'string', description: 'MIME type for attach_receipt, e.g. image/jpeg or application/pdf' },
+        bank: { type: 'string', description: 'Bank name for record_cash_snapshot' },
+        accountName: { type: 'string' },
+        mask: { type: 'string', description: 'Account mask, e.g. 5205' },
+        current: { type: 'number' },
+        available: { type: 'number' },
+        asOf: { type: 'string', description: 'ISO timestamp the balance was reported. Required.' },
+        payee: { type: 'string' },
+        dueDate: { type: 'string' },
+        recurrence: { type: 'string', enum: ['none', 'weekly', 'monthly', 'annual'] },
+        autopay: { type: 'boolean' },
+        dueWithinDays: { type: 'number' },
+        paidDate: { type: 'string' },
+        purpose: { type: 'string' },
+        schedule: { type: 'string' },
+        ids: { type: 'array', items: { type: 'string' } },
       },
       required: ['action'],
     },
@@ -69,7 +97,7 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
           enum: ['list', 'get', 'create', 'update', 'update_status', 'record_payout', 'delete', 'get_dossier', 'create_block'],
         },
         id: { type: 'string' },
-        propertyId: { type: 'string', enum: ['ranch', 'lindon', 'river'] },
+        propertyId: { type: 'string', enum: ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite'] },
         when: { type: 'string', enum: ['upcoming', 'current', 'past', 'checkout_today'] },
         guestName: { type: 'string' },
         guestEmail: { type: 'string' },
@@ -101,7 +129,7 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
           enum: ['list_blocks', 'create_block', 'update_block', 'delete_block', 'sync_ical', 'resync_hospitable', 'find_gaps', 'check_discrepancies', 'set_ical_feed'],
         },
         id: { type: 'string', description: 'Calendar block id for update_block or delete_block' },
-        propertyId: { type: 'string', enum: ['ranch', 'lindon', 'river'] },
+        propertyId: { type: 'string', enum: ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite'] },
         start: { type: 'string' },
         end: { type: 'string' },
         type: { type: 'string', enum: ['maintenance', 'owner', 'blocked'] },
@@ -116,7 +144,7 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
   {
     name: 'manage_operations',
     description:
-      'Cleaning tasks, guest messages, cleaner notifications, and the direct booking desk: list the saved requests, and accept or decline one. Accepting a request needs a host payout, which the request line names.',
+      'Cleaning tasks, guest messages, cleaner notifications, and the direct booking desk: list the saved requests, accept or decline one, or dismiss one with no guest notice. Accepting a request needs a host payout, which the request line names. dismiss_request removes a stale request and sends nothing.',
     parameters: {
       type: 'object',
       properties: {
@@ -132,10 +160,14 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
             'list_requests',
             'accept_request',
             'decline_request',
+            'dismiss_request',
+            'accept_cleaning',
+            'decline_cleaning',
+            'complete_cleaning',
           ],
         },
-        id: { type: 'string', description: 'Task id for update_task or cancel_task' },
-        propertyId: { type: 'string', enum: ['ranch', 'lindon', 'river'] },
+        id: { type: 'string', description: 'Task id for update_task, cancel_task, or cleaning accept/decline/complete' },
+        propertyId: { type: 'string', enum: ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite'] },
         reservationId: { type: 'string' },
         dueDate: { type: 'string' },
         assignee: { type: 'string' },
@@ -179,7 +211,7 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
   {
     name: 'manage_pricing',
     description:
-      'Yield pricing. yield_plan is the daily to-do list for all three houses. suggest_rate_adjustment prices one house and date range. The rate engine owns the base: market_overview, top_comps, pricing_run, and opportunities preview and do not send. pin_comp, pause_house, and set_guardrails do not save. Do not lower the base. Do not set anything in Hospitable.',
+      'Yield pricing. yield_plan is the daily to-do list for all three houses. suggest_rate_adjustment prices one house and date range. set_rates writes the host-net base in UML and pushes that base to the Hospitable calendar. Channels gross up: Airbnb ÷0.845, Vrbo ÷0.92. pin_comp, pause_house, and set_guardrails do not save. Do not lower the base.',
     parameters: {
       type: 'object',
       properties: {
@@ -212,7 +244,7 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
          */
         propertyId: {
           type: 'string',
-          enum: ['ranch', 'lindon', 'river', 'both'],
+          enum: ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite', 'both'],
           description:
             'The house. For add_comp this is the house the comp competes with and is required; use both for a house that competes with the Ranch and River together.',
         },

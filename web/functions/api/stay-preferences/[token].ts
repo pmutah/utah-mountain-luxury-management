@@ -1,5 +1,4 @@
-import { corsJson } from '../../_lib/data';
-import { PROPERTIES } from '../../_lib/data';
+import { corsJson, propertyName } from '../../_lib/data';
 import {
   findSurveyByToken,
   saveQuickSurveyAnswers,
@@ -28,7 +27,7 @@ async function quickSurvey(request: Request, env: AgentEnv, survey: GuestSurveyR
     if (request.method === 'GET') {
       const body: PublicQuickSurvey = {
         guestName: stay.guestName,
-        propertyName: PROPERTIES[stay.propertyId]?.name ?? stay.propertyId,
+        propertyName: propertyName(stay.propertyId),
         checkIn: stay.checkIn,
         checkOut: stay.checkOut,
         partySize: guestPartySize(survey.quickSurvey, survey.answers, stay.note),
@@ -53,7 +52,7 @@ export const onRequestGet: PagesFunction<AgentEnv> = async ({ request, env, para
   const survey = read.value;
   if (!survey) return corsJson(request, { error: 'This link is not valid.' }, 404);
   if (new URL(request.url).searchParams.get('form') === 'quick') return quickSurvey(request, env, survey);
-  const property = PROPERTIES[survey.propertyId];
+  const property = { name: propertyName(survey.propertyId) };
   const variant = survey.variant ?? surveyVariantForProperty(survey.propertyId);
   return corsJson(request, {
     guestName: survey.guestName,
@@ -89,10 +88,10 @@ export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env, par
     await updateReservation(env, survey.reservationId, { surveyCompletedAt: saved.completedAt });
   }
 
-  const propertyName = PROPERTIES[survey.propertyId]?.name ?? survey.propertyId;
+  const stayPropertyName = propertyName(survey.propertyId);
   const card = buildStayCard({
     guestName: survey.guestName,
-    propertyName,
+    propertyName: stayPropertyName,
     checkIn: survey.checkIn,
     checkOut: survey.checkOut,
     confirmationCode: survey.confirmationCode,
@@ -101,10 +100,10 @@ export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env, par
     answers: { ...answers, surveyVariant: variant },
   });
   const cardText = formatStayCardText(card);
-  const subject = staffSurveyNotifySubject(survey.guestName, propertyName);
+  const subject = staffSurveyNotifySubject(survey.guestName, stayPropertyName);
   const body = staffSurveyNotifyBody({
     guestName: survey.guestName,
-    propertyName,
+    propertyName: stayPropertyName,
     checkIn: survey.checkIn,
     checkOut: survey.checkOut,
     cardText,

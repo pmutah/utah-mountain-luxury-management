@@ -3,6 +3,7 @@ import { addDays } from './market/dates';
 import { noteChildCount, noteGuestCount } from './note-party';
 import { noteArrivesAt1, noteLeavesAt2 } from './turn-clock';
 import type { HouseId } from './luxury';
+import { houseOfStay, riverUnitForStayProperty, stayPropertyName } from './stay-properties';
 
 const HOUSES: HouseId[] = ['ranch', 'lindon', 'river'];
 
@@ -29,10 +30,6 @@ export type TodayDesk = {
   openNext30: Record<HouseId, number>;
 };
 
-function isHouse(id: string): id is HouseId {
-  return id === 'ranch' || id === 'lindon' || id === 'river';
-}
-
 function nightsBetween(checkIn: string, checkOut: string): number {
   const start = Date.parse(`${checkIn}T00:00:00Z`);
   const end = Date.parse(`${checkOut}T00:00:00Z`);
@@ -42,8 +39,12 @@ function nightsBetween(checkIn: string, checkOut: string): number {
 
 function liveStays(reservations: Reservation[]): Reservation[] {
   return reservations.filter(
-    (stay) => isHouse(stay.propertyId) && stay.status !== 'cancelled' && stay.status !== 'blocked',
+    (stay) => houseOfStay(stay.propertyId) !== null && stay.status !== 'cancelled' && stay.status !== 'blocked',
   );
+}
+
+function stayHouse(stay: Reservation): HouseId {
+  return (houseOfStay(stay.propertyId) ?? stay.propertyId) as HouseId;
 }
 
 export type Turnover = {
@@ -110,21 +111,24 @@ export function buildTurnovers(reservations: Reservation[], asOf: string, horizo
   return stays
     .filter((stay) => stay.checkOut >= asOf && stay.checkOut <= until)
     .map((stay) => {
-      const house = stay.propertyId as HouseId;
+      const house = stayHouse(stay);
+      const unit = riverUnitForStayProperty(stay.propertyId);
       const next = stays
-        .filter((other) => other.propertyId === house && other.checkIn >= stay.checkOut && other.id !== stay.id)
+        .filter((other) => stayHouse(other) === house && other.checkIn >= stay.checkOut && other.id !== stay.id)
         .sort((a, b) => a.checkIn.localeCompare(b.checkIn))[0];
       return {
         id: `turn-${stay.id}`,
         house,
-        houseName: HOUSE_NAME[house],
+        houseName: unit ? stayPropertyName(stay.propertyId) : HOUSE_NAME[house],
         checkout: stay.checkOut,
         /*
          * Which parts this turn involves. Absent means the whole house, which is what every stay recorded before the
          * split means — so a whole-house clean reads exactly as it did, and a part clean can be scoped to its rooms.
          */
-        ...unitsOf(stay, 'checkoutUnits'),
-        ...unitsOf(next, 'nextUnits'),
+        ...(unit ? { checkoutUnits: [unit] } : unitsOf(stay, 'checkoutUnits')),
+        ...(next && riverUnitForStayProperty(next.propertyId)
+          ? { nextUnits: [riverUnitForStayProperty(next.propertyId)!] }
+          : unitsOf(next, 'nextUnits')),
         nextCheckIn: next?.checkIn ?? null,
         nextCheckOut: next?.checkOut ?? null,
         gapNights: next ? nightsBetween(stay.checkOut, next.checkIn) : null,
@@ -152,8 +156,8 @@ export function buildTodayDesk(reservations: Reservation[], asOf: string, horizo
       })
       .map((stay) => ({
         id: `${kind}-${stay.id}`,
-        house: stay.propertyId as HouseId,
-        houseName: HOUSE_NAME[stay.propertyId as HouseId],
+        house: stayHouse(stay),
+        houseName: HOUSE_NAME[stayHouse(stay)],
         guest: stay.guestName || 'Guest',
         date: dateOf(stay),
         kind,
@@ -166,7 +170,7 @@ export function buildTodayDesk(reservations: Reservation[], asOf: string, horizo
   for (const stay of stays) {
     let cursor = stay.checkIn;
     while (cursor < stay.checkOut) {
-      taken.add(`${stay.propertyId}|${cursor}`);
+      taken.add(`${stayHouse(stay)}|${cursor}`);
       cursor = addDays(cursor, 1);
     }
   }

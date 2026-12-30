@@ -24,6 +24,14 @@ test('a whole-house stay shades the wings and a short gap stays clickable', () =
   assert.ok(layout.cascades.some((cell) => cell.row === 'river-main-lodge' && cell.day === 0));
   assert.ok(layout.bars.some((bar) => bar.row === 'river-garage-suite'));
   assert.equal(layout.bars.some((bar) => bar.row === 'river-main-lodge' && bar.reservationId === 'g'), false);
+  const suite = layoutTape({
+    start: '2027-02-12',
+    days: 4,
+    reservations: [
+      { id: 'walker', propertyId: 'river-suite', checkIn: '2027-02-12', checkOut: '2027-02-15', guestName: 'Walker', source: 'Airbnb' },
+    ],
+  });
+  assert.ok(suite.bars.some((bar) => bar.row === 'river-garage-suite' && bar.reservationId === 'walker'));
   assert.equal(classifyRiver(200), 'prime');
   assert.equal(classifyRiver(800), 'high');
 });

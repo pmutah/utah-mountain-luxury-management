@@ -15,7 +15,7 @@ export const onRequestGet: PagesFunction<AgentEnv> = async ({ request, env }) =>
 export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env }) => {
   if (!hostOnly(request, env)) return hostDenied(request, env);
   const parsed = await readJsonBody<{
-    propertyId: 'ranch' | 'lindon' | 'river';
+    propertyId: 'ranch' | 'lindon' | 'river' | 'river-main' | 'river-wing' | 'river-suite';
     dueDate: string;
     type?: 'cleaning' | 'maintenance' | 'other';
     reservationId?: string;

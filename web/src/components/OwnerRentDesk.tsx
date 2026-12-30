@@ -20,9 +20,16 @@ export type OwnerRentDeskProps = {
   extraCleaningFees?: Readonly<Record<string, number>>;
   onOpenHouse?: (house: HospitableMoneyHouse) => void;
   onSynced?: () => void;
+  onMonthChange?: (month: string) => void;
   /** Bumps when the dashboard reloads, so this month's rent does not stay on first-paint figures. */
   refreshAt?: number;
 };
+
+function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const date = new Date(Date.UTC(y!, m! - 1 + delta, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
 
 export function OwnerRentDesk({
   month,
@@ -32,8 +39,11 @@ export function OwnerRentDesk({
   extraCleaningFees = {},
   onOpenHouse,
   onSynced,
+  onMonthChange,
   refreshAt,
 }: OwnerRentDeskProps) {
+  const [rentMonth, setRentMonth] = useState(month);
+  const [snapshotMonth, setSnapshotMonth] = useState<Record<string, unknown> | null>(null);
   const [snapshot, setSnapshot] = useState<HospitablePayoutSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -51,6 +61,14 @@ export function OwnerRentDesk({
     void load();
   }, [load, refreshAt]);
 
+  useEffect(() => {
+    setRentMonth(month);
+  }, [month]);
+
+  useEffect(() => {
+    void api.getSnapshot(rentMonth).then(setSnapshotMonth).catch(() => setSnapshotMonth(null));
+  }, [rentMonth, refreshAt]);
+
   async function syncYear() {
     setBusy(true);
     setError('');
@@ -67,7 +85,13 @@ export function OwnerRentDesk({
   }
 
   const stays = snapshot?.stays ?? [];
-  const monthRent = ownerRentMonth(stays, month, hideLindon, expenses);
+  const monthRent = ownerRentMonth(stays, rentMonth, hideLindon, expenses);
+  const rentView = (snapshotMonth?.rent ?? null) as {
+    kind?: string;
+    brandonTakeTotal?: number;
+    houseProfitTotal?: number;
+    byProperty?: Record<string, { brandonTake?: number; houseProfit?: number; label?: string }>;
+  } | null;
   const yearRent = ownerRentMonth(stays, String(snapshot?.year ?? 2026), hideLindon, expenses);
   const pulled = Boolean(snapshot?.syncedAt);
 
@@ -76,9 +100,39 @@ export function OwnerRentDesk({
       <p className="uml-kicker">Owner opening</p>
       <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
         <h2 className="font-display text-3xl text-[var(--uml-ink)] sm:text-4xl">This month's rent</h2>
-        <button type="button" className="uml-gold-btn rounded-full px-4 py-2 text-xs tracking-[0.14em] uppercase" data-bot="owner-rent-sync" disabled={busy} onClick={() => void syncYear()}>
-          {busy ? 'Reading 2026' : 'Pull 2026 payouts'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="uml-nav"
+            data-bot="rent-month-prev"
+            onClick={() => {
+              const next = shiftMonth(rentMonth, -1);
+              setRentMonth(next);
+              onMonthChange?.(next);
+            }}
+          >
+            Previous month
+          </button>
+          <span className="text-sm text-[var(--uml-ink)]" data-bot="rent-month-label">
+            {rentMonth}
+            {rentView?.kind === 'projection' ? ' · projection' : rentView?.kind === 'month_to_date' ? ' · month to date' : ' · actuals'}
+          </span>
+          <button
+            type="button"
+            className="uml-nav"
+            data-bot="rent-month-next"
+            onClick={() => {
+              const next = shiftMonth(rentMonth, 1);
+              setRentMonth(next);
+              onMonthChange?.(next);
+            }}
+          >
+            Next month
+          </button>
+          <button type="button" className="uml-gold-btn rounded-full px-4 py-2 text-xs tracking-[0.14em] uppercase" data-bot="owner-rent-sync" disabled={busy} onClick={() => void syncYear()}>
+            {busy ? 'Reading 2026' : 'Pull 2026 payouts'}
+          </button>
+        </div>
       </div>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[var(--uml-muted)]" data-bot="owner-rent-source">
         Bookings on the calendar come from the iCal feed, which has the guest and the dates and writes rent as zero.
@@ -102,8 +156,11 @@ export function OwnerRentDesk({
 
       <div className="mt-5 grid gap-3 md:grid-cols-3">
         {monthRent.houses.map((house) => {
-          const math = houseMonthMath(house.house, month, expenses, reservations, extraCleaningFees);
+          const math = houseMonthMath(house.house, rentMonth, expenses, reservations, extraCleaningFees);
           const share = houseOwnerShare(house.house, math);
+          const projected = rentView?.byProperty?.[house.house];
+          const brandonTake = projected?.brandonTake ?? share.brandon;
+          const houseProfit = projected?.houseProfit ?? math.profit;
           return (
           <a
             key={house.house}
@@ -119,11 +176,13 @@ export function OwnerRentDesk({
             }}
           >
             <p className="text-[10px] uppercase tracking-[0.14em] text-[var(--uml-muted)]">{house.name}</p>
-            <p className="mt-2 text-[10px] uppercase tracking-[0.14em] text-[var(--uml-muted)]">Profit</p>
+            <p className="mt-2 text-[10px] uppercase tracking-[0.14em] text-[var(--uml-muted)]">Brandon's take</p>
             <p className="font-display uml-num mt-1 text-3xl text-[var(--uml-gold)]" data-bot={`owner-rent-${house.house}-net`}>
-              {formatCurrency(math.profit)}
+              {formatCurrency(brandonTake)}
             </p>
-            <p className="mt-1 text-xs text-[var(--uml-muted)]">{tileNote(house.house, math, share)}</p>
+            <p className="mt-1 text-xs text-[var(--uml-muted)]">
+              House profit {formatCurrency(houseProfit)}. {tileNote(house.house, math, share)}
+            </p>
             {house.house === 'ranch' && snapshot?.ranchInHospitable === false ? (
               <p className="mt-2 text-xs text-[var(--uml-muted)]">{snapshot.ranchNote || RANCH_HOSPITABLE_NOTE}</p>
             ) : null}
@@ -132,6 +191,13 @@ export function OwnerRentDesk({
           );
         })}
       </div>
+
+      {rentView ? (
+        <p className="mt-4 text-sm" data-bot="owner-rent-brandon-total">
+          Brandon's take for {rentMonth}: {formatCurrency(rentView.brandonTakeTotal ?? 0)}. House profit {formatCurrency(rentView.houseProfitTotal ?? 0)} is labeled separately.
+          {rentView.kind === 'projection' ? ' Future months are a booked-based projection, not actuals.' : ''}
+        </p>
+      ) : null}
 
       <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-3" data-bot="owner-rent-year">
         <div>

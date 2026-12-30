@@ -1,5 +1,6 @@
 import { addDays, eachNight } from './market/dates';
 import { RIVER_UNITS, type RiverUnitId } from './river-units';
+import { isRiverUnitPropertyId, riverUnitForStayProperty } from './stay-properties';
 
 export type TapeChannel = 'airbnb' | 'vrbo' | 'direct' | 'other';
 export type TapeRowId =
@@ -84,6 +85,8 @@ function kindOf(status: string | undefined): 'stay' | 'hold' | 'block' | 'skip' 
 }
 
 function riverUnits(stay: TapeStay): RiverUnitId[] {
+  const unitProperty = riverUnitForStayProperty(stay.propertyId);
+  if (unitProperty) return [unitProperty];
   const listed = (stay.units ?? []).filter((unit): unit is RiverUnitId => (RIVER_UNITS as readonly string[]).includes(unit));
   if (stay.propertyId !== 'river') return [];
   if (listed.length === 0 || listed.length === RIVER_UNITS.length) return [...RIVER_UNITS];
@@ -158,7 +161,7 @@ export function layoutTape(input: {
     };
     if (stay.propertyId === 'ranch') push('ranch');
     else if (stay.propertyId === 'lindon') push('lindon');
-    else if (stay.propertyId === 'river') {
+    else if (stay.propertyId === 'river' || isRiverUnitPropertyId(stay.propertyId)) {
       if (occupiesWhole(stay)) push('river-whole');
       else for (const unit of riverUnits(stay)) push(PART_ROW[unit]);
     }
@@ -168,7 +171,15 @@ export function layoutTape(input: {
     const span = clip(block.start, block.end);
     if (!span) continue;
     const row: TapeRowId | null =
-      block.propertyId === 'ranch' ? 'ranch' : block.propertyId === 'lindon' ? 'lindon' : block.propertyId === 'river' ? 'river-whole' : null;
+      block.propertyId === 'ranch'
+        ? 'ranch'
+        : block.propertyId === 'lindon'
+          ? 'lindon'
+          : block.propertyId === 'river'
+            ? 'river-whole'
+            : riverUnitForStayProperty(block.propertyId)
+              ? PART_ROW[riverUnitForStayProperty(block.propertyId)!]
+              : null;
     if (!row || !rowIds.has(row)) continue;
     bars.push({
       id: `block:${block.propertyId}:${block.start}`,

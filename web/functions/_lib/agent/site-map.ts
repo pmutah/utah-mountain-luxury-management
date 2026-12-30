@@ -50,6 +50,15 @@ export const AGENT_SITE_MAP = {
     session: 'GET /api/auth/session — { authenticated, authRequired, open }. open:true means no password is set and private data is closed.',
     login: 'POST /api/auth/login { password }',
     portfolio: 'GET /api/portfolio/metrics?month=YYYY-MM',
+    snapshot:
+      'GET /api/portfolio/snapshot?month=YYYY-MM — live upcoming stays including river-main/river-wing/river-suite, bills due, cash with as-of, outgoing queue, Brandon take. Past months are actuals; the current month is month-to-date plus booked remainder; future months are a booked projection. Cash is display-only.',
+    cash: 'GET/POST /api/portfolio/cash — latest balances with as-of. POST { bank, accountName, mask, current, available, asOf }. Display only. No bank credentials.',
+    bills:
+      'GET/POST /api/bills, PATCH/DELETE /api/bills/:id and /api/bills/{id}, POST /api/bills/:id/pay and /api/bills/{id}/pay — bills and payables. mark paid logs the expense. Seeded: Ranch mortgage $3,133.36, Lindon $1,265.14, River $8,787.67, Utopia Fiber $30 Ranch + $30 Lindon.',
+    payments:
+      'GET /api/payments, GET/POST /api/payments/payees, POST /api/payments/approve, POST /api/payments/:id/observe and /api/payments/{id}/observe — Melio queue. Bank details stay with Melio. Auto-debit mortgages are tracked as auto-paid and never sent twice.',
+    cleaningOps:
+      'GET/POST /api/operations/cleaning — UML checkout cleaning tasks for whole houses and River units, 11:00–16:00 America/Denver, April Jenson / Bubbles. POST { id, action: notify|accept|decline|complete|mark_paid }.',
     history: 'GET /api/portfolio/history?end=YYYY-MM&count=12',
     expenses:
       'GET /api/expenses  POST /api/expenses  PATCH/DELETE /api/expenses/:id and /api/expenses/{id}. A save is refused with 409 when the list changed after it was loaded, and nothing is written. Reload and try the change again.',
@@ -68,7 +77,7 @@ export const AGENT_SITE_MAP = {
     requestDecline:
       'POST /api/book/decline — host only. { id, reason, note?, notify? } declines a saved request. It records the decision so the inbox shows it, lets the hold go, and tells the guest the dates are not available. Reasons come from a fixed list, the same six the desk offers. It books nothing and touches no expense.',
     requestDiscard:
-      'POST /api/book/discard — host only. { id } clears a saved request **without answering the guest**, for a duplicate, a test, or one already handled by phone. `sent` is always 0: this is the one way to empty an inbox row that mails nobody, and picking it when you meant decline leaves a guest unanswered. Refused 409 for a request that became a booking, so the audit trail and the guest confirmation link survive, and refused 409 while the 30-minute hold is live, because discarding would free nights a guest is still asking for — decline, or wait the hold out. An unreadable hold store is read as "a hold may exist" and refuses, so it never frees nights blind.',
+      'POST /api/book/discard — host only. { id } clears a saved request **without answering the guest**, for a duplicate, a test, or one already handled by phone. DELETE /api/book/requests/:id and /api/book/requests/{id} is the same silent dismiss. `sent` is always 0: this is the one way to empty an inbox row that mails nobody, and picking it when you meant decline leaves a guest unanswered. Refused 409 for a request that became a booking, so the audit trail and the guest confirmation link survive, and refused 409 while the 30-minute hold is live, because discarding would free nights a guest is still asking for — decline, or wait the hold out. An unreadable hold store is read as "a hold may exist" and refuses, so it never frees nights blind.',
     bookPayments:
       'GET/POST/DELETE /api/book/payments — host only. The money actually received against a **direct** booking, and the balance that follows from it. GET ?id= returns the ledger: what the guest was quoted, what arrived, what is outstanding, and one line to read instead of doing arithmetic. POST { id, payment: { amount, receivedOn, method?, reference?, note? } } records money that landed; the row is appended, never overwritten, and repeating a payment id returns the same answer instead of recording it twice. DELETE ?id=&paymentId= removes a mistyped row. **A refund is a negative payment, not a delete**, so the payment it reverses stays visible. Refused 409 for a channel booking (Airbnb, VRBO, Hospitable collect from the guest and remit a payout, so a payment typed here would count the same money twice), for a cancelled booking, and for a booking with no guest total, because a payment against no total reduces nothing. It never charges a card, never sends an invoice, and mails the guest nothing. **A booking with no recorded total reports its balance as unknown, never as $0.**',
     stayMessage:
