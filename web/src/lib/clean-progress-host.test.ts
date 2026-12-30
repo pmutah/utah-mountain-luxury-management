@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { RESERVATIONS } from '../../functions/_lib/data.ts';
 
 type Store = Map<string, string>;
 
@@ -31,6 +32,16 @@ function futureCheckout(daysAhead: number) {
   return { today, checkout: day.toISOString().slice(0, 10) };
 }
 
+/** A day inside the 14-day turnover window that this house does not already check out on. */
+function futureCheckoutClearOf(house: string, minDays = 3) {
+  for (let daysAhead = minDays; daysAhead <= 13; daysAhead += 1) {
+    const next = futureCheckout(daysAhead);
+    const clash = RESERVATIONS.some((stay) => stay.propertyId === house && stay.checkOut === next.checkout);
+    if (!clash) return next;
+  }
+  throw new Error(`No free ${house} checkout in the next two weeks`);
+}
+
 async function route() {
   return (await import('../../functions/api/clean/progress.ts')) as unknown as Record<string, RouteHandler>;
 }
@@ -44,7 +55,7 @@ test('the progress route is host only', async () => {
 
 test('a cleaner tick reaches the host summary', async () => {
   const store: Store = new Map();
-  const { today, checkout } = futureCheckout(3);
+  const { today, checkout } = futureCheckoutClearOf('river');
   store.set(
     'reservations',
     JSON.stringify([
@@ -80,7 +91,7 @@ test('a cleaner tick reaches the host summary', async () => {
 
 test('a turn with no ticks is not called done', async () => {
   const store: Store = new Map();
-  const { today, checkout } = futureCheckout(3);
+  const { today, checkout } = futureCheckoutClearOf('ranch');
   store.set(
     'reservations',
     JSON.stringify([
