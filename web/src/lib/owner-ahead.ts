@@ -1,3 +1,4 @@
+import { houseRollingUpCombos } from './stay-properties';
 import type { Reservation } from './api';
 import { addDays } from './market/dates';
 import { bookableNights } from './market/bookable';
@@ -88,12 +89,12 @@ function openGaps(
     }
   };
   for (const stay of stays) {
-    if (stay.propertyId !== houseId || stay.status === 'cancelled') continue;
+    if (houseRollingUpCombos(stay.propertyId) !== houseId || stay.status === 'cancelled') continue;
     if (!isDate(stay.checkIn) || !isDate(stay.checkOut) || stay.checkOut <= stay.checkIn || stay.checkOut <= asOf) continue;
     mark(stay.checkIn, stay.checkOut);
   }
   for (const block of closed) {
-    if (block.propertyId !== houseId || !isDate(block.start) || !isDate(block.end) || block.end <= block.start) continue;
+    if (houseRollingUpCombos(block.propertyId) !== houseId || !isDate(block.start) || !isDate(block.end) || block.end <= block.start) continue;
     mark(block.start, block.end);
   }
   const found: OwnerGap[] = [];
@@ -157,8 +158,8 @@ type AheadStay = Pick<Reservation, 'propertyId' | 'checkIn' | 'checkOut'> & { st
 
 function stillOn(stay: AheadStay, asOf: string, houseId?: string): boolean {
   return (
-    (houseId === undefined || stay.propertyId === houseId) &&
-    (stay.propertyId === 'ranch' || stay.propertyId === 'river') &&
+    (houseId === undefined || houseRollingUpCombos(stay.propertyId) === houseId) &&
+    (stay.propertyId === 'ranch' || houseRollingUpCombos(stay.propertyId) === 'river') &&
     stay.status !== 'cancelled' &&
     stay.status !== 'blocked' &&
     isDate(stay.checkIn) &&

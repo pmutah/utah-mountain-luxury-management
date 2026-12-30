@@ -13,6 +13,7 @@
  */
 import type { Reservation } from './api';
 import { isRealDay, weekdayIndex } from './market/dates';
+import { houseRollingUpCombos } from './stay-properties';
 import { allocateLargestRemainder, isConfirmedYoyStay, listStayNights } from './yoy-pace';
 
 export const PACE_HOUSES = ['river', 'ranch', 'lindon'] as const;
@@ -390,7 +391,7 @@ function rowsForYear(rows: readonly CountedStay[], year: PaceYearFilter): Counte
 
 function asHouse(value: unknown): PaceHouseId | null {
   if (typeof value !== 'string') return null;
-  const id = value.trim().toLowerCase();
+  const id = houseRollingUpCombos(value.trim().toLowerCase());
   if (id === 'river' || id === 'ranch' || id === 'lindon') return id;
   return null;
 }

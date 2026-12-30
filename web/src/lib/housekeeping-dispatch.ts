@@ -6,6 +6,7 @@
  * door codes, and Wi-Fi passwords are never copied. Lindon is omitted entirely when
  * `hideLindon` is set. This module does not write reservations.
  */
+import { riverCombo } from './stay-properties';
 import type { Reservation } from './api';
 import { houseFacts, houseProfile } from './house-catalog';
 import { houseRules } from './house-rules';
@@ -165,6 +166,8 @@ function parseWing(raw: string): RiverDispatchWing | 'whole' | null {
 function readTokens(stay: Reservation): string[] {
   const tokens: string[] = [];
   const id = stay.propertyId.trim().toLowerCase();
+  const combo = riverCombo(id);
+  if (combo) return [...combo.units];
   if (id.startsWith('river:')) {
     const suffix = id.slice('river:'.length).trim();
     if (suffix) tokens.push(suffix);

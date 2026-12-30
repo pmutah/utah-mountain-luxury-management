@@ -20,6 +20,7 @@
  * server.
  */
 
+import { isRiverChildPropertyId } from '../../src/lib/stay-properties';
 import { isMuseAuthorized } from './muse/auth';
 import { readSession, sessionSecret } from './email-session';
 import { emailAllowlist, isAllowedEmail } from './email-allowlist';
@@ -56,7 +57,7 @@ export function allowedHouses(role: Role): readonly ('ranch' | 'lindon' | 'river
 
 export function mayReadHouse(role: Role, house: string): boolean {
   const allowed = allowedHouses(role);
-  const rolled = house === 'river-main' || house === 'river-wing' || house === 'river-suite' ? 'river' : house;
+  const rolled = isRiverChildPropertyId(house) ? 'river' : house;
   return allowed === null || allowed.includes(rolled as 'ranch' | 'lindon' | 'river');
 }
 
@@ -253,7 +254,7 @@ export function stripHouses<T extends { propertyId?: string }>(rows: readonly T[
   return rows.filter((row) => {
     const house = row.propertyId;
     if (!house) return true;
-    const rolled = house === 'river-main' || house === 'river-wing' || house === 'river-suite' ? 'river' : house;
+    const rolled = isRiverChildPropertyId(house) ? 'river' : house;
     return allowed.includes(rolled as 'ranch' | 'lindon' | 'river');
   });
 }

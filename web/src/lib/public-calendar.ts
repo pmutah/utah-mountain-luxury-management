@@ -6,6 +6,7 @@ import type { HouseId } from './market/types';
 import { grossPace, type PaceStay } from './revenue-goals';
 import { RIVER_UNIT_DETAIL, riverAvailability, type UnitSpan } from './river-units';
 import { unitRateState, type RiverUnitRates } from './river-unit-rates';
+import { houseRollingUpCombos } from './stay-properties';
 
 const HOUSES: HouseId[] = ['ranch', 'lindon', 'river'];
 
@@ -217,12 +218,13 @@ function checkoutTurns(stays: readonly StaySpan[], asOf: string): PublicTurn[] {
   const seen = new Set<string>();
   const turns: PublicTurn[] = [];
   for (const stay of stays) {
-    if (!isHouse(stay.propertyId) || stay.status === 'cancelled' || stay.status === 'blocked') continue;
+    const house = houseRollingUpCombos(stay.propertyId);
+    if (!isHouse(house) || stay.status === 'cancelled' || stay.status === 'blocked') continue;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(stay.checkOut) || stay.checkOut < asOf || stay.checkOut >= until) continue;
-    const key = `${stay.propertyId}|${stay.checkOut}`;
+    const key = `${house}|${stay.checkOut}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    turns.push({ house: stay.propertyId, checkOut: stay.checkOut });
+    turns.push({ house, checkOut: stay.checkOut });
   }
   return turns.sort((a, b) => a.checkOut.localeCompare(b.checkOut) || a.house.localeCompare(b.house));
 }

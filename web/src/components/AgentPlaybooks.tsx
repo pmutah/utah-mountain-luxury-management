@@ -7,6 +7,7 @@ import type { HouseId } from '../lib/market/types';
 import type { ClosedSpan } from '../lib/owner-ahead';
 import { nightsAtRisk } from '../lib/platform/nights-at-risk';
 import { isActiveStay, stayNights } from '../lib/report';
+import { houseRollingUpCombos } from '../lib/stay-properties';
 import { buildTodayDesk, buildTurnovers } from '../lib/today';
 
 function closedRecordFromSpans(spans: ClosedSpan[]): Partial<Record<HouseId, string[]>> {
@@ -16,7 +17,7 @@ function closedRecordFromSpans(spans: ClosedSpan[]): Partial<Record<HouseId, str
     river: new Set(),
   };
   for (const span of spans) {
-    const house = span.propertyId as HouseId;
+    const house = houseRollingUpCombos(span.propertyId) as HouseId;
     if (!out[house]) continue;
     const cursor = new Date(`${span.start}T00:00:00Z`);
     const end = new Date(`${span.end}T00:00:00Z`);

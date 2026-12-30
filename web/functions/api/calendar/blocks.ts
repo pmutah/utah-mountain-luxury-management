@@ -3,7 +3,7 @@ import { corsJson } from '../../_lib/data';
 import { readJsonBody } from '../../_lib/json-body';
 import { loadCalendarBlocks, addCalendarBlock, deleteCalendarBlock } from '../../_lib/calendar-store';
 import { storageReadPaused } from '../../_lib/kv-json';
-import type { AgentEnv } from '../../_lib/agent/types';
+import type { AgentEnv, PropertyId } from '../../_lib/agent/types';
 
 export const onRequestGet: PagesFunction<AgentEnv> = async ({ request, env }) => {
   if (!hostOnly(request, env)) return hostDenied(request, env);
@@ -26,7 +26,7 @@ export const onRequestGet: PagesFunction<AgentEnv> = async ({ request, env }) =>
 export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env }) => {
   if (!hostOnly(request, env)) return hostDenied(request, env);
   const parsed = await readJsonBody<{
-    propertyId: 'ranch' | 'lindon' | 'river' | 'river-main' | 'river-wing' | 'river-suite';
+    propertyId: PropertyId;
     start: string;
     end: string;
     type?: 'maintenance' | 'owner' | 'blocked';

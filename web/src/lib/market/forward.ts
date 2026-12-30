@@ -1,3 +1,4 @@
+import { houseRollingUpCombos } from '../stay-properties';
 import { RIVER_FIRST_STAY } from '../brand';
 import type { PaceStay } from '../revenue-goals';
 import { addDays } from './dates';
@@ -36,7 +37,7 @@ export function forwardWindow(
   closed: readonly string[] = [],
 ): ForwardWindow {
   const end = addDays(asOf, days);
-  const mine = stays.filter((stay) => stay.propertyId === house && stay.status !== 'cancelled' && stay.checkIn && stay.checkOut);
+  const mine = stays.filter((stay) => houseRollingUpCombos(stay.propertyId) === house && stay.status !== 'cancelled' && stay.checkIn && stay.checkOut);
   const taken = new Set<string>();
   for (const stay of mine) {
     for (const night of clipNights(stay, asOf, end, house)) taken.add(night);

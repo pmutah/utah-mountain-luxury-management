@@ -1,3 +1,4 @@
+import { riverCombo } from './stay-properties';
 import { RIVER_UNIT_DETAIL, RIVER_UNITS, isRiverUnitId, type RiverUnitId, type UnitSpan } from './river-units';
 import { sellableUnits, unitRateState, type RiverUnitRates } from './river-unit-rates';
 import { SLEEPS } from './house-stay';
@@ -78,13 +79,14 @@ function takenNights(spans: readonly UnitSpan[], units: readonly RiverUnitId[], 
   const taken = new Set<string>();
   for (const span of spans) {
     if (span.status === 'cancelled') continue;
-    if (span.propertyId !== 'river') continue;
+    const combo = riverCombo(span.propertyId);
+    if (!combo && span.propertyId !== 'river') continue;
     if (!span.checkIn || !span.checkOut || span.checkOut <= span.checkIn) continue;
     /*
      * A stay with no `units` is the whole house, and it blocks every part. That is what every existing booking
      * means, so this needs no migration and no special case.
      */
-    const occupies = span.wholeHouse || !span.units || span.units.length === 0 ? new Set(RIVER_UNITS) : new Set(span.units);
+    const occupies: Set<string> = combo ? new Set(combo.units) : span.wholeHouse || !span.units || span.units.length === 0 ? new Set(RIVER_UNITS) : new Set(span.units);
     const overlaps = [...wanted].some((unit) => occupies.has(unit));
     if (!overlaps) continue;
     let cursor = span.checkIn > checkIn ? span.checkIn : checkIn;

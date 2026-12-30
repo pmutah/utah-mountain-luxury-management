@@ -1,3 +1,4 @@
+import { houseRollingUpCombos } from './stay-properties';
 import type { Expense, Reservation } from './api';
 
 export type Spike = {
@@ -20,7 +21,7 @@ function nightsInMonth(reservations: readonly Pick<Reservation, 'propertyId' | '
   const end = monthEnd(month);
   let count = 0;
   for (const stay of reservations) {
-    if (stay.propertyId !== house) continue;
+    if (houseRollingUpCombos(stay.propertyId) !== house) continue;
     const status = (stay.status ?? '').toLowerCase();
     if (status === 'cancelled' || status === 'blocked') continue;
     const from = stay.checkIn > start ? stay.checkIn : start;

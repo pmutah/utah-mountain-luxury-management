@@ -1,5 +1,5 @@
 /**
- * Pull Hospitable reservations into UML, including the three Riverhouse units.
+ * Pull Hospitable reservations into UML, including the three Riverhouse units and three combos.
  *
  * iCal writes nights and a guest label. It does not carry the River unit listings, and it does
  * not correct a stay whose dates moved. This read is the source for unit bookings, confirmation
@@ -11,7 +11,7 @@ import {
 } from '../../src/lib/market/hospitable-properties';
 import { hospitableToken } from '../../src/lib/market/rate-publish';
 import { parseHospitableReservation } from '../../src/lib/hospitable-financials';
-import { isStayPropertyId, type StayPropertyId } from '../../src/lib/stay-properties';
+import { isRiverComboPropertyId, isStayPropertyId, type StayPropertyId } from '../../src/lib/stay-properties';
 import type { ReservationRecord, ReservationStatus } from './agent/types';
 import type { SettingsEnv } from './kv';
 import { kvGet, kvPut } from './kv-json';
@@ -135,14 +135,11 @@ function cacheRow(raw: unknown): HospitableStayCacheRow | null {
       }
     }
   }
-  let propertyId: StayPropertyId | null = null;
-  for (const uuid of uuids) {
-    const mapped = stayPropertyForHospitableProperty(uuid);
-    if (mapped) {
-      propertyId = mapped;
-      break;
-    }
-  }
+  const mappedIds = uuids
+    .map((uuid) => stayPropertyForHospitableProperty(uuid))
+    .filter((id): id is StayPropertyId => id !== null);
+  // A combo booking stays on the combo even if the payload also names a component or the whole house.
+  const propertyId: StayPropertyId | null = mappedIds.find(isRiverComboPropertyId) ?? mappedIds[0] ?? null;
   if (!propertyId || !parsed.checkIn || !parsed.checkOut) return null;
   return {
     hospitableId: parsed.id,

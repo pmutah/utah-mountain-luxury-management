@@ -1,3 +1,4 @@
+import { houseRollingUpCombos, RIVER_COMBOS } from '../lib/stay-properties';
 import { Brush, CalendarX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
@@ -95,7 +96,7 @@ export function PropertyDetail({
     );
   }
   const monthReservations = data.reservations.filter(
-    (r) => r.propertyId === tab && r.checkIn.startsWith(data.month),
+    (r) => houseRollingUpCombos(r.propertyId) === tab && r.checkIn.startsWith(data.month),
   );
   const signals = useHealthSignals(data);
   const health = propertyHealth(tab, metrics, signals(tab));
@@ -115,7 +116,8 @@ export function PropertyDetail({
         {tab === 'river' && (
           <p className="text-sm text-[var(--uml-muted)] max-w-2xl">
             Provo Riverhouse · sleeps {SLEEPS.river} · three parts:{' '}
-            {RIVER_UNIT_DETAIL.map((unit) => `${unit.name.replace(/^River /, '')} ${unit.sleeps}`).join(', ')} · first stays November 1, 2026 · 50/50 Brandon &amp;
+            {RIVER_UNIT_DETAIL.map((unit) => `${unit.name.replace(/^River /, '')} ${unit.sleeps}`).join(', ')} · three combos:{' '}
+            {RIVER_COMBOS.map((combo) => `${combo.shortName} ${combo.sleeps}`).join(', ')} · first stays November 1, 2026 · 50/50 Brandon &amp;
             Stephanie and Todd, after a {MANAGEMENT_FEE_LABEL} management fee. Build bills live on the Build costs chip.
           </p>
         )}

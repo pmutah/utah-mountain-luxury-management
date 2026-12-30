@@ -1,3 +1,4 @@
+import { STAY_PROPERTY_IDS, isRiverComboPropertyId, riverUnitsForStayProperty } from '../../src/lib/stay-properties';
 import { kvGet, kvPut, newId } from './kv-json';
 import type { SettingsEnv } from './kv';
 import type { CalendarBlock, ICalEvent, ICalFeedConfig, PropertyId } from './agent/types';
@@ -96,7 +97,7 @@ export function parseIcalEvents(text: string, propertyId?: PropertyId): ICalEven
 export async function syncIcalFeeds(env: SettingsEnv): Promise<{ events: ICalEvent[]; fetchedAt: string }> {
   const feeds = await loadIcalFeeds(env);
   const all: ICalEvent[] = [];
-  for (const prop of ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite'] as PropertyId[]) {
+  for (const prop of STAY_PROPERTY_IDS) {
     const url = feeds[prop];
     if (!url) continue;
     try {
@@ -177,9 +178,18 @@ export async function syncIcalAndReservations(env: SettingsEnv): Promise<{
 /** Sync when feeds are configured and cache is older than 30 minutes. */
 export async function syncIcalIfStale(env: SettingsEnv): Promise<void> {
   const feeds = await loadIcalFeeds(env);
-  if (!feeds.ranch && !feeds.lindon && !feeds.river && !feeds['river-main'] && !feeds['river-wing'] && !feeds['river-suite']) return;
+  if (!STAY_PROPERTY_IDS.some((prop) => feeds[prop])) return;
   if (!isIcalSyncStale(feeds.lastSyncedAt)) return;
   await syncIcalAndReservations(env);
+}
+
+/** True when a combo is on either side and the two properties share River space. */
+function comboOverlaps(a: string, b: string): boolean {
+  if (!isRiverComboPropertyId(a) && !isRiverComboPropertyId(b)) return false;
+  const other = isRiverComboPropertyId(a) ? b : a;
+  if (other === 'river') return true;
+  const units = riverUnitsForStayProperty(b);
+  return riverUnitsForStayProperty(a).some((unit) => units.includes(unit));
 }
 
 export function findCalendarGaps(
@@ -189,12 +199,13 @@ export function findCalendarGaps(
   from: string,
   to: string,
 ): Array<{ start: string; end: string; nights: number }> {
+  const holds = (id: string) => id === propertyId || comboOverlaps(id, propertyId);
   const occupied: Array<{ start: string; end: string }> = [
     // A cancelled stay holds no nights — including one kept only because it carries a cancellation fee.
     ...reservations
-      .filter((r) => r.propertyId === propertyId && r.status !== 'cancelled')
+      .filter((r) => holds(r.propertyId) && r.status !== 'cancelled')
       .map((r) => ({ start: r.checkIn, end: r.checkOut })),
-    ...blocks.filter((b) => b.propertyId === propertyId).map((b) => ({ start: b.start, end: b.end })),
+    ...blocks.filter((b) => holds(b.propertyId)).map((b) => ({ start: b.start, end: b.end })),
   ].sort((a, b) => a.start.localeCompare(b.start));
 
   const gaps: Array<{ start: string; end: string; nights: number }> = [];

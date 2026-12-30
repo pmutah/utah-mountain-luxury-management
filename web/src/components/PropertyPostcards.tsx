@@ -1,3 +1,4 @@
+import { houseRollingUpCombos } from '../lib/stay-properties';
 import { PROPERTIES, formatCurrency, type PortfolioData, type Reservation } from '../lib/api';
 import { currentDayIso } from '../lib/months';
 import { propertyHealth, visibleHouses, type HealthSignals, type HouseId } from '../lib/luxury';
@@ -43,7 +44,7 @@ function Scene({ id, month }: { id: HouseId; month: string }) {
 function nextArrival(reservations: Reservation[], id: HouseId) {
   const today = currentDayIso();
   return reservations
-    .filter((r) => r.propertyId === id && r.status !== 'cancelled' && r.checkOut > today)
+    .filter((r) => houseRollingUpCombos(r.propertyId) === id && r.status !== 'cancelled' && r.checkOut > today)
     .sort((a, b) => a.checkIn.localeCompare(b.checkIn))[0];
 }
 

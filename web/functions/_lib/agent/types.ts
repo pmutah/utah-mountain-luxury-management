@@ -1,6 +1,7 @@
 import type { ChannelPayout } from '../../../src/lib/channel-payout';
+import type { StayPropertyId } from '../../../src/lib/stay-properties';
 
-export type PropertyId = 'ranch' | 'lindon' | 'river' | 'river-main' | 'river-wing' | 'river-suite';
+export type PropertyId = StayPropertyId;
 
 /** One payment received against a booking. A refund is a negative `amount`, never a deletion. */
 export interface PaymentRow {
@@ -108,6 +109,9 @@ export interface ICalFeedConfig {
   'river-main'?: string;
   'river-wing'?: string;
   'river-suite'?: string;
+  'river-main-wing'?: string;
+  'river-main-suite'?: string;
+  'river-wing-suite'?: string;
   lastSyncedAt?: string;
 }
 

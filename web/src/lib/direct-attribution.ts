@@ -20,6 +20,7 @@ import { addDays, isRealDay } from './market/dates';
 import { riverSeasonOn } from './market/seasons';
 import { AIRBNB_KEEP, VRBO_KEEP } from './revenue-goals';
 import { isRiverUnitId, RIVER_UNIT_DETAIL, RIVER_UNITS, type RiverUnitId } from './river-units';
+import { houseRollingUpCombos, riverCombo } from './stay-properties';
 
 export const ATTRIBUTION_CHANNELS = ['direct', 'airbnb', 'vrbo', 'hospitable_other'] as const;
 export type AttributionChannel = (typeof ATTRIBUTION_CHANNELS)[number];
@@ -330,12 +331,13 @@ export function attributeChannels(
   const scored: ScoredStay[] = [];
   for (const stay of reservations) {
     if (!isConfirmedStay(stay.status)) continue;
-    if (!isAttributionHouse(stay.propertyId) || !houseSet.has(stay.propertyId)) continue;
+    const house = houseRollingUpCombos(stay.propertyId);
+    if (!isAttributionHouse(house) || !houseSet.has(house)) continue;
     const nights = stayLength(stay.checkIn, stay.checkOut);
     if (nights == null) continue;
     scored.push({
       stay,
-      house: stay.propertyId,
+      house,
       channel: classifyStayChannel(stay.source),
       nights,
       pending: stay.channelPayoutPending === true,
@@ -782,7 +784,7 @@ function applyRates(
 
 function riverParts(stay: Reservation): { whole: boolean; units: RiverUnitId[] } {
   const seen = new Set<RiverUnitId>();
-  for (const unit of stay.units ?? []) {
+  for (const unit of riverCombo(stay.propertyId)?.units ?? stay.units ?? []) {
     if (isRiverUnitId(unit)) seen.add(unit);
   }
   const units = RIVER_UNITS.filter((unit) => seen.has(unit));

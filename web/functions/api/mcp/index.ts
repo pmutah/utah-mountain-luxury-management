@@ -22,6 +22,7 @@ import { quoteWithTax } from '../../../src/lib/platform/guest-ops';
 import { acceptLedgerRead } from '../../../src/lib/platform/integrity';
 import { loadComps, opportunities, pickTop, type CompCandidate } from '../../../src/lib/platform/market-intel';
 import { quoteStay } from '../../../src/lib/quote';
+import { houseRollingUpCombos } from '../../../src/lib/stay-properties';
 import { buildTaxYearPacket } from '../../../src/lib/tax-prep';
 import { buildPublicConditions } from '../public/conditions';
 
@@ -156,14 +157,14 @@ async function loadTakenAndClosed(
   }
   const stays = stripHouses((await getAllReservations(env as never)) as unknown as Reservation[], role);
   for (const stay of stays) {
-    const house = stay.propertyId as HouseId;
+    const house = houseRollingUpCombos(stay.propertyId) as HouseId;
     if (!taken[house] || stay.status === 'cancelled') continue;
     const target = stay.status === 'blocked' ? closed[house] : taken[house];
     target.push(...expandDates(stay.checkIn, stay.checkOut));
   }
   const blocks = stripHouses(await loadCalendarBlocks(env as never), role);
   for (const block of blocks) {
-    const house = block.propertyId as HouseId;
+    const house = houseRollingUpCombos(block.propertyId) as HouseId;
     if (!closed[house]) continue;
     closed[house].push(...expandDates(block.start, block.end));
   }

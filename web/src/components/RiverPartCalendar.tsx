@@ -3,6 +3,7 @@ import type { Reservation } from '../lib/api';
 import type { DateBlock } from '../lib/booked-nights';
 import { riverMonth, riverMonthLine, type RiverDayInput } from '../lib/river-calendar';
 import { RIVER_UNIT_DETAIL } from '../lib/river-units';
+import { RIVER_COMBOS } from '../lib/stay-properties';
 
 /**
  * The Riverhouse month, whole and in parts.
@@ -140,6 +141,22 @@ export function RiverPartCalendar({
         Three dots per day, in order: Garage Suite, Recreation Wing, Main Lodge. Green is open, red is sold, grey is
         closed.
       </p>
+      <ul className="mt-3 grid gap-2 text-xs sm:grid-cols-3" data-bot="river-parts-combos">
+        {RIVER_COMBOS.map((combo) => {
+          const open = days.filter((day) => combo.units.every((unit) => day.freeParts.includes(unit))).length;
+          const booked = reservations.filter(
+            (stay) => stay.propertyId === combo.id && stay.status !== 'cancelled' && stay.status !== 'blocked' && days.some((day) => stay.checkIn <= day.date && day.date < stay.checkOut),
+          ).length;
+          return (
+            <li key={combo.id} className="rounded-xl border border-[var(--uml-line)] px-3 py-2" data-bot="river-parts-combo" data-combo={combo.id}>
+              <span className="block font-semibold">{combo.name.replace(/^River /, '')}</span>
+              <span className="text-[var(--uml-muted)]">
+                {open} open {open === 1 ? 'night' : 'nights'} · {booked === 0 ? 'no combo stays' : `${booked} combo ${booked === 1 ? 'stay' : 'stays'}`}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
       {/*
         The reasons are listed below the grid rather than crammed into a cell: a 40-character sentence in a 70px box is
         unreadable, and the host needs the sentence more than they need it in place.

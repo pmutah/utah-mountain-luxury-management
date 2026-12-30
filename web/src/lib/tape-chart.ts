@@ -1,6 +1,12 @@
 import { addDays, eachNight } from './market/dates';
 import { RIVER_UNITS, type RiverUnitId } from './river-units';
-import { isRiverUnitPropertyId, riverUnitForStayProperty } from './stay-properties';
+import {
+  RIVER_COMBOS,
+  isRiverComboPropertyId,
+  isRiverUnitPropertyId,
+  riverUnitForStayProperty,
+  type RiverComboPropertyId,
+} from './stay-properties';
 
 export type TapeChannel = 'airbnb' | 'vrbo' | 'direct' | 'other';
 export type TapeRowId =
@@ -9,7 +15,8 @@ export type TapeRowId =
   | 'river-whole'
   | 'river-main-lodge'
   | 'river-recreation-wing'
-  | 'river-garage-suite';
+  | 'river-garage-suite'
+  | RiverComboPropertyId;
 
 export type TapeStay = {
   id: string;
@@ -60,6 +67,9 @@ const ROW_LABEL: Record<TapeRowId, string> = {
   'river-main-lodge': 'River — Main Lodge',
   'river-recreation-wing': 'River — Recreation Wing',
   'river-garage-suite': 'River — Garage Suite',
+  'river-main-wing': 'River — Main + Rec',
+  'river-main-suite': 'River — Main + Garage',
+  'river-wing-suite': 'River — Rec + Garage',
 };
 
 const PART_ROW: Record<RiverUnitId, TapeRowId> = {
@@ -113,6 +123,7 @@ export function layoutTape(input: {
     { id: 'river-main-lodge', label: ROW_LABEL['river-main-lodge'] },
     { id: 'river-recreation-wing', label: ROW_LABEL['river-recreation-wing'] },
     { id: 'river-garage-suite', label: ROW_LABEL['river-garage-suite'] },
+    ...RIVER_COMBOS.map((combo) => ({ id: combo.id as TapeRowId, label: ROW_LABEL[combo.id] })),
   ];
   const rowIds = new Set(rows.map((row) => row.id));
   const occupied = new Map<TapeRowId, Array<'free' | 'taken'>>();
@@ -161,6 +172,8 @@ export function layoutTape(input: {
     };
     if (stay.propertyId === 'ranch') push('ranch');
     else if (stay.propertyId === 'lindon') push('lindon');
+    // One bar on the combo's own row. Its units are shaded below.
+    else if (isRiverComboPropertyId(stay.propertyId)) push(stay.propertyId);
     else if (stay.propertyId === 'river' || isRiverUnitPropertyId(stay.propertyId)) {
       if (occupiesWhole(stay)) push('river-whole');
       else for (const unit of riverUnits(stay)) push(PART_ROW[unit]);
@@ -177,7 +190,9 @@ export function layoutTape(input: {
           ? 'lindon'
           : block.propertyId === 'river'
             ? 'river-whole'
-            : riverUnitForStayProperty(block.propertyId)
+            : isRiverComboPropertyId(block.propertyId)
+              ? block.propertyId
+              : riverUnitForStayProperty(block.propertyId)
               ? PART_ROW[riverUnitForStayProperty(block.propertyId)!]
               : null;
     if (!row || !rowIds.has(row)) continue;
@@ -195,17 +210,27 @@ export function layoutTape(input: {
 
   const cascades: Array<{ row: TapeRowId; day: number }> = [];
   const whole = occupied.get('river-whole') ?? [];
-  const parts = (['river-main-lodge', 'river-recreation-wing', 'river-garage-suite'] as const).map(
-    (row) => occupied.get(row) ?? [],
-  );
+  const partRows = ['river-main-lodge', 'river-recreation-wing', 'river-garage-suite'] as const;
+  const taken = (row: TapeRowId, day: number) => occupied.get(row)?.[day] === 'taken';
   for (let day = 0; day < count; day++) {
-    const partTaken = parts.some((cells) => cells[day] === 'taken');
+    const comboParts = new Set<TapeRowId>(
+      RIVER_COMBOS.filter((combo) => taken(combo.id, day)).flatMap((combo) => combo.units.map((unit) => PART_ROW[unit])),
+    );
+    const partTaken = comboParts.size > 0 || partRows.some((row) => taken(row, day));
     if (whole[day] === 'taken') {
-      for (const row of ['river-main-lodge', 'river-recreation-wing', 'river-garage-suite'] as const) {
-        if ((occupied.get(row)?.[day] ?? 'free') === 'free') cascades.push({ row, day });
+      for (const row of partRows) {
+        if (!taken(row, day)) cascades.push({ row, day });
       }
     } else if (partTaken) {
       cascades.push({ row: 'river-whole', day });
+      for (const row of partRows) {
+        if (comboParts.has(row) && !taken(row, day)) cascades.push({ row, day });
+      }
+    }
+    for (const combo of RIVER_COMBOS) {
+      if (taken(combo.id, day)) continue;
+      const blocked = whole[day] === 'taken' || combo.units.some((unit) => taken(PART_ROW[unit], day) || comboParts.has(PART_ROW[unit]));
+      if (blocked) cascades.push({ row: combo.id, day });
     }
   }
   const cascadeSet = new Set(cascades.map((cell) => `${cell.row}:${cell.day}`));

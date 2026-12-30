@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, formatCurrency } from '../lib/api';
+import { riverPropertyLine, type RiverPropertyRow } from '../lib/river-combos';
 
 type Snapshot = {
   asOf?: string;
@@ -12,6 +13,7 @@ type Snapshot = {
     expectedPayout: number;
     payoutState: string;
   }>;
+  riverProperties?: RiverPropertyRow[];
   billsDue?: Array<{ id: string; payee: string; amount: number; dueDate: string; autopay?: boolean }>;
   billsOverdue?: Array<{ id: string; payee: string; amount: number; dueDate: string; autopay?: boolean }>;
   cash?: Array<{ bank: string; accountName: string; mask: string; current: number; available: number; asOf: string }>;
@@ -54,6 +56,11 @@ export function PortfolioSnapshot({ refreshAt }: { refreshAt?: number }) {
     );
   }
 
+  return <PortfolioSnapshotView data={data} />;
+}
+
+export function PortfolioSnapshotView({ data }: { data: Snapshot }) {
+  const riverProperties = data.riverProperties ?? [];
   return (
     <section className="uml-panel mb-6 rounded-3xl p-5 sm:p-8" data-bot="portfolio-snapshot" aria-label="Portfolio snapshot">
       <p className="uml-kicker">Always-on snapshot</p>
@@ -140,6 +147,25 @@ export function PortfolioSnapshot({ refreshAt }: { refreshAt?: number }) {
           </ul>
         </div>
       </div>
+
+      {riverProperties.length > 0 ? (
+        <div className="mt-5" data-bot="snapshot-river-properties">
+          <h3 className="text-xs uppercase tracking-[0.14em] text-[var(--uml-muted)]">River properties</h3>
+          <ul className="mt-2 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            {riverProperties.map((row) => (
+              <li
+                key={row.propertyId}
+                className="border-b border-[var(--uml-line)] pb-2"
+                data-bot="snapshot-river-property"
+                data-property={row.propertyId}
+              >
+                {row.name}
+                <span className="block text-xs text-[var(--uml-muted)]">{riverPropertyLine(row)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {data.brandonTakeMonthToDate ? (
         <p className="mt-5 text-sm" data-bot="snapshot-brandon-take">

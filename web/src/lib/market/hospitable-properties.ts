@@ -9,10 +9,15 @@
  */
 import type { HouseId } from './types';
 import { RIVER_UNIT_DETAIL, type RiverUnitId } from '../river-units';
-import { RIVER_UNIT_TO_PROPERTY, type StayPropertyId } from '../stay-properties';
+import {
+  RIVER_UNIT_TO_PROPERTY,
+  isRiverComboPropertyId,
+  type RiverComboPropertyId,
+  type StayPropertyId,
+} from '../stay-properties';
 
-/** The whole-house listings, plus the three Riverhouse parts. */
-export type HospitableListing = HouseId | RiverUnitId;
+/** The whole-house listings, plus the three Riverhouse parts and the three River combos. */
+export type HospitableListing = HouseId | RiverUnitId | RiverComboPropertyId;
 
 const WHOLE_HOUSE: Partial<Record<HouseId, string>> = {
   lindon: '0d57d130-804d-459a-9c96-38cd4d3ea245',
@@ -27,6 +32,13 @@ const PARTS: Record<RiverUnitId, string> = {
   'garage-suite': '9694ff9e-6679-4d01-91e7-e6dcd3ef6735',
 };
 
+/** The two-unit combos, created unpublished in Hospitable on 2026-12-30. */
+const COMBOS: Record<RiverComboPropertyId, string> = {
+  'river-main-wing': 'e1e526e7-ad65-48f7-abe6-592dd64a437b',
+  'river-main-suite': '4c840b17-725c-4cb8-81b0-3cc2774bda05',
+  'river-wing-suite': 'd88f677b-6fa0-4e87-bfdf-051b0219f594',
+};
+
 /**
  * The uuid for a listing, or null when this account has no such property.
  *
@@ -36,13 +48,18 @@ export function hospitablePropertyFor(listing: HospitableListing | string): stri
   if (listing === 'river-main') return PARTS['main-lodge'];
   if (listing === 'river-wing') return PARTS['recreation-wing'];
   if (listing === 'river-suite') return PARTS['garage-suite'];
+  if (isRiverComboPropertyId(listing)) return COMBOS[listing];
   if ((RIVER_UNIT_DETAIL as readonly { id: string }[]).some((unit) => unit.id === listing)) {
     return PARTS[listing as RiverUnitId];
   }
   const whole = WHOLE_HOUSE[listing as HouseId];
   if (whole) return whole;
   // Already a uuid this account owns, so it is passed through.
-  return Object.values(WHOLE_HOUSE).includes(listing) || Object.values(PARTS).includes(listing) ? listing : null;
+  return Object.values(WHOLE_HOUSE).includes(listing) ||
+    Object.values(PARTS).includes(listing) ||
+    Object.values(COMBOS).includes(listing)
+    ? listing
+    : null;
 }
 
 const HOUSES: readonly HouseId[] = ['ranch', 'lindon', 'river'];
@@ -57,6 +74,7 @@ for (const [house, id] of Object.entries(WHOLE_HOUSE)) {
   if (id) HOUSE_BY_PROPERTY.set(id, house as HouseId);
 }
 for (const id of Object.values(PARTS)) HOUSE_BY_PROPERTY.set(id, 'river');
+for (const id of Object.values(COMBOS)) HOUSE_BY_PROPERTY.set(id, 'river');
 
 /** The house a Hospitable property uuid belongs to. A River part is the River House. An unknown uuid is not guessed. */
 export function houseForHospitableProperty(uuid: string): HouseId | null {
@@ -70,23 +88,26 @@ for (const [house, id] of Object.entries(WHOLE_HOUSE)) {
 for (const [unit, id] of Object.entries(PARTS)) {
   STAY_BY_PROPERTY.set(id, RIVER_UNIT_TO_PROPERTY[unit as RiverUnitId]);
 }
+for (const [combo, id] of Object.entries(COMBOS)) STAY_BY_PROPERTY.set(id, combo as RiverComboPropertyId);
 
 /**
  * The UML stay property for a Hospitable uuid. A River part is `river-main` / `river-wing` /
  * `river-suite`, not collapsed onto `river`, so a Garage Suite booking is listed under the suite.
+ * A combo booking is listed under its combo id.
  */
 export function stayPropertyForHospitableProperty(uuid: string): StayPropertyId | null {
   return STAY_BY_PROPERTY.get(uuid) ?? null;
 }
 
-/** Property uuids to ask Hospitable about for one house. River includes its three parts. */
+/** Property uuids to ask Hospitable about for one house. River includes its three parts and three combos. */
 export function hospitablePropertyIdsForHouse(house: string): string[] {
   if (house === 'lindon') return WHOLE_HOUSE.lindon ? [WHOLE_HOUSE.lindon] : [];
   if (house === 'ranch') return WHOLE_HOUSE.ranch ? [WHOLE_HOUSE.ranch] : [];
-  if (house === 'river') return [WHOLE_HOUSE.river, ...Object.values(PARTS)].filter((id): id is string => Boolean(id));
+  if (house === 'river') return [WHOLE_HOUSE.river, ...Object.values(PARTS), ...Object.values(COMBOS)].filter((id): id is string => Boolean(id));
   if (house === 'river-main') return [PARTS['main-lodge']];
   if (house === 'river-wing') return [PARTS['recreation-wing']];
   if (house === 'river-suite') return [PARTS['garage-suite']];
+  if (isRiverComboPropertyId(house)) return [COMBOS[house]];
   return [];
 }
 
@@ -99,6 +120,6 @@ export function hospitableContactPropertyIds(): string[] {
 export function hospitableMapLine(): string {
   const whole = Object.entries(WHOLE_HOUSE).map(([house]) => house);
   return (
-    `Hospitable properties: ${whole.join(', ')} whole house plus the three Riverhouse parts (${Object.keys(PARTS).join(', ')}).`
+    `Hospitable properties: ${whole.join(', ')} whole house plus the three Riverhouse parts (${Object.keys(PARTS).join(', ')}) and the three River combos (${Object.keys(COMBOS).join(', ')}).`
   );
 }

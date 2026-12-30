@@ -1,5 +1,13 @@
 import { receivedPayoutView, type ChannelPayout } from '../../src/lib/channel-payout';
 import { houseMonthMath, houseOwnerShare } from '../../src/lib/month-math';
+import {
+  STAY_PROPERTY_IDS as SHARED_STAY_PROPERTY_IDS,
+  houseOfStay,
+  isRiverChildPropertyId,
+  isStayPropertyId,
+  stayPropertyName,
+  type RiverChildPropertyId,
+} from '../../src/lib/stay-properties';
 
 export const PROPERTIES = {
   ranch: {
@@ -42,10 +50,10 @@ export const PROPERTIES = {
 
 export type PropertyId = keyof typeof PROPERTIES;
 export type RentalPropertyId = 'ranch' | 'lindon' | 'river';
-export type StayPropertyId = RentalPropertyId | 'river-main' | 'river-wing' | 'river-suite';
+export type StayPropertyId = RentalPropertyId | RiverChildPropertyId;
 
 export const RENTAL_PROPERTY_IDS: RentalPropertyId[] = ['ranch', 'lindon', 'river'];
-export const STAY_PROPERTY_IDS: StayPropertyId[] = ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite'];
+export const STAY_PROPERTY_IDS: StayPropertyId[] = [...SHARED_STAY_PROPERTY_IDS];
 
 /** 50/50 Brandon–Todd after a 20% management fee to Brandon. Losses after the fee are split the same way (negative shares). */
 export const OWNER_SPLIT_PROPERTY_IDS: RentalPropertyId[] = ['ranch', 'river'];
@@ -55,13 +63,11 @@ export function isRentalProperty(id: string): id is RentalPropertyId {
 }
 
 export function isStayProperty(id: string): id is StayPropertyId {
-  return isRentalProperty(id) || id === 'river-main' || id === 'river-wing' || id === 'river-suite';
+  return isStayPropertyId(id);
 }
 
 export function houseOfStayProperty(id: string): RentalPropertyId | null {
-  if (isRentalProperty(id)) return id;
-  if (id === 'river-main' || id === 'river-wing' || id === 'river-suite') return 'river';
-  return null;
+  return houseOfStay(id);
 }
 
 /**
@@ -71,9 +77,7 @@ export function houseOfStayProperty(id: string): RentalPropertyId | null {
  */
 export function propertyName(id: string): string {
   if (isRentalProperty(id)) return PROPERTIES[id].name;
-  if (id === 'river-main') return 'River Main Lodge';
-  if (id === 'river-wing') return 'River Recreation Wing';
-  if (id === 'river-suite') return 'River Garage Suite';
+  if (isRiverChildPropertyId(id)) return stayPropertyName(id);
   return id;
 }
 

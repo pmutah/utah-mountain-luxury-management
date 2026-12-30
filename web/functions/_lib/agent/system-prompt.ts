@@ -1,4 +1,5 @@
 import { listSharedWork } from '../agent-work';
+import { RIVER_COMBOS } from '../../../src/lib/stay-properties';
 import { SLEEPS } from '../../../src/lib/house-stay';
 import { PRICING_DOCTRINE, grossGoalSnapshot } from '../pricing-doctrine';
 import { PROPERTIES, calculateMetrics } from '../data';
@@ -174,6 +175,9 @@ export async function buildAgentContext(
     `- Lindon House (lindon): ${lindonAddr}`,
     `- River House (river): ${riverAddr} — Provo Riverhouse, sleeps ${SLEEPS.river} as one house and is also sold in three parts, on the Provo River, $1,500 host-net floor with premium seasons, first stays November 1 2026; 50/50 Brandon & Stephanie and Todd, Brandon 20% management fee. **The River House opened on November 1 2026, so any total before that date is zero because the house was not open — never because it earned nothing.** Say which it is.`,
     ...partLines,
+    `- River combos (two parts sold as one booking; each stay sits on the combo id and its rent counts once in River totals; a combo with no stays or no Airbnb/Vrbo listing is normal): ${RIVER_COMBOS.map(
+      (combo) => `${combo.name} (${combo.id}) sleeps ${combo.sleeps}, ${combo.beds} beds, ${combo.baths} baths, Hospitable base $${combo.baseRate.toLocaleString('en-US')}`,
+    ).join('; ')}.`,
     `Occupancy: Ranch — ${occupancy.ranch}; Lindon — ${occupancy.lindon}; River — ${occupancy.river}`,
     approvedLine,
     ownerLine,

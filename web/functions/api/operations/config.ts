@@ -106,6 +106,9 @@ export const onRequestPost: PagesFunction<SettingsEnv & AgentEnv> = async ({ req
     'river-main': { ...current['river-main'] },
     'river-wing': { ...current['river-wing'] },
     'river-suite': { ...current['river-suite'] },
+    'river-main-wing': { ...current['river-main-wing'] },
+    'river-main-suite': { ...current['river-main-suite'] },
+    'river-wing-suite': { ...current['river-wing-suite'] },
   };
   try {
     await savePropertyConfig(env, next);

@@ -1,4 +1,4 @@
-import { EXPENSES, PROPERTIES, type ExpensePropertyId } from './data';
+import { EXPENSES, PROPERTIES, houseOfStayProperty, type ExpensePropertyId } from './data';
 import type { SettingsEnv } from './kv';
 import { kvPut, StorageReadError, storageReadPaused } from './kv-json';
 import type { ReservationRecord } from './agent/types';
@@ -330,7 +330,7 @@ export async function ensureTurnoverCleaningExpenses(
   const keepIds = new Set(active.map((r) => `${CLEAN_PREFIX}${r.id}`));
 
   for (const r of active) {
-    const house = r.propertyId === 'river-main' || r.propertyId === 'river-wing' || r.propertyId === 'river-suite' ? 'river' : r.propertyId;
+    const house = houseOfStayProperty(r.propertyId) ?? r.propertyId;
     const property = PROPERTIES[house as keyof typeof PROPERTIES];
     const fee = property?.cleaningFee;
     if (!fee) continue;

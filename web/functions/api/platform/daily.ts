@@ -22,6 +22,7 @@
  *     truth and the gate stays where it is.
  */
 
+import { houseRollingUpCombos } from '../../../src/lib/stay-properties';
 import { hostDenied, hostOnly } from '../../_lib/auth';
 import { corsJson } from '../../_lib/data';
 import { kvGet, kvPut, storageReadPaused } from '../../_lib/kv-json';
@@ -90,7 +91,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     // 2. The calendar per house, from the same functions the desk uses.
     const closed: Partial<Record<HouseId, string[]>> = {};
     for (const house of HOUSES) {
-      closed[house] = blocks.filter((block) => block.propertyId === house).flatMap((block) => nightsBetween(block.start, block.end));
+      closed[house] = blocks.filter((block) => houseRollingUpCombos(block.propertyId) === house).flatMap((block) => nightsBetween(block.start, block.end));
     }
 
     // 3. The morning list: turnovers, and the nights nothing can sell.

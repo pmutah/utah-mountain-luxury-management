@@ -19,6 +19,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     const upcoming = Array.isArray(snapshot.upcomingReservations)
       ? stripHouses(snapshot.upcomingReservations as Array<{ propertyId?: string }>, caller.role)
       : [];
+    const riverProperties = Array.isArray(snapshot.riverProperties)
+      ? stripHouses(snapshot.riverProperties as Array<{ propertyId?: string }>, caller.role)
+      : [];
     const billsDue = Array.isArray(snapshot.billsDue)
       ? stripHouses(snapshot.billsDue as Array<{ propertyId?: string }>, caller.role)
       : [];
@@ -40,6 +43,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       {
         ...snapshot,
         upcomingReservations: upcoming,
+        riverProperties,
         billsDue,
         billsOverdue,
         outgoingQueue,

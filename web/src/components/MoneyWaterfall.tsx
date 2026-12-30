@@ -1,3 +1,4 @@
+import { houseRollingUpCombos, riverCombo } from '../lib/stay-properties';
 import { useState } from 'react';
 import { formatCurrency, type Expense, type PortfolioData, type Reservation } from '../lib/api';
 import { CHANNEL_PAYOUT_BASIS_NOTE } from '../lib/channel-payout';
@@ -66,7 +67,7 @@ export function MoneyWaterfall({ data, only }: { data: PortfolioData; only?: Hou
 
 function WaterfallDrawer({ data, band, onClose }: { data: PortfolioData; band: string; onClose: () => void }) {
   const houses = (['ranch', 'lindon', 'river'] as const).filter((house) => data[house] != null);
-  const rental = (expense: Expense) => houses.includes(expense.propertyId as (typeof houses)[number]) && expense.month === data.month;
+  const rental = (expense: Expense) => houses.includes(houseRollingUpCombos(expense.propertyId) as (typeof houses)[number]) && expense.month === data.month;
   const expenses =
     band === 'cleaning'
       ? data.expenses.filter((expense) => rental(expense) && /clean/i.test(expense.category))
@@ -78,7 +79,7 @@ function WaterfallDrawer({ data, band, onClose }: { data: PortfolioData; band: s
   const stayHouses = band === 'brandon' ? houses : houses.filter((house) => house !== 'lindon');
   const stays =
     band === 'todd' || band === 'brandon'
-      ? data.reservations.filter((stay) => stayHouses.includes(stay.propertyId as (typeof houses)[number]) && stay.checkIn.startsWith(data.month) && stay.status !== 'cancelled')
+      ? data.reservations.filter((stay) => stayHouses.includes(houseRollingUpCombos(stay.propertyId) as (typeof houses)[number]) && stay.checkIn.startsWith(data.month) && stay.status !== 'cancelled')
       : [];
   return (
     <div className="mt-4 rounded-2xl border border-[var(--uml-line)] p-4" data-bot="waterfall-drawer">
@@ -94,7 +95,7 @@ function WaterfallDrawer({ data, band, onClose }: { data: PortfolioData; band: s
       <ul className="mt-3 space-y-2 text-sm">
         {expenses.map((expense) => (
           <li key={expense.id}>
-            {expense.propertyId} · {expense.category} · {formatCurrency(expense.amount)}
+            {riverCombo(expense.propertyId)?.name ?? expense.propertyId} · {expense.category} · {formatCurrency(expense.amount)}
             {expense.receiptStoragePath ? (
               <>
                 {' '}
@@ -107,7 +108,7 @@ function WaterfallDrawer({ data, band, onClose }: { data: PortfolioData; band: s
         ))}
         {stays.map((stay: Reservation) => (
           <li key={stay.id}>
-            {stay.propertyId} · {stay.guestName} · {stay.checkIn} · {stay.channelPayoutPending ? 'Payout not yet verified' : formatCurrency(stay.payout)}
+            {riverCombo(stay.propertyId)?.name ?? stay.propertyId} · {stay.guestName} · {stay.checkIn} · {stay.channelPayoutPending ? 'Payout not yet verified' : formatCurrency(stay.payout)}
           </li>
         ))}
         {expenses.length === 0 && stays.length === 0 ? <li>No matching row is in this month&apos;s books.</li> : null}

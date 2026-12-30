@@ -1,6 +1,6 @@
 import { addDays } from './market/dates';
 import type { HouseId } from './market/types';
-import { isRiverUnitPropertyId, riverUnitForStayProperty } from './stay-properties';
+import { isRiverChildPropertyId, riverUnitsForStayProperty } from './stay-properties';
 
 /**
  * The Provo Riverhouse can be sold whole or as three separate units.
@@ -109,8 +109,7 @@ export type UnitSpan = {
 
 /** Which parts of the Riverhouse a stay occupies. A whole-house stay occupies all three. */
 export function unitsTakenBy(span: UnitSpan): RiverUnitId[] {
-  const unitProperty = riverUnitForStayProperty(span.propertyId);
-  if (unitProperty) return [unitProperty];
+  if (isRiverChildPropertyId(span.propertyId)) return riverUnitsForStayProperty(span.propertyId);
   if (span.propertyId !== 'river') return [];
   const listed = (span.units ?? []).filter(isRiverUnitId);
   if (span.wholeHouse || listed.length === 0) return [...RIVER_UNITS];
@@ -152,7 +151,7 @@ export function wholeHouseBlockedNights(spans: readonly UnitSpan[], from: string
   for (const span of spans) {
     if (!live(span)) continue;
     // Rule 2 and rule 5: any unit on any night blocks the whole house for that night.
-    if (span.propertyId !== 'river' && !isRiverUnitPropertyId(span.propertyId)) continue;
+    if (span.propertyId !== 'river' && !isRiverChildPropertyId(span.propertyId)) continue;
     for (const night of nightsIn(span, from, until)) taken.add(night);
   }
   return [...taken].sort();
@@ -184,7 +183,7 @@ export function riverAvailability(
   >;
 
   for (const span of spans) {
-    if (!live(span) || (span.propertyId !== 'river' && !isRiverUnitPropertyId(span.propertyId))) continue;
+    if (!live(span) || (span.propertyId !== 'river' && !isRiverChildPropertyId(span.propertyId))) continue;
     const nights = nightsIn(span, from, until);
     // Any Riverhouse stay blocks the whole house: rule 1 (whole booked) and rule 2 (any unit booked).
     for (const night of nights) whole.delete(night);

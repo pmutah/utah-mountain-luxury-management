@@ -1,3 +1,4 @@
+import { houseRollingUpCombos } from './stay-properties';
 import { PROPERTIES, type Expense, type RentalPropertyId, type Reservation } from './api';
 import { cancellationIncomeOf } from './cancellation-income';
 import { isActiveStay, isPropertyOpen, occupiedNightsInMonth, REPORT_PROPERTY_IDS, stayNights } from './report';
@@ -263,7 +264,7 @@ export function buildTaxYearPacket(input: {
 
   for (const propertyId of REPORT_PROPERTY_IDS) {
     const lines = emptyLines();
-    const active = reservations.filter((r) => r.propertyId === propertyId && isActiveStay(r));
+    const active = reservations.filter((r) => houseRollingUpCombos(r.propertyId) === propertyId && isActiveStay(r));
     const yearStays = active.filter((r) => r.checkIn.startsWith(yearPrefix));
 
     let stayNightsSum = 0;
@@ -300,7 +301,7 @@ export function buildTaxYearPacket(input: {
 
     // Net cancellation proceeds or refunds attributed to this tax year.
     for (const row of reservations) {
-      if (row.propertyId !== propertyId || !row.checkIn.startsWith(yearPrefix)) continue;
+      if (houseRollingUpCombos(row.propertyId) !== propertyId || !row.checkIn.startsWith(yearPrefix)) continue;
       const fee = cancellationIncomeOf(row);
       if (fee !== 0) {
         lines.line3_rents = cents(lines.line3_rents + fee);
@@ -330,7 +331,7 @@ export function buildTaxYearPacket(input: {
 
     // Logged property expenses for this tax year
     const propExpenses = expenses.filter(
-      (e) => e.propertyId === propertyId && e.month.startsWith(yearPrefix),
+      (e) => houseRollingUpCombos(e.propertyId) === propertyId && e.month.startsWith(yearPrefix),
     );
     let missingReceiptsCount = 0;
     let enteredExpenseCount = 0;

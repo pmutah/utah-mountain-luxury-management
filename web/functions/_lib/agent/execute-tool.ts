@@ -80,7 +80,7 @@ import {
   upsertPayee,
 } from '../payments-store';
 import { buildPortfolioSnapshot } from '../snapshot';
-import { stayPropertyName } from '../../../src/lib/stay-properties';
+import { houseOfStay, houseRollingUpCombos, isRiverComboPropertyId, isStayPropertyId, stayPropertyName } from '../../../src/lib/stay-properties';
 import { pushHostNetCalendar } from '../../../src/lib/market/rate-publish';
 import { AIRBNB_KEEP, VRBO_KEEP } from '../../../src/lib/revenue-goals';
 import { bookingInbox } from '../../../src/lib/booking-inbox';
@@ -253,7 +253,7 @@ async function handleFinances(
   if (action === 'log_expense') {
     const propertyIdRaw = String(args.propertyId ?? '');
     if (!isExpenseProperty(propertyIdRaw)) {
-      return { error: 'propertyId must be ranch, lindon, river, river-main, river-wing, river-suite, construction, or household' };
+      return { error: 'propertyId must be ranch, lindon, river, river-main, river-wing, river-suite, river-main-wing, river-main-suite, river-wing-suite, construction, or household' };
     }
     const month = String(args.month ?? new Date().toISOString().slice(0, 7));
     const amount = Number(args.amount);
@@ -361,7 +361,7 @@ async function handleFinances(
      * if it wants to — a mortgage is a real cash cost and the biggest line on most months.
      */
     const list = allExpenses.filter((e) => {
-      if (propertyId && e.propertyId !== propertyId) return false;
+      if (propertyId && e.propertyId !== propertyId && houseRollingUpCombos(e.propertyId) !== propertyId) return false;
       if (month && e.month !== month) return false;
       if (paidBy && e.paidBy !== paidBy) return false;
       return true;
@@ -709,7 +709,7 @@ async function handleReservations(
       const cancelled = (await getAllReservations(env, { reconciliation: true })).filter((row) => {
         if (row.status !== 'cancelled') return false;
         if (args.propertyId === 'river') {
-          if (row.propertyId !== 'river' && row.propertyId !== 'river-main' && row.propertyId !== 'river-wing' && row.propertyId !== 'river-suite') return false;
+          if (houseOfStay(row.propertyId) !== 'river') return false;
         } else if (args.propertyId && row.propertyId !== args.propertyId) return false;
         return true;
       });
@@ -1174,8 +1174,11 @@ async function handleOperations(
      */
     const stays = await getAllReservations(env);
     const asOf = denverToday();
+    const comboStayIds = isRiverComboPropertyId(String(propertyId ?? ''))
+      ? new Set(stays.filter((stay) => stay.propertyId === propertyId).map((stay) => stay.id))
+      : null;
     const turns = buildTurnovers(stays as never, asOf, 14)
-      .filter((turn) => !propertyId || turn.house === propertyId)
+      .filter((turn) => !propertyId || turn.house === propertyId || Boolean(comboStayIds?.has(turn.checkoutStayId)))
       .map((turn) => ({
         house: turn.house,
         checkout: turn.checkout,
@@ -1191,7 +1194,7 @@ async function handleOperations(
       tasks: (propertyId
         ? tasks.filter((t) =>
             propertyId === 'river'
-              ? t.propertyId === 'river' || t.propertyId === 'river-main' || t.propertyId === 'river-wing' || t.propertyId === 'river-suite'
+              ? houseOfStay(t.propertyId) === 'river'
               : t.propertyId === propertyId,
           )
         : tasks
@@ -1480,32 +1483,16 @@ async function handlePricing(
 
   if (action === 'get_rates') {
     const rates = await loadBaseNightlyRates(env);
-    const propertyId =
-      args.propertyId === 'ranch' ||
-      args.propertyId === 'lindon' ||
-      args.propertyId === 'river' ||
-      args.propertyId === 'river-main' ||
-      args.propertyId === 'river-wing' ||
-      args.propertyId === 'river-suite'
-        ? args.propertyId
-        : undefined;
+    const propertyId = typeof args.propertyId === 'string' && isStayPropertyId(args.propertyId) ? args.propertyId : undefined;
     return { rates: propertyId ? { [propertyId]: rates[propertyId] ?? {} } : rates };
   }
 
   if (action === 'set_rates') {
-    const propertyId =
-      args.propertyId === 'ranch' ||
-      args.propertyId === 'lindon' ||
-      args.propertyId === 'river' ||
-      args.propertyId === 'river-main' ||
-      args.propertyId === 'river-wing' ||
-      args.propertyId === 'river-suite'
-        ? args.propertyId
-        : '';
+    const propertyId = typeof args.propertyId === 'string' && isStayPropertyId(args.propertyId) ? args.propertyId : '';
     const from = String(args.from ?? '');
     const to = String(args.to ?? '');
     const nightlyRate = Number(args.nightlyRate);
-    if (!propertyId) return { error: 'propertyId must be ranch, lindon, river, river-main, river-wing, or river-suite' };
+    if (!propertyId) return { error: 'propertyId must be ranch, lindon, river, river-main, river-wing, river-suite, river-main-wing, river-main-suite, or river-wing-suite' };
     if (!isRealDay(from) || !isRealDay(to) || to < from) return { error: 'from and to must be real days, and to must be on or after from' };
     if (!Number.isFinite(nightlyRate) || nightlyRate <= 0) return { error: 'nightlyRate must be a host-net dollar amount above zero' };
     const overrides = args.overrides && typeof args.overrides === 'object' && !Array.isArray(args.overrides)

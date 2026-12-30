@@ -1,5 +1,6 @@
 /** Same-origin `/api` — Vite proxies to Pages in dev; Pages Functions handle it in prod. */
 import type { InboxRow } from './booking-inbox';
+import type { RiverComboView } from './river-combos';
 import type { CleanProgress } from './clean-progress';
 import type { LiveComp, LiveSnap } from './market/live';
 import type { PublicQuickSurvey, QuickSurveyAnswers, QuickSurveySubmission } from './quick-guest-survey';
@@ -1182,6 +1183,7 @@ export const api = {
             freeNights: number;
           }>
         | null;
+      combos?: RiverComboView[];
       wholeHouse: { freeNights: number } | null;
       storageReads?: 'ok' | 'paused';
       publishes?: boolean;
@@ -1894,6 +1896,34 @@ export const PROPERTIES: Record<string, Property> = {
     id: 'river-suite',
     name: 'River Garage Suite',
     address: 'Vivian Park, Provo Canyon, Utah 84604',
+    cleaningFee: 600,
+    accentColor: 'bg-cyan-500',
+    mortgage: 0,
+    status: 'active',
+  },
+  // cleaningFee here is the ledger turnover amount shared by every River stay, so rent math matches.
+  'river-main-wing': {
+    id: 'river-main-wing',
+    name: 'River Main Lodge + Recreation Wing',
+    address: '6802 East Fairfax Drive, Provo, UT 84604',
+    cleaningFee: 600,
+    accentColor: 'bg-cyan-500',
+    mortgage: 0,
+    status: 'active',
+  },
+  'river-main-suite': {
+    id: 'river-main-suite',
+    name: 'River Main Lodge + Garage Suite',
+    address: '6802 East Fairfax Drive, Provo, UT 84604',
+    cleaningFee: 600,
+    accentColor: 'bg-cyan-500',
+    mortgage: 0,
+    status: 'active',
+  },
+  'river-wing-suite': {
+    id: 'river-wing-suite',
+    name: 'River Recreation Wing + Garage Suite',
+    address: '6802 East Fairfax Drive, Provo, UT 84604',
     cleaningFee: 600,
     accentColor: 'bg-cyan-500',
     mortgage: 0,

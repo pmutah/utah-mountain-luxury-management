@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { SLEEPS } from '../lib/house-stay';
+import type { RiverComboView } from '../lib/river-combos';
 
 /**
  * What each Riverhouse unit sells for, and whether it can be sold at all.
@@ -26,6 +27,7 @@ type Unit = {
 
 type Loaded = {
   units: Unit[] | null;
+  combos?: RiverComboView[];
   wholeHouse: { freeNights: number } | null;
   publishes?: boolean;
   publishNote?: string;
@@ -39,6 +41,44 @@ type Loaded = {
  * gap that no longer existed.
  */
 const HOUSE_SLEEPS = SLEEPS.river;
+
+const dollars = (amount: number) => `$${amount.toLocaleString('en-US')}`;
+
+export function RiverComboList({ combos }: { combos: RiverComboView[] }) {
+  if (combos.length === 0) return null;
+  return (
+    <div className="mt-6" data-bot="river-combos">
+      <p className="uml-kicker">Two parts together</p>
+      <p className="mt-2 max-w-2xl text-sm text-[var(--uml-muted)]">
+        Each combo is one booking. It blocks both of its parts, the whole house, and the other combos, and leaves the
+        third part open. Rates and terms are the ones the combos were set up with in Hospitable.
+      </p>
+      <ul className="mt-3 space-y-3">
+        {combos.map((combo) => (
+          <li
+            key={combo.id}
+            className="rounded-2xl border border-[var(--uml-line)] p-4"
+            data-bot="river-combo"
+            data-combo={combo.id}
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="font-display text-xl">{combo.name}</p>
+              <p className="text-xs text-[var(--uml-muted)]">
+                sleeps {combo.sleeps} · {combo.beds} beds · {combo.baths} baths · {combo.freeNights} free{' '}
+                {combo.freeNights === 1 ? 'night' : 'nights'}
+              </p>
+            </div>
+            <p className="mt-1 text-sm">
+              {dollars(combo.baseRate)} a night base · {dollars(combo.cleaningFee)} cleaning ·{' '}
+              {dollars(combo.petFeePerDog)} per dog per stay · {combo.minNights}-night minimum ({combo.minNightsThuSat}{' '}
+              for Thursday–Saturday check-ins)
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export function RiverUnitsPanel({
   onToast,
@@ -230,6 +270,8 @@ export function RiverUnitsPanel({
               </li>
             ))}
           </ul>
+
+          <RiverComboList combos={data.combos ?? []} />
 
       {/*
         The honest boundary. A rate set here reaches our own booking page; it does not reach Airbnb, Vrbo, or

@@ -8,6 +8,7 @@
  * Lindon drops out of the risks and the alert brief when hideLindon is set.
  * The brief never carries rates, entry details, or contact numbers.
  */
+import { riverCombo } from './stay-properties';
 import type { Reservation } from './api';
 import { addDays, isRealDay } from './market/dates';
 
@@ -373,7 +374,7 @@ function collectActive(reservations: readonly Reservation[], hideLindon: boolean
 function toActive(stay: Reservation, id: string, house: CalendarHouse): ActiveStay {
   const checkIn = textOf(stay.checkIn).trim();
   const checkOut = textOf(stay.checkOut).trim();
-  const occupancy = house === 'river' ? resolveRiverOccupancy(stay.units) : { whole: false, wings: [] as RiverWing[] };
+  const occupancy = house === 'river' ? resolveRiverOccupancy([...(riverCombo(stay.propertyId)?.units ?? stay.units ?? [])]) : { whole: false, wings: [] as RiverWing[] };
   return {
     id,
     house,

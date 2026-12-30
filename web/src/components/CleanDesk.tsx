@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Reservation } from '../lib/api';
+import { riverCombo } from '../lib/stay-properties';
 import { cleanJobs, cleanLabel, jobDoneCount, stepDone, workOrderEssentials, workOrderLeaving, workOrderMap, workOrderNotes, workOrderPlace, workOrderRules, cleanQuietLine, cleanSafetyLine, workOrderNext, workOrderParty, workOrderArrival, workOrderDeparture, workOrderCheckoutParty, workOrderLaterLeave, workOrderEarly, workOrderPrep, workOrderWhen, workOrderEvent, type CleanLang } from '../lib/clean';
 import type { CleanJob } from '../lib/clean';
 import { jobLeaveAt2, stepText, turnHours } from '../lib/turn-clock';
@@ -607,7 +608,7 @@ export function CleanDesk({ reservations }: { reservations: Reservation[] }) {
           <ul className="mt-3 space-y-2 text-sm">
             {tasks.map((task) => (
               <li key={task.id}>
-                {shortDate(task.dueDate)} · {task.propertyId} · {task.type}
+                {shortDate(task.dueDate)} · {riverCombo(task.propertyId)?.name ?? task.propertyId} · {task.type}
                 {task.notes ? ` · ${task.notes}` : ''}
               </li>
             ))}

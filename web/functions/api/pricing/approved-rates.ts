@@ -1,3 +1,4 @@
+import { houseRollingUpCombos } from '../../../src/lib/stay-properties';
 import { hostDenied, hostOnly } from '../../_lib/auth';
 import { corsJson } from '../../_lib/data';
 import { loadCalendarBlocks } from '../../_lib/calendar-store';
@@ -85,11 +86,11 @@ export const onRequestPost: PagesFunction<SettingsEnv> = async ({ request, env }
       return out;
     };
     for (const stay of stays) {
-      if (stay.propertyId !== house || stay.status === 'cancelled') continue;
+      if (houseRollingUpCombos(stay.propertyId) !== house || stay.status === 'cancelled') continue;
       taken.push(...nightsOf(stay.checkIn, stay.checkOut));
     }
     for (const block of blocks) {
-      if (block.propertyId !== house) continue;
+      if (houseRollingUpCombos(block.propertyId) !== house) continue;
       closed.push(...nightsOf(block.start, block.end));
     }
     for (const hold of holds) {
@@ -257,11 +258,11 @@ export const onRequestPut: PagesFunction<SettingsEnv> = async ({ request, env })
       return out;
     };
     for (const stay of stays) {
-      if (stay.propertyId !== house || stay.status === 'cancelled') continue;
+      if (houseRollingUpCombos(stay.propertyId) !== house || stay.status === 'cancelled') continue;
       taken.push(...nightsOf(stay.checkIn, stay.checkOut));
     }
     for (const block of blocks) {
-      if (block.propertyId !== house) continue;
+      if (houseRollingUpCombos(block.propertyId) !== house) continue;
       closed.push(...nightsOf(block.start, block.end));
     }
     for (const hold of holds) {

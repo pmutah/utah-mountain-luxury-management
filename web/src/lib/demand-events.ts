@@ -6,6 +6,7 @@
  * River wing prices. Nothing here spends money or invents a booking.
  */
 
+import { riverCombo } from './stay-properties';
 import { addDays, isRealDay } from './market/dates';
 import { arrivalMinNights, nightAsk } from './market/rates';
 import { PUBLISHED_UNIT_RATES } from './river-unit-rates';
@@ -426,6 +427,8 @@ function holdsNight(stay: StayInput): boolean {
 }
 
 function unitsOf(stay: StayInput): 'whole' | RiverUnitId[] {
+  const combo = riverCombo(stay.propertyId);
+  if (combo) return [...combo.units];
   if (stay.propertyId.startsWith('river:')) {
     const unit = stay.propertyId.slice('river:'.length);
     return isRiverUnitId(unit) ? [unit] : 'whole';
@@ -443,7 +446,7 @@ export function occupiedInventory(stays: readonly StayInput[], propertyId: strin
       if (stay.propertyId === propertyId) return true;
       continue;
     }
-    const onRiver = stay.propertyId === 'river' || stay.propertyId.startsWith('river:');
+    const onRiver = stay.propertyId === 'river' || stay.propertyId.startsWith('river:') || riverCombo(stay.propertyId) !== null;
     if (!onRiver) continue;
     const taken = unitsOf(stay);
     if (propertyId === 'river') return true;

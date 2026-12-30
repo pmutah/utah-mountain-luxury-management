@@ -3,6 +3,7 @@
  * Audit entries append. They never delete an expense or a reservation.
  */
 
+import { houseRollingUpCombos } from '../stay-properties';
 import { FEATURE_CATALOG, type FeatureStatus } from './feature-catalog';
 import { quoteWithTax } from './guest-ops';
 
@@ -184,7 +185,7 @@ export function housePin(
   house: string,
   asOf: string,
 ): 'occupied' | 'turnover' | 'vacant' {
-  const rows = stays.filter((stay) => stay.propertyId === house && stay.status !== 'cancelled' && stay.status !== 'blocked');
+  const rows = stays.filter((stay) => houseRollingUpCombos(stay.propertyId) === house && stay.status !== 'cancelled' && stay.status !== 'blocked');
   if (rows.some((stay) => stay.checkOut === asOf)) return 'turnover';
   if (rows.some((stay) => stay.checkIn <= asOf && asOf < stay.checkOut)) return 'occupied';
   return 'vacant';

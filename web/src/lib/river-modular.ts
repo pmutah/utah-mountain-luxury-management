@@ -9,6 +9,7 @@
  * when the interior wing divider is locked. This module only reads reservations. It does not
  * write them, and it does not invent a rate. Stays on any other house are ignored.
  */
+import { riverCombo } from './stay-properties';
 import type { Reservation } from './api';
 import { houseProfile } from './house-catalog';
 import { addDays, denverToday, isRealDay } from './market/dates';
@@ -280,7 +281,7 @@ function isCancelled(status: string | undefined): boolean {
 
 function isRiverProperty(propertyId: string): boolean {
   const id = propertyId.trim().toLowerCase();
-  return id === 'river' || id.startsWith('river:');
+  return id === 'river' || id.startsWith('river:') || riverCombo(id) !== null;
 }
 
 function parseUnitToken(raw: string): RiverModularWingId | 'whole' | null {
@@ -306,6 +307,8 @@ function parseUnitToken(raw: string): RiverModularWingId | 'whole' | null {
 function readTokens(stay: Reservation): string[] {
   const tokens: string[] = [];
   const propertyId = stay.propertyId.trim().toLowerCase();
+  const combo = riverCombo(propertyId);
+  if (combo) return [...combo.units];
   if (propertyId.startsWith('river:')) {
     const suffix = propertyId.slice('river:'.length).trim();
     if (suffix) tokens.push(suffix);

@@ -1,3 +1,4 @@
+import { houseRollingUpCombos } from './stay-properties';
 import {
   formatCurrency,
   PROPERTIES,
@@ -269,7 +270,7 @@ export interface NightMark {
 export function nightsInYear(year: number, reservations: Reservation[], propertyId?: string) {
   const marks = new Map<number, NightMark>();
   for (const stay of reservations) {
-    if (propertyId && stay.propertyId !== propertyId) continue;
+    if (propertyId && houseRollingUpCombos(stay.propertyId) !== propertyId) continue;
     if (stay.status === 'cancelled' || stay.status === 'blocked') continue;
     const start = new Date(`${stay.checkIn}T00:00:00`);
     const end = new Date(`${stay.checkOut}T00:00:00`);
@@ -281,7 +282,7 @@ export function nightsInYear(year: number, reservations: Reservation[], property
       const doy = Math.round((day.getTime() - new Date(year, 0, 1).getTime()) / 86400000);
       const prev = marks.get(doy);
       if (!prev || perNight > prev.payout) {
-        marks.set(doy, { doy, payout: perNight, propertyId: stay.propertyId });
+        marks.set(doy, { doy, payout: perNight, propertyId: houseRollingUpCombos(stay.propertyId) });
       }
     }
   }

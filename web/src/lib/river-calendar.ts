@@ -1,3 +1,4 @@
+import { riverCombo } from './stay-properties';
 import { RIVER_UNITS, type RiverUnitId } from './river-units';
 import { RIVER_UNIT_DETAIL } from './river-units';
 
@@ -60,10 +61,12 @@ function isPart(value: unknown): value is RiverUnitId {
 /** True when this span occupies the part on this night. A span with no parts is the whole house. */
 function occupiesOn(span: RiverDayInput, date: string): { house: boolean; parts: RiverUnitId[] } | null {
   if (span.status === 'cancelled') return null;
-  if (span.propertyId !== 'river') return null;
+  const combo = riverCombo(span.propertyId);
+  if (!combo && span.propertyId !== 'river') return null;
   if (!span.checkIn || !span.checkOut || span.checkOut <= span.checkIn) return null;
   // A stay covers nights from check-in up to but not including check-out.
   if (date < span.checkIn || date >= span.checkOut) return null;
+  if (combo) return { house: true, parts: [...combo.units] };
   const listed = (span.units ?? []).filter(isPart);
   /*
    * No parts listed is the whole house. That is what every stay recorded before parts existed means, so it blocks all

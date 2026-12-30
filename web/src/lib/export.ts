@@ -1,3 +1,4 @@
+import { houseRollingUpCombos } from './stay-properties';
 import { APP_NAME } from './brand';
 import type { PortfolioData } from './api';
 import { formatCurrency, PROPERTIES } from './api';
@@ -39,7 +40,7 @@ export function portfolioToCsv(data: PortfolioData): string {
    * The house filter is the same list the header rows use, so a guest cannot reach the file for a house that was left out above.
    */
   for (const r of data.reservations.filter(
-    (res) => houses.includes(res.propertyId as (typeof houses)[number]) && res.checkIn.startsWith(data.month) && postsRevenue(res),
+    (res) => houses.includes(houseRollingUpCombos(res.propertyId) as (typeof houses)[number]) && res.checkIn.startsWith(data.month) && postsRevenue(res),
   )) {
     const pending = r.status !== 'cancelled' && r.channelPayoutPending;
     rows.push(

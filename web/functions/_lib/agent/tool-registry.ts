@@ -37,7 +37,7 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
           ],
         },
         id: { type: 'string', description: 'Expense, bill, payee, or payment id' },
-        propertyId: { type: 'string', enum: ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite', 'construction', 'household'] },
+        propertyId: { type: 'string', enum: ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite', 'river-main-wing', 'river-main-suite', 'river-wing-suite', 'construction', 'household'] },
         month: { type: 'string', description: 'YYYY-MM for log/list' },
         startMonth: { type: 'string', description: 'YYYY-MM range start for profit summary' },
         endMonth: { type: 'string', description: 'YYYY-MM range end for profit summary' },
@@ -97,7 +97,11 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
           enum: ['list', 'get', 'create', 'update', 'update_status', 'record_payout', 'delete', 'get_dossier', 'create_block'],
         },
         id: { type: 'string' },
-        propertyId: { type: 'string', enum: ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite'] },
+        propertyId: {
+          type: 'string',
+          enum: ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite', 'river-main-wing', 'river-main-suite', 'river-wing-suite'],
+          description: 'river lists the whole house, its units, and its combos. Combos: river-main-wing (Main Lodge + Recreation Wing), river-main-suite (Main Lodge + Garage Suite), river-wing-suite (Recreation Wing + Garage Suite).',
+        },
         when: { type: 'string', enum: ['upcoming', 'current', 'past', 'checkout_today'] },
         guestName: { type: 'string' },
         guestEmail: { type: 'string' },
@@ -129,7 +133,7 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
           enum: ['list_blocks', 'create_block', 'update_block', 'delete_block', 'sync_ical', 'resync_hospitable', 'find_gaps', 'check_discrepancies', 'set_ical_feed'],
         },
         id: { type: 'string', description: 'Calendar block id for update_block or delete_block' },
-        propertyId: { type: 'string', enum: ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite'] },
+        propertyId: { type: 'string', enum: ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite', 'river-main-wing', 'river-main-suite', 'river-wing-suite'] },
         start: { type: 'string' },
         end: { type: 'string' },
         type: { type: 'string', enum: ['maintenance', 'owner', 'blocked'] },
@@ -167,7 +171,7 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
           ],
         },
         id: { type: 'string', description: 'Task id for update_task, cancel_task, or cleaning accept/decline/complete' },
-        propertyId: { type: 'string', enum: ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite'] },
+        propertyId: { type: 'string', enum: ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite', 'river-main-wing', 'river-main-suite', 'river-wing-suite'] },
         reservationId: { type: 'string' },
         dueDate: { type: 'string' },
         assignee: { type: 'string' },
@@ -244,7 +248,7 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
          */
         propertyId: {
           type: 'string',
-          enum: ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite', 'both'],
+          enum: ['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite', 'river-main-wing', 'river-main-suite', 'river-wing-suite', 'both'],
           description:
             'The house. For add_comp this is the house the comp competes with and is required; use both for a house that competes with the Ranch and River together.',
         },

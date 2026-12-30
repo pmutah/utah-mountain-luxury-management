@@ -11,7 +11,7 @@ import { cancellationIncomeOf } from './cancellation-income';
 import { recognizedHostRentDollars } from './hospitable-financials';
 import { houseMonthMath } from './month-math';
 import { managementFeeRaw } from './owner-fee';
-import { houseOfStay, stayBelongsToHouse } from './stay-properties';
+import { houseRollingUpCombos, houseOfStay, stayBelongsToHouse } from './stay-properties';
 
 export const REPORT_PROPERTY_IDS: RentalPropertyId[] = ['ranch', 'lindon', 'river'];
 export const RIVER_OPEN_MONTH = '2026-11';
@@ -649,12 +649,12 @@ export function buildPortfolioReport(
   for (const e of expenses) {
     if (!monthSet.has(e.month)) continue;
     if (e.category === 'Mortgage' || e.category === 'Cleaning') continue;
-    if (!idSet.has(e.propertyId as RentalPropertyId)) continue;
+    if (!idSet.has(houseRollingUpCombos(e.propertyId) as RentalPropertyId)) continue;
     expensesByCategory.set(e.category, (expensesByCategory.get(e.category) ?? 0) + e.amount);
   }
 
   const periodEnd = lastDayOfMonth(endMonth);
-  const inScope = (propertyId: string) => idSet.has(propertyId as RentalPropertyId);
+  const inScope = (propertyId: string) => idSet.has(houseRollingUpCombos(propertyId) as RentalPropertyId);
   const forwardStays = reservations.filter(
     (r) => isActiveStay(r) && r.checkIn > periodEnd && inScope(r.propertyId),
   );

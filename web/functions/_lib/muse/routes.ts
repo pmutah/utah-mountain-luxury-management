@@ -54,9 +54,9 @@ export const READ_ROUTES: BotRoute[] = [
     path: '/api/portfolio/snapshot',
     method: 'get',
     operationId: 'getPortfolioSnapshot',
-    summary: 'Live snapshot: upcoming stays including River units, bills, cash with as-of, outgoing queue, and Brandon take',
+    summary: 'Live snapshot: upcoming stays including River units and combos, the River property list, bills, cash with as-of, outgoing queue, and Brandon take',
     writes: false,
-    note: 'Optional ?month=YYYY-MM. Past months are actuals, the current month is month-to-date plus booked remainder, future months are a booked projection. Cash is display-only and never enters profit math. Until Hospitable cleaning tasks are mirrored, cleaningQueueComplete is false.',
+    note: 'Optional ?month=YYYY-MM. Past months are actuals, the current month is month-to-date plus booked remainder, future months are a booked projection. Cash is display-only and never enters profit math. Until Hospitable cleaning tasks are mirrored, cleaningQueueComplete is false. riverProperties lists the whole house, the three units, and the three combos (river-main-wing, river-main-suite, river-wing-suite) with capacity and upcoming stay count. Combo rent is counted once under river.',
   },
   {
     path: '/api/portfolio/cash',
@@ -93,7 +93,7 @@ export const READ_ROUTES: BotRoute[] = [
     path: '/api/operations/cleaning',
     method: 'get',
     operationId: 'listCleaningTasks',
-    summary: 'UML cleaning tasks, including auto-created checkout turns for whole houses and River units',
+    summary: 'UML cleaning tasks, including auto-created checkout turns for whole houses, River units, and River combos',
     writes: false,
   },
   {
@@ -160,6 +160,14 @@ export const READ_ROUTES: BotRoute[] = [
     operationId: 'listBaseNightlyRates',
     summary: 'Host-net nightly base rates set by manage_pricing set_rates',
     writes: false,
+  },
+  {
+    path: '/api/pricing/river-units',
+    method: 'get',
+    operationId: 'listRiverUnits',
+    summary: 'River units and River combos with capacity, rates, and free nights',
+    writes: false,
+    note: 'combos lists river-main-wing, river-main-suite, and river-wing-suite with their units, Hospitable property id, base rate, fees, minimum stay, and free nights. Read-only.',
   },
   { path: '/api/surveys', method: 'get', operationId: 'listSurveys', summary: 'Guest surveys and their tokens', writes: false },
   {
@@ -629,7 +637,7 @@ export const WRITE_ROUTES: BotRoute[] = [
     operationId: 'syncCalendar',
     summary: 'Force a Hospitable/iCal reservation resync and return the report',
     writes: true,
-    note: 'Also ingests River unit bookings, corrects date mismatches, mirrors Hospitable cleaning tasks, and creates UML checkout cleaning tasks.',
+    note: 'Also ingests River unit and River combo bookings, corrects date mismatches, mirrors Hospitable cleaning tasks, and creates UML checkout cleaning tasks.',
   },
   {
     path: '/api/portfolio/cash',

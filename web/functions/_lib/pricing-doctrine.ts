@@ -1,3 +1,4 @@
+import { houseRollingUpCombos } from '../../src/lib/stay-properties';
 import { PROPERTIES } from './data';
 import { getAllReservations } from './reservations-store';
 import { loadCalendarBlocks } from './calendar-store';
@@ -159,7 +160,7 @@ export function grossGoalSnapshot(
   blocks: { start: string; end: string }[] = [],
 ) {
   const window = goalWindow(propertyId, asOf);
-  const mine = stays.filter((stay) => stay.propertyId === propertyId && stay.status !== 'cancelled');
+  const mine = stays.filter((stay) => houseRollingUpCombos(stay.propertyId) === propertyId && stay.status !== 'cancelled');
   const booked = mine
     .filter((stay) => stay.status !== 'blocked' && stay.checkIn >= window.start && stay.checkIn < window.end)
     .reduce((sum, stay) => sum + (Number(stay.payout) || 0), 0);
@@ -667,9 +668,9 @@ export async function buildYieldPlan(env: SettingsEnv, days = 90) {
   for (const propertyId of houses) {
     const quote = await suggestRateAdjustment(env, propertyId, today, to);
     const stays = (await getAllReservations(env)).filter(
-      (stay) => stay.propertyId === propertyId && stay.status !== 'cancelled',
+      (stay) => houseRollingUpCombos(stay.propertyId) === propertyId && stay.status !== 'cancelled',
     );
-    const blocks = (await loadCalendarBlocks(env)).filter((block) => block.propertyId === propertyId);
+    const blocks = (await loadCalendarBlocks(env)).filter((block) => houseRollingUpCombos(block.propertyId) === propertyId);
     const booked = nightsInRange(
       [
         ...stays.map((stay) => ({ start: stay.checkIn, end: stay.checkOut })),
@@ -795,9 +796,9 @@ export async function suggestRateAdjustment(
         ? Math.round(house.mortgage / 30)
         : 0;
   const stays = (await getAllReservations(env)).filter(
-    (stay) => stay.propertyId === propertyId && stay.status !== 'cancelled',
+    (stay) => houseRollingUpCombos(stay.propertyId) === propertyId && stay.status !== 'cancelled',
   );
-  const blocks = (await loadCalendarBlocks(env)).filter((block) => block.propertyId === propertyId);
+  const blocks = (await loadCalendarBlocks(env)).filter((block) => houseRollingUpCombos(block.propertyId) === propertyId);
   const taken = nightsInRange(
     [
       ...stays.map((stay) => ({ start: stay.checkIn, end: stay.checkOut })),

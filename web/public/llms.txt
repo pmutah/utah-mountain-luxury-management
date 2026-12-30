@@ -101,7 +101,8 @@ Signed-in browser: `/api/muse/enter?token=` or `/api/amanda/enter?token=`.
 - GET `/api/construction/project`
 - GET `/api/esign/templates`
 - POST `/api/esign/parse-invoice` — import a contractor invoice or email onto a lien waiver (`type`: text / image / gmail / gmail-search)
-- GET `/api/portfolio/snapshot?month=YYYY-MM` — live snapshot of upcoming stays (including River units `river-main`, `river-wing`, `river-suite`), bills, cash with as-of, outgoing queue, and Brandon's take. Past months are actuals; the current month is month-to-date plus booked remainder; future months are a booked projection labeled as a projection.
+- GET `/api/portfolio/snapshot?month=YYYY-MM` — live snapshot of upcoming stays (including River units `river-main`, `river-wing`, `river-suite` and River combos `river-main-wing`, `river-main-suite`, `river-wing-suite`), the River property list, bills, cash with as-of, outgoing queue, and Brandon's take. Past months are actuals; the current month is month-to-date plus booked remainder; future months are a booked projection labeled as a projection.
+- GET `/api/pricing/river-units` — River units and the three River combos with capacity, rates, and free nights. A combo booking is one stay, and its rent counts once under `river`.
 - GET/POST `/api/portfolio/cash` — cash snapshots. POST `{ bank, accountName, mask, current, available, asOf }`. Display only; never profit math. No bank credentials.
 - GET/POST `/api/bills`, PATCH/DELETE `/api/bills/:id`, POST `/api/bills/:id/pay` — bills and payables. Marking paid logs the expense.
 - GET `/api/payments`, GET/POST `/api/payments/payees`, POST `/api/payments/approve`, POST `/api/payments/:id/observe` — Melio payment queue. Bank details stay with Melio.

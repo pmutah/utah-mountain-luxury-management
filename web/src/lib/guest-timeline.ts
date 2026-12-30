@@ -1,3 +1,4 @@
+import { houseRollingUpCombos } from './stay-properties';
 import { PROPERTIES } from './api';
 import { bookingRules } from './booking-rules';
 import { addonMenuLine } from './upsells';
@@ -102,7 +103,7 @@ export function timelineStayLabel(checkIn: string, checkOut: string): string {
 export function timelineStayFor(house: HouseId, stays: readonly TimelineStay[], asOf: string): { checkIn: string; checkOut: string } | null {
   const live = stays.filter(
     (stay) =>
-      stay.propertyId === house &&
+      houseRollingUpCombos(stay.propertyId) === house &&
       stay.status !== 'cancelled' &&
       stay.status !== 'blocked' &&
       datedStay(stay) !== null &&

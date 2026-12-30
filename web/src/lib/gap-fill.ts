@@ -1,3 +1,4 @@
+import { houseRollingUpCombos } from './stay-properties';
 import { bookPath } from './public-paths';
 import { addDays } from './market/dates';
 import type { Reservation } from './api';
@@ -25,7 +26,7 @@ export function findNightGaps(reservations: readonly GapStay[], asOf: string, ho
   const gaps: NightGap[] = [];
   for (const house of houses) {
     const stays = reservations
-      .filter((stay) => stay.propertyId === house && active(stay) && stay.checkOut > asOf && stay.checkIn < until)
+      .filter((stay) => houseRollingUpCombos(stay.propertyId) === house && active(stay) && stay.checkOut > asOf && stay.checkIn < until)
       .slice()
       .sort((a, b) => a.checkIn.localeCompare(b.checkIn));
     for (let i = 0; i < stays.length - 1; i++) {
@@ -52,7 +53,7 @@ export function findNightGaps(reservations: readonly GapStay[], asOf: string, ho
 function pastGuests(reservations: readonly GapStay[], house: string, before: string): Array<{ name: string; stays: number }> {
   const counts = new Map<string, { name: string; stays: number }>();
   for (const stay of reservations) {
-    if (stay.propertyId !== house || !active(stay) || stay.checkOut > before) continue;
+    if (houseRollingUpCombos(stay.propertyId) !== house || !active(stay) || stay.checkOut > before) continue;
     const key = (stay.guestEmail || stay.guestPhone || '').trim().toLowerCase();
     if (!key || !stay.guestName) continue;
     const row = counts.get(key) ?? { name: stay.guestName, stays: 0 };

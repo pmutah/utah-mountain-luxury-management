@@ -12,7 +12,7 @@ import {
 import type { AgentEnv } from '../../_lib/agent/types';
 import { readOrRefuse } from '../../_lib/read-guard';
 import { allowedHouses, refuseReadOnly, resolveCaller, stripHouses } from '../../_lib/roles';
-import { isStayProperty } from '../../_lib/data';
+import { houseOfStayProperty, isStayProperty, type StayPropertyId } from '../../_lib/data';
 import { audit, auditActorFor } from '../../_lib/platform/audit-store';
 
 /** A booking list is a live read. A cached copy is how version 1 and version 2 take turns. */
@@ -56,11 +56,11 @@ export const onRequestGet: PagesFunction<AgentEnv> = async ({ request, env }) =>
      */
     list = list.filter((row) => row.status === 'cancelled');
     if (propertyId === 'river') {
-      list = list.filter((row) => row.propertyId === 'river' || row.propertyId === 'river-main' || row.propertyId === 'river-wing' || row.propertyId === 'river-suite');
+      list = list.filter((row) => houseOfStayProperty(row.propertyId) === 'river');
     } else if (propertyId) list = list.filter((row) => row.propertyId === propertyId);
   } else if (propertyId || when) {
     list = filterReservations(list, {
-      propertyId: (propertyId as 'ranch' | 'lindon' | 'river' | 'river-main' | 'river-wing' | 'river-suite' | null) ?? undefined,
+      propertyId: (propertyId as StayPropertyId | null) ?? undefined,
       when: when ?? undefined,
     });
   }
@@ -90,7 +90,7 @@ export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env }) =
   if (readOnly) return readOnly;
   const parsed = await readJsonBody<{
     guestName: string;
-    propertyId: 'ranch' | 'lindon' | 'river' | 'river-main' | 'river-wing' | 'river-suite';
+    propertyId: StayPropertyId;
     checkIn: string;
     checkOut: string;
     payout?: number;
@@ -123,7 +123,7 @@ export const onRequestPost: PagesFunction<AgentEnv> = async ({ request, env }) =
     return corsJson(request, { error: 'propertyId, checkIn, checkOut required' }, 400);
   }
   if (!isStayProperty(body.propertyId)) {
-    return corsJson(request, { error: 'propertyId must be ranch, lindon, river, river-main, river-wing, or river-suite' }, 400);
+    return corsJson(request, { error: 'propertyId must be ranch, lindon, river, river-main, river-wing, river-suite, river-main-wing, river-main-suite, or river-wing-suite' }, 400);
   }
   if (usesChannelPayout(body.source) &&
       ((body.payout !== undefined && Number(body.payout) !== 0) || body.cancellationIncome !== undefined)) {

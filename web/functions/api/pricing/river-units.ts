@@ -5,6 +5,7 @@ import { loadRiverUnitRates, saveRiverUnitRates } from '../../_lib/pricing-store
 import { getAllReservations } from '../../_lib/reservations-store';
 import { sellableUnits, toUnitRates, unitRateLine, unitRateState } from '../../../src/lib/river-unit-rates';
 import { RIVER_UNIT_DETAIL, RIVER_UNITS, riverAvailability, type UnitSpan } from '../../../src/lib/river-units';
+import { riverComboViews } from '../../../src/lib/river-combos';
 import { denverToday } from '../../../src/lib/market/dates';
 import type { SettingsEnv } from '../../_lib/kv';
 
@@ -53,6 +54,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
         sellable: sellable.has(unit.id),
         freeNights: availability.units[unit.id].length,
       })),
+      /** The two-unit combos set up in Hospitable. Read-only here; PUT prices single units. */
+      combos: riverComboViews(availability),
       wholeHouse: { freeNights: availability.wholeHouse.length },
       storageReads: 'ok',
       /** True on every response: this route writes only the host's own prices. No block leaves this app. */

@@ -8,6 +8,7 @@
  *
  * Pure functions only — no DOM, no network, no storage.
  */
+import { riverCombo } from './stay-properties';
 import type { Reservation } from './api';
 import { houseProfile } from './house-catalog';
 import { houseStay } from './house-stay';
@@ -379,6 +380,8 @@ function parseWing(raw: string): RiverWing | 'whole' | null {
 function readTokens(stay: Reservation): string[] {
   const tokens: string[] = [];
   const id = stay.propertyId.trim().toLowerCase();
+  const combo = riverCombo(id);
+  if (combo) return [...combo.units];
   if (id.startsWith('river:')) {
     const suffix = id.slice('river:'.length).trim();
     if (suffix) tokens.push(suffix);

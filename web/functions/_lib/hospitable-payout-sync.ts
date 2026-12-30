@@ -5,6 +5,7 @@
  * `include=financials` across every check-in and checkout in the year, then stores
  * `financials.host.revenue`. It does not replace a verified channel payout.
  */
+import { isRiverComboPropertyId } from '../../src/lib/stay-properties';
 import { houseForHospitableProperty, hospitableContactPropertyIds, hospitablePropertyFor } from '../../src/lib/market/hospitable-properties';
 import { hospitableToken } from '../../src/lib/market/rate-publish';
 import {
@@ -193,6 +194,7 @@ function sameStay(booking: ReservationRecord, stay: HospitableMoneyStay): boolea
   const code = booking.confirmationCode?.trim().toUpperCase();
   const platform = stay.platformId?.trim().toUpperCase();
   if (code && platform && code === platform) return true;
+  if (isRiverComboPropertyId(booking.propertyId) && booking.hospitableReservationId === stay.id) return true;
   return (
     booking.propertyId === stay.house &&
     booking.checkIn === stay.checkIn &&

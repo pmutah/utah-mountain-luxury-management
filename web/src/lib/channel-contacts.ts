@@ -1,4 +1,5 @@
-import { houseForHospitableProperty } from './market/hospitable-properties';
+import { isRiverComboPropertyId } from './stay-properties';
+import { houseForHospitableProperty, stayPropertyForHospitableProperty } from './market/hospitable-properties';
 
 /**
  * Fill missing guest email and phone from confirmed Airbnb and VRBO stays.
@@ -76,12 +77,14 @@ export function contactPatches(stays: readonly StayContact[], guests: readonly C
   const pairs: Array<{ stay: StayContact; guest: ChannelGuest }> = [];
   for (const stay of stays) {
     if (stay.status === 'cancelled' || stay.status === 'blocked') continue;
-    if (stay.propertyId !== 'lindon' && stay.propertyId !== 'river') continue;
+    const combo = isRiverComboPropertyId(stay.propertyId);
+    if (!combo && stay.propertyId !== 'lindon' && stay.propertyId !== 'river') continue;
     if (!blank(stay.guestEmail) && !blank(stay.guestPhone)) continue;
     for (const guest of guests) {
       if (guest.status.trim().toLowerCase() !== 'accepted') continue;
       if (!channel(guest.platform)) continue;
-      if (houseForHospitableProperty(guest.propertyId) !== stay.propertyId) continue;
+      const guestHouse = combo ? stayPropertyForHospitableProperty(guest.propertyId) : houseForHospitableProperty(guest.propertyId);
+      if (guestHouse !== stay.propertyId) continue;
       const byCode = codesEqual(stay.confirmationCode, guest.platformId);
       const byUid = uidHasReservation(stay.icalUid, guest.id);
       if (!byCode && !byUid) continue;

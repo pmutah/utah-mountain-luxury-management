@@ -7,6 +7,7 @@ import { addDays } from '../lib/market/dates';
 import { currentDayIso } from '../lib/months';
 import { layoutTape, type TapeBar, type TapeChannel, type TapeGap, type TapeRowId } from '../lib/tape-chart';
 import { useViewer } from '../lib/platform/viewer';
+import { riverCombo } from '../lib/stay-properties';
 
 const CHANNEL: Record<TapeChannel, string> = {
   airbnb: '#c4554a',
@@ -283,7 +284,7 @@ export function TapeChart({
         >
           <div>
             <p className="font-semibold text-sm text-[var(--uml-ink)]">
-              {selectedStay.guestName} · <span className="capitalize">{selectedStay.propertyId}</span>
+              {selectedStay.guestName} · <span className="capitalize">{riverCombo(selectedStay.propertyId)?.name ?? selectedStay.propertyId}</span>
               {selectedStay.units && selectedStay.units.length > 0 ? ` (${selectedStay.units.join(', ')})` : ''}
             </p>
             <p className="mt-0.5 text-[var(--uml-muted)] uml-num">
@@ -339,7 +340,7 @@ function Row({
   const mine = bars.filter((bar) => bar.row === row);
   return (
     <>
-      <div className="flex items-center pr-2 text-xs border-t border-[var(--uml-line)]/45">{label}</div>
+      <div className="flex items-center pr-2 text-xs border-t border-[var(--uml-line)]/45" title={riverCombo(row)?.name}>{label}</div>
       <div className="relative col-span-full h-9 border-t border-[var(--uml-line)]/45" style={{ gridColumn: `2 / span ${count}` }}>
         <div className="absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
           {days.map((iso, day) => {

@@ -8,6 +8,7 @@
  * noisy device list cannot blank the booking alert.
  */
 
+import { houseRollingUpCombos } from '../../../src/lib/stay-properties';
 import { kvGet, kvPut, newId } from '../kv-json';
 import type { SettingsEnv } from '../kv';
 import { loadGovernanceState, toPublicSiteControl } from '../muse/governance';
@@ -178,10 +179,11 @@ function bumpBookings(
   today: string,
 ): void {
   for (const row of rows) {
-    if (!isPortfolioProperty(row.propertyId)) continue;
+    const id = typeof row.propertyId === 'string' ? houseRollingUpCombos(row.propertyId) : row.propertyId;
+    if (!isPortfolioProperty(id)) continue;
     if (row.status === 'cancelled') continue;
     if (!row.checkIn || !row.checkOut || row.checkOut <= today) continue;
-    const house = houses[row.propertyId];
+    const house = houses[id];
     house.liveBookings += 1;
     house.bookedAheadCents += centsFromPayout(row.payout);
     if (row.checkIn <= today && today < row.checkOut) house.activeStays += 1;

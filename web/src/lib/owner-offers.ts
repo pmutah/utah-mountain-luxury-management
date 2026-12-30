@@ -1,3 +1,4 @@
+import { houseRollingUpCombos } from './stay-properties';
 import type { Reservation } from './api';
 import { hostArrivalPhrase } from './arrival';
 import { occupiedByHouse } from './availability';
@@ -158,7 +159,7 @@ export function ownerArrivalLines(
   }
   const until = addDays(asOf, 90);
   const rows = stays
-    .filter((stay) => stay.propertyId === 'ranch' || stay.propertyId === 'river')
+    .filter((stay) => stay.propertyId === 'ranch' || houseRollingUpCombos(stay.propertyId) === 'river')
     .filter((stay) => stay.status !== 'cancelled' && stay.status !== 'blocked')
     .filter((stay) => /^\d{4}-\d{2}-\d{2}$/.test(stay.checkIn) && /^\d{4}-\d{2}-\d{2}$/.test(stay.checkOut))
     .filter((stay) => stay.checkIn >= asOf && stay.checkIn < until && stay.checkOut > stay.checkIn)
@@ -196,7 +197,7 @@ export function ownerArrivalLines(
           : `The booking says ${count} guests${kidBit}.`;
     const house = stay.propertyId === 'ranch' ? 'Ranch' : 'River';
     const arrival = windows ? ` ${hostArrivalPhrase(stay.id ? windows[stay.id] : undefined)}` : '';
-    const houseId = stay.propertyId === 'river' ? 'river' : 'ranch';
+    const houseId = houseRollingUpCombos(stay.propertyId) === 'river' ? 'river' : 'ranch';
     const early = ` ${hostEarlyPhrase(earlyStayOpen(stay.checkIn, held[houseId], asOf))}`;
     const prep = stayPrepPhrase(houseId, stay.checkIn, asOf);
     const event = stayEventLine(stay.checkIn, stay.checkOut);

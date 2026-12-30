@@ -3,7 +3,7 @@ import { addDays } from './market/dates';
 import { noteChildCount, noteGuestCount } from './note-party';
 import { noteArrivesAt1, noteLeavesAt2 } from './turn-clock';
 import type { HouseId } from './luxury';
-import { houseOfStay, riverUnitForStayProperty, stayPropertyName } from './stay-properties';
+import { houseOfStay, riverUnitsForStayProperty, stayPropertyName } from './stay-properties';
 
 const HOUSES: HouseId[] = ['ranch', 'lindon', 'river'];
 
@@ -112,23 +112,22 @@ export function buildTurnovers(reservations: Reservation[], asOf: string, horizo
     .filter((stay) => stay.checkOut >= asOf && stay.checkOut <= until)
     .map((stay) => {
       const house = stayHouse(stay);
-      const unit = riverUnitForStayProperty(stay.propertyId);
+      const units = riverUnitsForStayProperty(stay.propertyId);
       const next = stays
         .filter((other) => stayHouse(other) === house && other.checkIn >= stay.checkOut && other.id !== stay.id)
         .sort((a, b) => a.checkIn.localeCompare(b.checkIn))[0];
+      const nextUnits = next ? riverUnitsForStayProperty(next.propertyId) : [];
       return {
         id: `turn-${stay.id}`,
         house,
-        houseName: unit ? stayPropertyName(stay.propertyId) : HOUSE_NAME[house],
+        houseName: units.length > 0 ? stayPropertyName(stay.propertyId) : HOUSE_NAME[house],
         checkout: stay.checkOut,
         /*
          * Which parts this turn involves. Absent means the whole house, which is what every stay recorded before the
          * split means — so a whole-house clean reads exactly as it did, and a part clean can be scoped to its rooms.
          */
-        ...(unit ? { checkoutUnits: [unit] } : unitsOf(stay, 'checkoutUnits')),
-        ...(next && riverUnitForStayProperty(next.propertyId)
-          ? { nextUnits: [riverUnitForStayProperty(next.propertyId)!] }
-          : unitsOf(next, 'nextUnits')),
+        ...(units.length > 0 ? { checkoutUnits: units } : unitsOf(stay, 'checkoutUnits')),
+        ...(nextUnits.length > 0 ? { nextUnits } : unitsOf(next, 'nextUnits')),
         nextCheckIn: next?.checkIn ?? null,
         nextCheckOut: next?.checkOut ?? null,
         gapNights: next ? nightsBetween(stay.checkOut, next.checkIn) : null,

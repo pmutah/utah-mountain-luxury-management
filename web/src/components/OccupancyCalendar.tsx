@@ -1,3 +1,4 @@
+import { houseRollingUpCombos, riverCombo } from '../lib/stay-properties';
 import { formatCurrency, PROPERTIES, type Reservation } from '../lib/api';
 import { guestDossierHash } from '../lib/bot-nav';
 import { postsRevenue, revenueOf } from '../lib/cancellation-income';
@@ -95,7 +96,7 @@ export function OccupancyCalendar({
   const firstDow = new Date(y, m - 1, 1).getDay();
   const todayIso = currentDayIso();
   const todayDay = todayIso.startsWith(month) ? Number(todayIso.slice(8, 10)) : null;
-  const stays = reservations.filter((r) => r.propertyId === propertyId && isActiveStay(r));
+  const stays = reservations.filter((r) => houseRollingUpCombos(r.propertyId) === propertyId && isActiveStay(r));
 
   const nightsByDay = new Map<number, Reservation[]>();
   const checkInByDay = new Map<number, Reservation[]>();
@@ -216,7 +217,7 @@ export function RevenueLog({
    * `revenueOf` keeps that figure separate from the booked stay's payout.
    */
   const list = reservations.filter(
-    (r) => r.propertyId === propertyId && r.checkIn.startsWith(month) && postsRevenue(r),
+    (r) => houseRollingUpCombos(r.propertyId) === propertyId && r.checkIn.startsWith(month) && postsRevenue(r),
   );
 
   if (!list.length) {
@@ -249,6 +250,7 @@ export function RevenueLog({
               <p className="text-[9px] text-slate-500 font-bold uppercase tracking-tighter">
                 {res.checkIn.slice(5)} to {res.checkOut.slice(5)} · {nights}{' '}
                 {nights === 1 ? 'night' : 'nights'} · {sourceLabel(res.source)}
+                {riverCombo(res.propertyId) ? ` · ${riverCombo(res.propertyId)!.shortName}` : ''}
                 {cancelled ? ' · cancelled' : ''}
               </p>
             </div>

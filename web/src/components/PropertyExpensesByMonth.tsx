@@ -1,3 +1,4 @@
+import { houseRollingUpCombos } from '../lib/stay-properties';
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Receipt } from 'lucide-react';
 import { api, formatCurrency, type Expense, type RentalPropertyId } from '../lib/api';
@@ -8,7 +9,7 @@ import { ExpenseRow } from './ExpenseRow';
 
 function rangeForProperty(expenses: Expense[], propertyId: RentalPropertyId, selectedMonth: string): string[] {
   const months = expenses
-    .filter((e) => e.propertyId === propertyId && e.category !== 'Mortgage')
+    .filter((e) => houseRollingUpCombos(e.propertyId) === propertyId && e.category !== 'Mortgage')
     .map((e) => e.month);
   const start = months.reduce((min, m) => (m < min ? m : min), selectedMonth);
   const end = months.reduce((max, m) => (m > max ? m : max), selectedMonth);

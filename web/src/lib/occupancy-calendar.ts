@@ -1,3 +1,4 @@
+import { houseRollingUpCombos } from './stay-properties';
 import { isHouseId, type StaySpan } from './availability';
 import { addDays } from './market/dates';
 import type { HouseId } from './market/types';
@@ -22,7 +23,7 @@ const HOUSES: HouseId[] = ['river', 'ranch', 'lindon'];
 function covered(stays: readonly StaySpan[], house: HouseId, iso: string): boolean {
   return stays.some(
     (stay) =>
-      stay.propertyId === house &&
+      houseRollingUpCombos(stay.propertyId) === house &&
       stay.status !== 'cancelled' &&
       stay.checkIn <= iso &&
       iso < stay.checkOut,
@@ -81,7 +82,7 @@ export function occupancyCalendar(
   const events = [...stays, ...blockSpans(stays, closed, asOf)]
     .filter(
       (stay) =>
-        isHouseId(stay.propertyId) &&
+        isHouseId(houseRollingUpCombos(stay.propertyId)) &&
         stay.status !== 'cancelled' &&
         /^\d{4}-\d{2}-\d{2}$/.test(stay.checkIn) &&
         /^\d{4}-\d{2}-\d{2}$/.test(stay.checkOut) &&
@@ -90,7 +91,7 @@ export function occupancyCalendar(
     )
     .sort((a, b) => a.checkIn.localeCompare(b.checkIn) || a.propertyId.localeCompare(b.propertyId))
     .map((stay) => {
-      const house = stay.propertyId as HouseId;
+      const house = houseRollingUpCombos(stay.propertyId) as HouseId;
       const base = `${house}-${stay.checkIn}-${stay.checkOut}`;
       const count = (seen.get(base) ?? 0) + 1;
       seen.set(base, count);

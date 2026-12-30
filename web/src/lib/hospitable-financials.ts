@@ -9,6 +9,7 @@
  * That figure is Hospitable's host revenue. It is not a verified Airbnb or VRBO bank deposit, so it
  * is not written into `payout`. The owner desk reads it directly.
  */
+import { houseRollingUpCombos } from './stay-properties';
 import { MANAGEMENT_FEE_LABEL, MANAGEMENT_FEE_PERCENT } from './owner-fee';
 
 export const HOSPITABLE_RESERVATIONS_URL = 'https://public.api.hospitable.com/v2/reservations';
@@ -493,17 +494,17 @@ export function ownerRentCarryCosts(
   let maintenanceCents = 0;
   for (const one of monthsInWindow(month)) {
     const loggedMortgage = expenses
-      .filter((expense) => expense.propertyId === house && expense.month === one && classifyExpense(expense.category) === 'mortgage')
+      .filter((expense) => houseRollingUpCombos(expense.propertyId) === house && expense.month === one && classifyExpense(expense.category) === 'mortgage')
       .reduce((sum, expense) => sum + (dollarsToCents(expense.amount) ?? 0), 0);
     const hasLoggedMortgage = expenses.some(
-      (expense) => expense.propertyId === house && expense.month === one && classifyExpense(expense.category) === 'mortgage',
+      (expense) => houseRollingUpCombos(expense.propertyId) === house && expense.month === one && classifyExpense(expense.category) === 'mortgage',
     );
     mortgageCents += hasLoggedMortgage ? loggedMortgage : standingMortgageCents(house, one);
     let utilities = 0;
     let maintenance = 0;
     const utilityLabels: string[] = [];
     for (const expense of expenses) {
-      if (expense.propertyId !== house || expense.month !== one) continue;
+      if (houseRollingUpCombos(expense.propertyId) !== house || expense.month !== one) continue;
       const cents = dollarsToCents(expense.amount);
       if (cents == null) continue;
       const category = classifyExpense(expense.category);
@@ -560,7 +561,7 @@ function guestFor(stay: HospitableMoneyStay, guests: readonly OwnerRentGuestHint
   const named = stay.guestName?.trim();
   if (named) return named;
   const code = stay.platformId?.trim().toUpperCase();
-  const candidates = guests.filter((hint) => hint.propertyId === stay.house && !/cancel/i.test(hint.status ?? '') && Boolean(hint.guestName?.trim()));
+  const candidates = guests.filter((hint) => houseRollingUpCombos(hint.propertyId) === stay.house && !/cancel/i.test(hint.status ?? '') && Boolean(hint.guestName?.trim()));
   if (code) {
     const byCode = candidates.find((hint) => hint.confirmationCode?.trim().toUpperCase() === code);
     if (byCode?.guestName?.trim()) return byCode.guestName.trim();
@@ -607,7 +608,7 @@ export function ownerRentHouseDetail(
     other: false,
   };
   for (const expense of expenses) {
-    if (expense.propertyId !== house || expense.month !== month) continue;
+    if (houseRollingUpCombos(expense.propertyId) !== house || expense.month !== month) continue;
     const cents = dollarsToCents(expense.amount);
     if (cents == null) continue;
     const category = classifyExpense(expense.category);

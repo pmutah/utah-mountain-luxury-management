@@ -1,3 +1,4 @@
+import { houseRollingUpCombos } from './stay-properties';
 import { cancellationIncomeOf } from './cancellation-income';
 
 export type PaceStay = {
@@ -101,7 +102,7 @@ function takenNights(stays: PaceStay[], from: string, to: string) {
 export function grossPace(propertyId: GoalHouse, reservations: PaceStay[], asOf: string) {
   const window = goalWindow(propertyId, asOf);
   const mine = reservations.filter(
-    (stay) => stay.propertyId === propertyId && stay.status !== 'cancelled',
+    (stay) => houseRollingUpCombos(stay.propertyId) === propertyId && stay.status !== 'cancelled',
   );
   /*
    * A cancellation fee the channel kept counts toward the year, because it is real gross revenue — the Overview's
@@ -114,7 +115,7 @@ export function grossPace(propertyId: GoalHouse, reservations: PaceStay[], asOf:
   const cancellationIncome = reservations
     .filter(
       (stay) =>
-        stay.propertyId === propertyId &&
+        houseRollingUpCombos(stay.propertyId) === propertyId &&
         stay.status === 'cancelled' &&
         stay.checkIn >= window.start &&
         stay.checkIn < window.end,

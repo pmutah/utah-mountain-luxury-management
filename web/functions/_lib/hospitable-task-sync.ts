@@ -4,7 +4,7 @@
  */
 import { hospitableContactPropertyIds, stayPropertyForHospitableProperty } from '../../src/lib/market/hospitable-properties';
 import { hospitableToken } from '../../src/lib/market/rate-publish';
-import { STANDING_CLEANER, isStayPropertyId } from '../../src/lib/stay-properties';
+import { STANDING_CLEANER, cleanerPayForStay, isRiverComboPropertyId, isStayPropertyId } from '../../src/lib/stay-properties';
 import type { OpsTask } from './agent/types';
 import type { SettingsEnv } from './kv';
 import { kvGet, kvPut } from './kv-json';
@@ -103,10 +103,13 @@ export async function syncHospitableTasks(env: TaskSyncEnv): Promise<TaskMirrorS
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) continue;
       const assignment = text(row.assignment_status) || text((row.assignment as { status?: unknown } | undefined)?.status);
       const progress = text(row.progress_status);
-      const teammate =
+      const combo = isRiverComboPropertyId(propertyId);
+      const named =
         text((row.teammate as { name?: unknown } | undefined)?.name) ||
         text(row.teammate_name) ||
         STANDING_CLEANER.name;
+      // Hospitable spells the standing cleaner "April Jeson".
+      const teammate = combo && /^april jes?n?son$/i.test(named) ? STANDING_CLEANER.name : named;
       const payment = row.payment;
       const amountCents =
         payment && typeof payment === 'object' && typeof (payment as { amount?: unknown }).amount === 'number'
@@ -129,7 +132,7 @@ export async function syncHospitableTasks(env: TaskSyncEnv): Promise<TaskMirrorS
         assignmentStatus: /reject|declin/i.test(assignment) ? 'declined' : /accept/i.test(assignment) ? 'accepted' : 'pending',
         windowStart: start || `${dueDate}T11:00:00`,
         windowEnd: text(row.end_date) || `${dueDate}T16:00:00`,
-        ...(amountCents != null ? { fee: amountCents / 100 } : {}),
+        ...(amountCents != null ? { fee: amountCents / 100 } : combo ? { fee: cleanerPayForStay(propertyId) } : {}),
         ...(reservation ? { hospitableReservationId: reservation } : {}),
         source: 'hospitable',
         createdAt: byHospitable.get(hospitableTaskId)?.createdAt ?? new Date().toISOString(),

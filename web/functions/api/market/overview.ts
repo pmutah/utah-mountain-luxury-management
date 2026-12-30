@@ -1,3 +1,4 @@
+import { houseRollingUpCombos } from '../../../src/lib/stay-properties';
 import { corsJson } from '../../_lib/data';
 import { buildMarketBoard } from '../../../src/lib/market/board';
 import { denverToday, addDays, eachNight } from '../../../src/lib/market/dates';
@@ -68,7 +69,7 @@ export const onRequestGet: PagesFunction<SettingsEnv> = async ({ request, env })
      */
     const closed: string[] = [];
     for (const block of Object.values(blocks).flat()) {
-      if (!block || block.propertyId !== house) continue;
+      if (!block || houseRollingUpCombos(block.propertyId) !== house) continue;
       let cursor = block.start;
       while (cursor < block.end) {
         if (cursor >= from && !closed.includes(cursor)) closed.push(cursor);

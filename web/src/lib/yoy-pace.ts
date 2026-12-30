@@ -11,6 +11,7 @@
  * and the CSV.
  */
 import type { Reservation } from './api';
+import { houseRollingUpCombos } from './stay-properties';
 import { addDays, denverToday, isRealDay } from './market/dates';
 
 export const YOY_HOUSES = ['river', 'ranch', 'lindon'] as const;
@@ -465,7 +466,7 @@ function resolveHouse(
 
 function asHouse(value: string | undefined | null): YoyHouseId | null {
   if (typeof value !== 'string') return null;
-  const id = value.trim().toLowerCase();
+  const id = houseRollingUpCombos(value.trim().toLowerCase());
   if (id === 'river' || id === 'ranch' || id === 'lindon') return id;
   return null;
 }

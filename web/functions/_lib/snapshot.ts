@@ -5,6 +5,7 @@
 import { denverToday, addDays } from '../../src/lib/market/dates';
 import { houseMonthMath, houseOwnerShare } from '../../src/lib/month-math';
 import { stayBelongsToHouse, stayPropertyName } from '../../src/lib/stay-properties';
+import { riverPropertyRows } from '../../src/lib/river-combos';
 import { recognizedHostRentDollars } from '../../src/lib/hospitable-financials';
 import type { ReservationRecord } from './agent/types';
 import type { SettingsEnv } from './kv';
@@ -133,6 +134,7 @@ export async function buildPortfolioSnapshot(
     today,
     month,
     upcomingReservations: upcoming,
+    riverProperties: riverPropertyRows(upcoming),
     billsDue: dueBills,
     billsOverdue: overdue,
     cash: cash.map((account) => ({

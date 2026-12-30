@@ -1,4 +1,4 @@
-import { RESERVATIONS, houseOfStayProperty, isStayProperty } from './data';
+import { RESERVATIONS, STAY_PROPERTY_IDS, houseOfStayProperty, isStayProperty } from './data';
 import { kvGet, kvPut, newId } from './kv-json';
 import type { SettingsEnv } from './kv';
 import type { PropertyId, ReservationRecord, ReservationStatus } from './agent/types';
@@ -255,7 +255,7 @@ function isRealDay(value: unknown): value is string {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month! - 1 && date.getUTCDate() === day;
 }
 
-const HOUSES = new Set(['ranch', 'lindon', 'river', 'river-main', 'river-wing', 'river-suite']);
+const HOUSES = new Set<string>(STAY_PROPERTY_IDS);
 
 /**
  * Save a stay, refusing one that cannot be used.

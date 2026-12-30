@@ -16,6 +16,7 @@
  * Nothing here writes a rate, a calendar, or a booking.
  */
 
+import { houseRollingUpCombos } from '../stay-properties';
 import { addDays, eachNight } from '../market/dates';
 import { bookableNights } from '../market/bookable';
 import type { YearPace } from '../market/fill';
@@ -39,7 +40,7 @@ const HOUSES: HouseId[] = ['ranch', 'lindon', 'river'];
 function covered(stays: RiskStay[], house: HouseId, asOf: string, until: string): string[] {
   const taken: string[] = [];
   for (const stay of stays) {
-    if (stay.propertyId !== house) continue;
+    if (houseRollingUpCombos(stay.propertyId) !== house) continue;
     if (stay.status === 'cancelled' || stay.status === 'blocked') continue;
     let cursor = stay.checkIn < asOf ? asOf : stay.checkIn;
     const stop = stay.checkOut < until ? stay.checkOut : until;
