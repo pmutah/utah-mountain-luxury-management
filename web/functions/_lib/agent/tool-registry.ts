@@ -110,6 +110,7 @@ export const AGENT_TOOLS: GeminiFunctionDeclaration[] = [
         checkIn: { type: 'string' },
         checkOut: { type: 'string' },
         payout: { type: 'number' },
+        expectedPayout: { type: 'number', description: 'Expected host payout in USD for a booked stay not yet paid; counts as expected revenue until a verified payout is recorded' },
         amount: { type: 'number', description: 'Verified payout in USD for record_payout' },
         platform: { type: 'string', enum: ['airbnb', 'vrbo'] },
         reference: { type: 'string', description: 'External payout id or host reference' },

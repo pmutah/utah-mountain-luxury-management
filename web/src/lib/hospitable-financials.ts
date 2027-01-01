@@ -50,11 +50,11 @@ export type HospitableMoneyStay = {
 export const HOUSE_MONTHLY_MORTGAGE_CENTS = {
   ranch: 313_336,
   lindon: 126_514,
-  river: 880_000,
+  river: 878_612,
 } as const satisfies Record<HospitableMoneyHouse, number>;
 
 /**
- * First month River's standing $8,800 mortgage is charged.
+ * First month River's standing $8,786.12 mortgage is charged.
  * January through November 2026 are $0. December 2026 and every later month include it.
  */
 export const RIVER_MORTGAGE_START_MONTH = '2026-12';
@@ -745,11 +745,16 @@ export function recognizedHostRentDollars(stay: {
   payout?: number;
   channelPayout?: unknown;
   hospitableHostRevenueCents?: number;
+  expectedPayout?: number;
 }): number {
   const payout = Number(stay.payout) || 0;
   if (payout > 0 || stay.channelPayout) return payout;
   const cents = stay.hospitableHostRevenueCents;
   if (typeof cents === 'number' && Number.isFinite(cents)) return Math.trunc(cents) / 100;
+  // A manually entered booking may carry only the expected payout (Mike Skoug,
+  // Jan 2027: $4,858.41 in notes, $0 counted). Expected revenue counts until paid.
+  const expected = Number(stay.expectedPayout) || 0;
+  if (expected > 0) return expected;
   return 0;
 }
 

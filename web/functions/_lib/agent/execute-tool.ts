@@ -775,6 +775,7 @@ async function handleReservations(
       checkIn,
       checkOut,
       payout: Number(args.payout ?? 0),
+      ...(args.expectedPayout !== undefined ? { expectedPayout: Number(args.expectedPayout) } : {}),
       source: String(args.source ?? 'Direct'),
       note: args.note ? String(args.note) : undefined,
       status: 'confirmed',
@@ -783,7 +784,7 @@ async function handleReservations(
   }
 
   if (action === 'update_status') {
-    const unused = ['payout', 'amount', 'note', 'guestName', 'guestEmail', 'guestPhone', 'checkIn', 'checkOut', 'source', 'confirmationCode', 'platform', 'reference']
+    const unused = ['payout', 'expectedPayout', 'amount', 'note', 'guestName', 'guestEmail', 'guestPhone', 'checkIn', 'checkOut', 'source', 'confirmationCode', 'platform', 'reference']
       .filter((key) => args[key] !== undefined);
     if (unused.length > 0) {
       return {
@@ -824,6 +825,11 @@ async function handleReservations(
     if (args.status !== undefined) patch.status = args.status;
     if (args.checkIn !== undefined) patch.checkIn = String(args.checkIn);
     if (args.checkOut !== undefined) patch.checkOut = String(args.checkOut);
+    if (args.expectedPayout !== undefined) {
+      const expectedPayout = Number(args.expectedPayout);
+      if (!Number.isFinite(expectedPayout) || expectedPayout < 0) return { error: 'expectedPayout must be a number ≥ 0' };
+      patch.expectedPayout = expectedPayout;
+    }
     if (args.payout !== undefined) {
       const payout = Number(args.payout);
       if (!Number.isFinite(payout) || payout < 0) return { error: 'payout must be a number ≥ 0' };

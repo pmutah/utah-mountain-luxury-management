@@ -30,6 +30,7 @@ export type MonthMathStay = {
   confirmationCode?: string;
   channelPayout?: ChannelPayout;
   hospitableHostRevenueCents?: number;
+  expectedPayout?: number;
   cancellationIncome?: number;
 };
 
@@ -48,7 +49,7 @@ export type HouseMonthMath = {
 const STANDING_MORTGAGE: Record<string, number> = {
   ranch: 3133.36,
   lindon: 1265.14,
-  river: 8800,
+  river: 8786.12,
 };
 
 function cents(value: number): number {

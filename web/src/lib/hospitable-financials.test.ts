@@ -128,7 +128,7 @@ test('the fee comes off first, then mortgage, utilities, and maintenance', () =>
   assert.equal(quiet?.hardCostCents, riverUtilities);
   assert.equal(quiet?.netCents, -riverUtilities);
   assert.match(empty.label, /Mortgage, utilities, and maintenance come off after that fee/);
-  assert.match(empty.label, /River House \$8,800\.00/);
+  assert.match(empty.label, /River House \$8,786\.12/);
   assert.match(empty.label, /Internet \$65\.00/);
   assert.match(empty.label, /Rocky Mountain Power \$300\.00/);
   assert.match(empty.label, /Maintenance is the amount stored/);
@@ -220,6 +220,7 @@ test('a zero payout booking uses host revenue, and a verified payout still wins'
   assert.equal(recognizedHostRentDollars({ payout: 900, hospitableHostRevenueCents: 124000 }), 900);
   assert.equal(recognizedHostRentDollars({ payout: 0, channelPayout: { amountCents: 0 }, hospitableHostRevenueCents: 124000 }), 0);
   assert.equal(recognizedHostRentDollars({ payout: 0 }), 0);
+  assert.equal(recognizedHostRentDollars({ payout: 0, expectedPayout: 4858.41 }), 4858.41);
 });
 
 test('a reservation payload keeps the guest name and the cleaning fee when Hospitable sent them', () => {
