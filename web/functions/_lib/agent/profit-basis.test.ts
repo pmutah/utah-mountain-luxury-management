@@ -146,9 +146,10 @@ test('the owner share is returned, and it is not the house profit halved', async
   );
 });
 
-test('a house with no partner split reports null, not zero money', async () => {
+test('Lindon reports Brandon taking the whole profit, no fee, Todd null', async () => {
   const result = await profitSummary();
   const lindon = result.ownerShare!.lindon!;
   assert.equal(lindon.todd, null, 'Lindon reports a Todd share, but Lindon is Brandon only');
-  assert.equal(lindon.brandon, null, 'Lindon reports a split it does not have');
+  assert.equal(lindon.mgtFee, 0, 'Lindon charges a management fee');
+  assert.ok(Math.abs((lindon.brandon ?? 0) - result.byProperty.lindon!.profit) < 0.01, 'Lindon Brandon is not its house profit');
 });

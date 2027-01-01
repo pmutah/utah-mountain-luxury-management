@@ -38,8 +38,8 @@ test('the statement still halves the leftover for Todd', () => {
   assert.match(REPORT, /todd: cents\(share\)/, 'Todds share is not the half');
 });
 
-test('the fee basis is revenue after cleaning, which is what makes 20% of it look like 18% of revenue', () => {
-  assert.match(REPORT, /const basis = revenue - cleaning/, 'the fee basis is not revenue after cleaning');
+test('the fee basis is gross host revenue', () => {
+  assert.match(REPORT, /const basis = revenue;/, 'the fee basis is not gross host revenue');
   /*
    * The fee itself moved to `owner-fee.ts` so one rate drives both the arithmetic and the prose. The negative-basis rule is now
    * tested by calling the function rather than by matching a ternary in the source — a test that pinned

@@ -114,9 +114,9 @@ test('the owner is told about the rounding before they find it', () => {
 });
 
 test('the notes still state the fee basis and the split', () => {
-  // The pre-existing facts must survive the edit; they are what make 20% look like 18% of revenue.
+  // The fee basis and split facts must survive the edit.
   const joined = OWNER_PORTAL_NOTES.join(' ');
-  assert.match(joined, /20% is charged on rent after cleaning/, 'the fee basis note is gone');
+  assert.match(joined, /20% is charged on gross host revenue/, 'the fee basis note is gone');
   assert.match(joined, /splits in half/, 'the split note is gone');
   assert.match(joined, /A loss after the fee splits the same way/, 'the loss note is gone');
   // And nothing on this page may imply it edits the books.

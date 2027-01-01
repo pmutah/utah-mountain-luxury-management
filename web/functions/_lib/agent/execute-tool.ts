@@ -426,8 +426,12 @@ async function handleFinances(
         byProperty[pid] = byProperty[pid] ?? { revenue: 0, profit: 0 };
         byProperty[pid]!.revenue += metrics.revenue;
         byProperty[pid]!.profit += metrics.profit;
-        // A house with no split has `dist: null`; that is reported as null, not as zero money.
         owner[pid] = owner[pid] ?? { todd: null, brandon: null, mgtFee: null };
+        if (pid === 'lindon') {
+          // Lindon is Brandon's alone: no fee, Brandon takes the whole house profit.
+          owner[pid]!.brandon = Math.round(((owner[pid]!.brandon ?? 0) + metrics.profit) * 100) / 100;
+          owner[pid]!.mgtFee = 0;
+        }
         if (metrics.dist) {
           owner[pid]!.todd = Math.round(((owner[pid]!.todd ?? 0) + metrics.dist.todd) * 100) / 100;
           owner[pid]!.brandon = Math.round(((owner[pid]!.brandon ?? 0) + metrics.dist.brandon) * 100) / 100;
@@ -456,9 +460,9 @@ async function handleFinances(
       ownerShare: owner,
       /** What these figures are, and what they are not. */
       basis:
-        `totalProfit is the house profit: revenue minus mortgage, cleaning, and operating costs. It is not a partner share. ownerShare carries the real partner split — 20% management fee off revenue less cleaning, then the mortgage and operating costs come out, then what remains is halved. ${CHANNEL_PAYOUT_BASIS_NOTE}`,
+        `totalProfit is the house profit: revenue minus mortgage, cleaning, and operating costs. It is not a partner share. ownerShare carries the real partner split — Ranch/River fee is 20% of gross host revenue, profit = revenue − fee − all expenses, Brandon = fee + 50% of profit, Todd = 50% of profit; Lindon Brandon = house profit, no fee. ${CHANNEL_PAYOUT_BASIS_NOTE}`,
       ownerSplitNote:
-        'Ranch and River: 20% management fee to Brandon, then 50/50 Todd vs Brandon & Stephanie. Lindon is Brandon only, so its ownerShare is null. Quote ownerShare for a partner question; never multiply totalProfit by 0.8 and halve it, which is a different and smaller number.',
+        'Ranch and River: 20% management fee on gross host revenue to Brandon, then profit (revenue − fee − all expenses) split 50/50 Todd vs Brandon & Stephanie. Lindon is Brandon only: ownerShare.lindon.brandon is its house profit, no fee, Todd null. Quote ownerShare for a partner question; never multiply totalProfit by 0.8 and halve it, which is a different and smaller number.',
     };
   }
 

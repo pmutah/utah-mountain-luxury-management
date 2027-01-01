@@ -615,12 +615,9 @@ export function ownerRentHouseDetail(
     pools[category] += cents;
     seen[category] = true;
   }
-  const extra = dollarsToCents(extraCleaningFees[`${house}-${month}`] ?? 0) ?? 0;
+  // Ledger only: extra-cleaning settings are not added to the cleaning pool.
+  void extraCleaningFees;
   const hospitableCleaning = listed.some((stay) => typeof stay.cleaningCents === 'number');
-  if (!hospitableCleaning && extra !== 0) {
-    pools.cleaning += extra;
-    seen.cleaning = true;
-  }
 
   const shares: Record<RentDeductionCategory, number[]> = {
     cleaning: hospitableCleaning ? [] : allocateByNights(pools.cleaning, nights),
@@ -677,8 +674,8 @@ export function ownerRentHouseDetail(
       cents: totals[category],
       hospitableCleaning,
       partialCleaning,
-      localCleaningKept: hospitableCleaning && (seen.cleaning || extra !== 0),
-      extra: category === 'cleaning' && !hospitableCleaning && extra !== 0,
+      localCleaningKept: hospitableCleaning && seen.cleaning,
+      extra: false,
       spread,
     }),
   }));

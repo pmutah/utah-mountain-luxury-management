@@ -1,7 +1,7 @@
 /**
  * Twelve-month STR cash-flow forecast for the owner dashboard.
  *
- * Ranch and River pay Brandon the management fee from `owner-fee.ts` on rent after cleaning, then the
+ * Ranch and River pay Brandon the management fee from `owner-fee.ts` on gross host revenue, then the
  * net splits in half with Todd. Lindon is Brandon's alone: no fee, no Todd share, and that house is left
  * out of the result when `hideLindon` is set, which is the read-only partner view.
  *
@@ -426,7 +426,7 @@ function feeOnBasis(basisCents: number): number {
 /**
  * One house, one set of cent inputs.
  *
- * Fee basis is gross minus cleaning. The fee is the shared management percent of a positive basis, and
+ * Fee basis is gross host revenue. The fee is the shared management percent of a positive basis, and
  * zero on Lindon or on a loss. Operating costs, utilities, and the reserve come off next. What remains
  * is net distributable cash. Ranch and River split that net in half. Lindon pays it all to Brandon.
  * Brandon's published total on a split house is the fee plus his half.
@@ -440,7 +440,7 @@ export function partnerWaterfall(input: PartnerWaterfallInput): PartnerWaterfall
   const utilityCents = nonNegativeCents(input.utilityCents);
   const reservePct = integerOr(input.reservePct, 0, FORECAST_LIMITS.reserveMin, FORECAST_LIMITS.reserveMax);
   const reserveCents = roundRatio(grossCents * reservePct * 100, 10_000);
-  const feeBasisCents = grossCents - cleaningCents;
+  const feeBasisCents = grossCents;
   const managementFeeCents = ownership === 'brandon' ? 0 : feeOnBasis(feeBasisCents);
   const netDistributableCents = grossCents - cleaningCents - managementFeeCents - operatingCents - utilityCents - reserveCents;
   const toddCents = ownership === 'brandon' ? 0 : Math.trunc(netDistributableCents / 2);

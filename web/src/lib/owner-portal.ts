@@ -29,9 +29,8 @@ export type OwnerPortalView = {
   todd: number;
   fee: number;
   /**
-   * The fee expressed on the rent it was charged against, so the page can say "$11,469 of $57,345"
-   * instead of leaving the owner to divide by the host payout and find the fee looks short. The basis
-   * is rent after cleaning; cleaning is also inside `costs`, and the two cancel exactly.
+   * The fee expressed on the rent it was charged against: gross host revenue. Cleaning is
+   * inside `costs`, after the fee.
    */
   feeBasis: number;
   houses: Array<{
@@ -53,7 +52,7 @@ export type OwnerPortalView = {
 
 export const OWNER_PORTAL_NOTES: string[] = [
   `Ranch and River pay a ${MANAGEMENT_FEE_LABEL} management fee to Brandon first.`,
-  `The ${MANAGEMENT_FEE_LABEL} is charged on rent after cleaning, not on the whole guest payout, so the fee is smaller than a fifth of the host payout line.`,
+  `The ${MANAGEMENT_FEE_LABEL} is charged on gross host revenue, before cleaning, mortgage, and operating costs come out.`,
   'What remains splits in half. Todd takes one half. Brandon and Stephanie take the other half.',
   /*
    * Said before the owner finds it. Each month's fee and share are rounded to the cent and then added up, so the year's figure
@@ -110,7 +109,7 @@ export function ownerPortalView(statement: OwnerStatement, period: OwnerPortalPe
       todd: money(house.todd),
       stays: house.stays,
     }));
-  const feeBasis = money(houses.reduce((total, house) => total + (house.revenue - house.cleaning), 0));
+  const feeBasis = money(houses.reduce((total, house) => total + house.revenue, 0));
   const months = statement.months.map((row) => ({
     month: row.month,
     label: row.label,

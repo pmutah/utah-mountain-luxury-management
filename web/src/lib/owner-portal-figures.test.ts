@@ -48,13 +48,11 @@ test('a house with no cleaning shows no cleaning line', () => {
 
 test('the fee basis and the cleaning agree, so the page cannot contradict itself', () => {
   /*
-   * The header says the fee is charged on rent after cleaning, and the row puts cleaning inside costs. If those two ever used
-   * different cleaning numbers the page would be internally inconsistent — asserted on the arithmetic, not the prose.
+   * The fee is 20% of gross host revenue; cleaning sits inside costs after the fee.
    */
   const view = statement();
   for (const house of view.houses) {
-    const basis = house.revenue - house.cleaning;
-    assert.ok(house.fee <= basis * 0.2 + 0.01, `${house.name}: the fee is more than 20% of rent after cleaning`);
+    assert.ok(Math.abs(house.fee - house.revenue * 0.2) <= 0.01, `${house.name}: the fee is not 20% of gross revenue`);
   }
 });
 

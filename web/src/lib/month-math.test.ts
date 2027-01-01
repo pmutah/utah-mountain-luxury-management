@@ -55,3 +55,25 @@ test('a River unit stay counts in the River month once', () => {
   assert.equal(math.stayCount, 1);
   assert.equal(math.revenue, 1200);
 });
+
+test('fee is 20% of gross revenue; profit after fee and expenses splits 50/50; cleaning is ledger-only', () => {
+  // Ranch Feb 2026 shape: one stay, no logged cleaning, extra-cleaning setting present.
+  const febStays = [{ propertyId: 'ranch', checkIn: '2026-02-04', checkOut: '2026-03-02', payout: 11236.08, status: 'confirmed', source: 'Airbnb' }];
+  const febExpenses = [
+    { id: 'm', propertyId: 'ranch', month: '2026-02', category: 'Mortgage', amount: 3314.03 },
+    { id: 'o', propertyId: 'ranch', month: '2026-02', category: 'Utilities', amount: 581.79 },
+  ];
+  const math = houseMonthMath('ranch', '2026-02', febExpenses, febStays, { 'ranch-2026-02': 572.92 });
+  assert.equal(math.cleaning, 0);
+  assert.equal(math.expenses, 3895.82);
+  assert.equal(math.profit, 7340.26);
+  const share = houseOwnerShare('ranch', math);
+  assert.equal(share.mgtFee, 2247.22);
+  // profit after fee = 11236.08 - 2247.216 - 3895.82 = 5093.044; half = 2546.52
+  assert.equal(share.todd, 2546.52);
+  assert.equal(share.brandon, 4793.74);
+  const lindon = houseOwnerShare('lindon', { ...math, propertyId: 'lindon' });
+  assert.equal(lindon.brandon, math.profit);
+  assert.equal(lindon.todd, null);
+  assert.equal(lindon.mgtFee, null);
+});

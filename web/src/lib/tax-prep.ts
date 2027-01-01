@@ -346,11 +346,8 @@ export function buildTaxYearPacket(input: {
       const loggedMonthCleaning = propExpenses
         .filter((e) => e.month === ym && e.category === 'Cleaning')
         .reduce((sum, e) => sum + e.amount, 0);
-      const extraClean = Number(extraCleaningFees[`${propertyId}-${ym}`] || 0);
-
-      if (extraClean > 0) {
-        lines.line7_cleaning_maintenance = cents(lines.line7_cleaning_maintenance + extraClean);
-      }
+      // Ledger only: extra-cleaning settings do not enter Schedule E lines.
+      void extraCleaningFees;
       if (loggedMonthCleaning === 0 && monthCheckIns > 0) {
         const assumed = monthCheckIns * PROPERTIES[propertyId].cleaningFee;
         assumedCleaningMemo = cents(assumedCleaningMemo + assumed);
@@ -397,7 +394,7 @@ export function buildTaxYearPacket(input: {
     const netBefore1098AndDepreciation = cents(lines.line3_rents - deductibleOperatingTotal);
     const partnerManagementFeeMemo =
       propertyId === 'ranch' || propertyId === 'river'
-        ? cents(Math.max(0, lines.line3_rents - lines.line7_cleaning_maintenance - assumedCleaningMemo) * MANAGEMENT_FEE_RATE)
+        ? cents(Math.max(0, lines.line3_rents) * MANAGEMENT_FEE_RATE)
         : 0;
 
     properties.push({

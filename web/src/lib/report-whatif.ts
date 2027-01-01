@@ -62,9 +62,8 @@ function partnerSplitForRow(
     const profit = revenue - (cleaning + mortgage + operating);
     return { brandon: cents(profit), todd: 0, mgtFee: 0 };
   }
-  const basis = revenue - cleaning;
-  const fee = managementFeeRaw(basis);
-  const leftover = basis - fee - (mortgage + operating);
+  const fee = managementFeeRaw(revenue);
+  const leftover = revenue - fee - (cleaning + mortgage + operating);
   const half = leftover / 2;
   return {
     brandon: cents(fee + half),

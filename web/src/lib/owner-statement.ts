@@ -7,13 +7,13 @@ export type OwnerHouseLine = {
   name: string;
   revenue: number;
   costs: number;
-  /** Cleaning taken out before the fee. It is also inside `costs`, which is why the two cancel. */
+  /** Cleaning logged in the ledger; it is inside `costs`. The fee is on gross revenue, before costs. */
   cleaning: number;
   /** The part of `cleaning` that was assumed, not taken from a receipt. Zero when every month has one. */
   estimatedCleaning: number;
-  /** The 20% management fee: 20% of `revenue - cleaning`. */
+  /** The 20% management fee: 20% of gross host `revenue`. */
   fee: number;
-  /** `revenue - cleaning - fee - (costs - cleaning)`, the money split in half. */
+  /** `revenue - fee - costs`, the profit split in half. */
   leftover: number;
   todd: number;
   stays: number;
@@ -81,14 +81,11 @@ export function buildOwnerStatement(
   const rawHouses: OwnerHouseLine[] = report.properties.flatMap((row) => {
     if (row.propertyId !== 'ranch' && row.propertyId !== 'river') return [];
     /*
-     * The fee is charged on rent **after cleaning**, and `costs` below includes cleaning. Those two
-     * choices cancel exactly — but only if a reader is told, because `revenue − fee − costs` is what
-     * anyone will try first, and against the raw revenue a $11,469 fee on $70,068 of rent looks like
-     * 16% rather than 20%. Publishing the fee, the leftover it came from, and the basis is what stops
-     * that misreading; it is not extra detail.
+     * The fee is 20% of gross host revenue (Brandon, Jan 1 2027), and `costs` below includes
+     * cleaning, mortgage, and operating. Leftover = revenue − fee − costs, split in half.
      */
     const fee = cents(row.dist?.mgtFee ?? 0);
-    const leftover = cents(row.revenue - row.cleaning - fee - (row.mortgage + row.operating));
+    const leftover = cents(row.revenue - fee - (row.cleaning + row.mortgage + row.operating));
     return [
       {
         id: row.propertyId,

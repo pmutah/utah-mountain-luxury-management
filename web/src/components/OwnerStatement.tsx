@@ -90,7 +90,7 @@ export function OwnerStatement({
         <p className="uml-kicker">Owner statement</p>
         <h2 className="font-display text-5xl">Todd Wilhite</h2>
         <p className="mt-2 max-w-2xl text-sm text-[var(--uml-muted)]">
-          Ranch and River, after the {MANAGEMENT_FEE_LABEL} management fee, then half. The fee is {MANAGEMENT_FEE_LABEL} of rent after cleaning — not {MANAGEMENT_FEE_LABEL} of the guest payout — so it reads lower than a fifth of the revenue line. Lindon, household purchases, and construction bills are not on this page. The share itself cannot be edited.
+          Ranch and River, after the {MANAGEMENT_FEE_LABEL} management fee, then half. The fee is {MANAGEMENT_FEE_LABEL} of gross host revenue, before cleaning, mortgage, and operating costs; what remains after the fee and all costs is the profit split in half. Lindon, household purchases, and construction bills are not on this page. The share itself cannot be edited.
         </p>
         <p className="mt-2 text-sm text-[var(--uml-muted)]">{CHANNEL_PAYOUT_BASIS_NOTE}</p>
       </div>

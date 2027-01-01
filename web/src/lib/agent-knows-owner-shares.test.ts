@@ -35,7 +35,7 @@ test('a failed read says so rather than reporting zero', () => {
 test('Lindon is left out, because it has no split', () => {
   // It is Brandon's house. Reporting a Todd share for it would invent a partner who is not there.
   assert.match(PROMPT, /for \(const house of \['ranch', 'river'\]/, 'a house with no split is in the loop');
-  assert.match(PROMPT, /Lindon has no split/, 'the prompt does not say Lindon has no split');
+  assert.match(PROMPT, /Lindon is Brandon only/, 'the prompt does not say Lindon is Brandon only');
 });
 
 test('the prompt sends an owner question away from the construction tool', () => {

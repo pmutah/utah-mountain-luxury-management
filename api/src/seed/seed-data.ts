@@ -84,5 +84,4 @@ export const EXPENSES = [
 ];
 
 export const DEFAULT_EXTRA_CLEANING: Record<string, number> = {
-  'ranch-2026-02': 572.92,
 };

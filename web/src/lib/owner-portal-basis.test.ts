@@ -39,9 +39,9 @@ test('the portal carries the fee basis, not just the fee', () => {
   const data = view();
   assert.ok(data.fee > 0, 'this fixture would not exercise the fee');
   assert.ok(data.feeBasis > 0, 'the basis was not carried to the portal');
-  // The whole point: the basis is rent after cleaning, so it is less than the host payout.
+  // The basis is gross host revenue.
   const payout = data.houses.reduce((total, house) => total + house.revenue, 0);
-  assert.ok(data.feeBasis < payout, 'the basis should be rent after cleaning, below the host payout');
+  assert.equal(data.feeBasis, payout, 'the basis should be gross host revenue');
   // And the fee is 20% of that basis.
   assert.ok(
     Math.abs(data.fee - data.feeBasis * 0.2) < 0.05,
@@ -56,7 +56,7 @@ test('each house row carries the working, and it rebuilds the share', () => {
     assert.equal(typeof house.cleaning, 'number', `${house.id} has no cleaning figure`);
 
     // The row must reconcile from what it prints.
-    const rebuilt = house.revenue - house.cleaning - house.fee - (house.costs - house.cleaning);
+    const rebuilt = house.revenue - house.fee - house.costs;
     assert.ok(
       Math.abs(rebuilt - house.leftover) < 0.05,
       `${house.id}: printed figures rebuild ${rebuilt.toFixed(2)} but the row says ${house.leftover.toFixed(2)}`,
@@ -67,8 +67,7 @@ test('each house row carries the working, and it rebuilds the share', () => {
 
 test('the notes say what the 20% is charged on', () => {
   const note = OWNER_PORTAL_NOTES.join(' ');
-  assert.match(note, /after cleaning/i, 'the notes never say what the fee is taken from');
-  assert.match(note, /not on the whole guest payout/i);
+  assert.match(note, /gross host revenue/i, 'the notes never say what the fee is taken from');
 });
 
 test('the portal still shows no guest names and no construction money', () => {
@@ -84,18 +83,16 @@ test('the portal still shows no guest names and no construction money', () => {
   }
 });
 
-test('a stay with no cleaning receipt is flagged as an estimate, not passed off as a booked cost', () => {
-  // The real shape of February 2026: one Ranch stay, no cleaning expense, so the fallback assumes
-  // stays x $350. That estimate is charged into the fee basis, so the owner has to be told.
+test('a stay with no cleaning receipt charges no modeled cleaning (ledger only)', () => {
+  // February 2026 double-counted $922.92 of modeled cleaning. Expenses are ledger-only now:
+  // no receipt, no cleaning charge, no estimate.
   const noReceipt = EXP.filter((expense) => expense.category !== 'Cleaning');
   const statement = buildOwnerStatement('2026-06', 'year', RES, noReceipt);
   const data = ownerPortalView(statement, 'ytd');
   const ranch = data.houses.find((house) => house.id === 'ranch')!;
 
-  assert.ok(ranch.estimatedCleaning > 0, 'the assumed cleaning was not recorded');
-  assert.equal(ranch.estimatedCleaning, 350, 'one stay at the Ranch should assume the $350 house fee');
-  // The estimate is part of the cleaning it stands in for, not an extra deduction on top.
-  assert.equal(ranch.cleaning, ranch.estimatedCleaning);
+  assert.equal(ranch.estimatedCleaning, 0, 'modeled cleaning is still being assumed');
+  assert.equal(ranch.cleaning, 0, 'cleaning was charged without a ledger row');
 
   // With a real receipt, nothing is estimated.
   const withReceipt = ownerPortalView(buildOwnerStatement('2026-06', 'year', RES, EXP), 'ytd');

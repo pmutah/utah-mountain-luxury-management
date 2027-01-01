@@ -167,8 +167,8 @@ export function OwnerPortal({ token }: { token: string }) {
               {money(data.todd)}
             </p>
             <p className="mt-1 text-sm text-[#5d564b]" data-bot="owner-portal-fee">
-              Todd’s share after the management fee. The fee was {money(data.fee)} of {money(data.feeBasis)} of rent after
-              cleaning.
+              Todd’s share after the management fee. The fee was {money(data.fee)} of {money(data.feeBasis)} of gross host
+              revenue.
             </p>
             {/*
               A closed-period statement, said out loud.
@@ -221,7 +221,7 @@ export function OwnerPortal({ token }: { token: string }) {
                         {house.name}
                         {/*
                           The working, so the share can be checked by hand. Cleaning sits inside the
-                          costs column and is also taken off before the fee; showing both is what makes
+                          costs column, after the fee on gross revenue; showing both is what makes
                           the row add up instead of looking a few thousand light.
 
                           The half is the figure that is paid, not an arithmetic identity. `leftover / 2` and the published share
@@ -238,12 +238,12 @@ export function OwnerPortal({ token }: { token: string }) {
                         </span>
                         {/*
                           The cleaning figure itself. The line above says "after the fee and costs" and the header says the
-                          fee is charged on rent after cleaning, but the number was never shown — so an owner checking the
+                          fee is charged on gross revenue, but the cleaning number was never shown — so an owner checking the
                           arithmetic by hand had to take it on trust. The route has always sent it; nothing drew it.
                         */}
                         {house.cleaning > 0 && (
                           <span className="mt-1 block text-xs text-[#7a7264]" data-bot="owner-portal-cleaning">
-                            Cleaning {money(house.cleaning)} is inside the costs and is taken off before the fee.
+                            Cleaning {money(house.cleaning)} is inside the costs, after the fee on gross revenue.
                           </span>
                         )}
                       </td>

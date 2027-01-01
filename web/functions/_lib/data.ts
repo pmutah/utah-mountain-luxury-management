@@ -209,7 +209,7 @@ export const EXPENSES = [
   { id: 'l-ace-05', month: '2026-05', propertyId: 'lindon', category: 'Maintenance', amount: 1.29 },
 ];
 
-export const DEFAULT_EXTRA_CLEANING: Record<string, number> = { 'ranch-2026-02': 572.92 };
+export const DEFAULT_EXTRA_CLEANING: Record<string, number> = {};
 
 function getOverlappingNights(checkIn: string, checkOut: string, targetYearMonth: string): number {
   const [year, month] = targetYearMonth.split('-');
@@ -259,9 +259,10 @@ export function calculateMetrics(
   const math = houseMonthMath(propId, currentMonth, expenseList, reservationList, extraCleaningFees);
   const revenue = math.revenue;
   const stayCount = math.stayCount;
-  const extra = Number(extraCleaningFees[`${propId}-${currentMonth}`] || 0);
+  // Ledger-only cleaning: the extra-cleaning setting no longer adds an expense.
+  const extra = 0;
   const totalCleaning = math.cleaning;
-  const baseCleaning = cents(totalCleaning - extra);
+  const baseCleaning = cents(totalCleaning);
   const mortgage = math.mortgage;
   const operationalExpenses = math.operating;
   const [yearStr, monthStr] = currentMonth.split('-');

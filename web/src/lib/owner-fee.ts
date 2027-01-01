@@ -2,7 +2,7 @@
  * The management fee, in one place.
  *
  * The ranch and river each pay Brandon a management fee before the remainder is split 50/50 with Todd. That rate is a fixed
- * business fact (20%, charged on rent **after cleaning**) and it appears in eight places:
+ * business fact (20%, charged on **gross host revenue**) and it appears in eight places:
  *
  *   - `report.ts` computes the money with `basis * 0.2`
  *   - `OwnerStatement.tsx`, `OwnerPortal.tsx`, `PropertyDetail.tsx`, `PortfolioReport.tsx` (three times), `MoneyWaterfall.tsx`
@@ -17,7 +17,7 @@
  * interpolated, and a guard fails by name if a new literal "20%" appears in a money-facing string.
  */
 
-/** The share of rent (after cleaning) taken as a management fee, before the remainder is split. */
+/** The share of gross host revenue taken as a management fee, before the remainder is split. */
 export const MANAGEMENT_FEE_RATE = 0.2;
 
 /** The rate as a whole percent, for prose: `20`. */
@@ -32,24 +32,24 @@ export const SPLIT_HOUSES = ['ranch', 'river'] as const;
 /**
  * The fee for a house's rent, **unrounded**, in whole cents after the caller rounds.
  *
- * Charged on rent **after cleaning** — the owner's rule — and never on a negative basis: a month that lost money is not charged
- * a management fee on the loss, because that would grow the loss and invert the incentive the fee is meant to represent.
+ * Charged on **gross host revenue** — Brandon's confirmed rule (Jan 1, 2027): fee = 20% of gross revenue, then
+ * profit = revenue − fee − all expenses, split 50/50. Never on a negative basis.
  *
  * Deliberately unrounded. The statement's `leftover` is computed from the unrounded fee and only the published figures are
  * rounded to cents; rounding here instead moves the halved share, and this session already shipped that by accident — Todd's
  * share went from -3,236.18 to -3,236.16 on the real statement. Use `managementFee` when a rounded figure is wanted.
  */
-export function managementFeeRaw(rentAfterCleaning: number): number {
-  if (!Number.isFinite(rentAfterCleaning) || rentAfterCleaning <= 0) return 0;
-  return rentAfterCleaning * MANAGEMENT_FEE_RATE;
+export function managementFeeRaw(grossRevenue: number): number {
+  if (!Number.isFinite(grossRevenue) || grossRevenue <= 0) return 0;
+  return grossRevenue * MANAGEMENT_FEE_RATE;
 }
 
 /** The fee in whole cents, for a figure that will be printed. */
-export function managementFee(rentAfterCleaning: number): number {
-  return Math.round((managementFeeRaw(rentAfterCleaning) + Number.EPSILON) * 100) / 100;
+export function managementFee(grossRevenue: number): number {
+  return Math.round((managementFeeRaw(grossRevenue) + Number.EPSILON) * 100) / 100;
 }
 
 /** What is left to split after the fee, in whole cents. */
-export function afterFee(rentAfterCleaning: number): number {
-  return Math.round((rentAfterCleaning - managementFee(rentAfterCleaning) + Number.EPSILON) * 100) / 100;
+export function afterFee(grossRevenue: number): number {
+  return Math.round((grossRevenue - managementFee(grossRevenue) + Number.EPSILON) * 100) / 100;
 }

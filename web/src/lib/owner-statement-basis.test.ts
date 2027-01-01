@@ -28,9 +28,9 @@ const RES: Reservation[] = [
 ];
 
 const EXP: Expense[] = [
-  { id: 't-exp-cleaning', propertyId: 'ranch', date: '2026-06-05', amount: 1200, category: 'Cleaning', note: 't' },
-  { id: 't-exp-mortgage', propertyId: 'ranch', date: '2026-06-01', amount: 3000, category: 'Mortgage', note: 't' },
-  { id: 't-exp-util', propertyId: 'ranch', date: '2026-06-10', amount: 500, category: 'Utilities', note: 't' },
+  { id: 't-exp-cleaning', propertyId: 'ranch', month: '2026-06', amount: 1200, category: 'Cleaning', note: 't' },
+  { id: 't-exp-mortgage', propertyId: 'ranch', month: '2026-06', amount: 3000, category: 'Mortgage', note: 't' },
+  { id: 't-exp-util', propertyId: 'ranch', month: '2026-06', amount: 500, category: 'Utilities', note: 't' },
 ];
 
 test('the printed fee, costs and leftover rebuild the headline share', () => {
@@ -53,30 +53,23 @@ test('the printed fee, costs and leftover rebuild the headline share', () => {
   );
 });
 
-test('the fee is 20% of rent after cleaning, and the page says so', () => {
+test('the fee is 20% of gross host revenue, and the page says so', () => {
   const statement = buildOwnerStatement('2026-06', 'year', RES, EXP);
   const ranch = statement.houses.find((house) => house.id === 'ranch')!;
 
-  // The basis is the house's own cleaning figure, which is what the report subtracts — not necessarily
-  // the cleaning row in the expense list. Pin the identity, not an assumption about which number it is.
   assert.ok(
-    Math.abs(ranch.fee - (ranch.revenue - ranch.cleaning) * 0.2) < 0.05,
-    `fee ${ranch.fee} is not 20% of rent after cleaning (${ranch.revenue - ranch.cleaning})`,
+    Math.abs(ranch.fee - ranch.revenue * 0.2) < 0.05,
+    `fee ${ranch.fee} is not 20% of gross host revenue (${ranch.revenue})`,
   );
   assert.ok(ranch.cleaning > 0, 'this fixture would not test the basis if cleaning were zero');
-
-  // The fee is NOT 20% of the revenue line, and this is the misreading the page has to prevent:
-  // 20% of revenue is a larger number, so the printed fee looks short unless the basis is stated.
-  assert.ok(ranch.fee < ranch.revenue * 0.2, 'the fee is not charged on the gross payout');
 });
 
 test('cleaning is deducted once, not twice', () => {
-  // `costs` includes cleaning and the fee basis excludes it. If both applied to the same subtraction the
-  // share would be short by half the cleaning bill — for a real month, thousands of dollars.
+  // `costs` includes cleaning once, after the fee on gross revenue.
   const statement = buildOwnerStatement('2026-06', 'year', RES, EXP);
   const ranch = statement.houses.find((house) => house.id === 'ranch')!;
 
-  const once = ranch.revenue - ranch.cleaning - ranch.fee - (ranch.costs - ranch.cleaning);
+  const once = ranch.revenue - ranch.fee - ranch.costs;
   const twice = ranch.revenue - ranch.cleaning - ranch.fee - ranch.costs;
   assert.ok(Math.abs(ranch.leftover - once) < 0.05, 'cleaning was applied more than once in the leftover');
   assert.ok(

@@ -34,7 +34,9 @@ test('Todd’s statement is Ranch and River only', () => {
   );
   assert.equal(statement.houses[0]?.revenue, 1000);
   assert.equal(statement.houses[1]?.revenue, 0);
-  assert.ok(Math.abs(statement.todd - -1306.68) < 0.02);
+  // Fee 20% of gross 1000 = 200; ledger-only cleaning 0; standing mortgage 3133.36.
+  // Leftover 1000 - 200 - 3133.36 = -2333.36; Todd half = -1166.68.
+  assert.ok(Math.abs(statement.todd - -1166.68) < 0.02);
   assert.equal(statement.months.length, 1);
   assert.ok(Math.abs((statement.months[0]?.todd ?? 0) - statement.todd) < 0.02);
 

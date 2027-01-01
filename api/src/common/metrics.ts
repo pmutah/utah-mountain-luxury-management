@@ -78,14 +78,18 @@ export function calculateMetrics(
     .forEach((res) => {
       if (res.checkIn.startsWith(currentMonth)) {
         revenue += Number(res.payout);
-        baseCleaning += PROPERTIES[propId].cleaningFee;
         stayCount++;
       }
       occupied += getOverlappingNights(res.checkIn, res.checkOut, currentMonth);
     });
 
-  const extra = Number(extraCleaningFees[`${propId}-${currentMonth}`] || 0);
-  const totalCleaning = baseCleaning + extra;
+  // Ledger only: cleaning is the logged Cleaning rows; no modeled or extra-cleaning amount.
+  void extraCleaningFees;
+  baseCleaning = expenses
+    .filter((e) => e.propertyId === propId && e.month === currentMonth && /clean/i.test(e.category))
+    .reduce((sum, e) => sum + e.amount, 0);
+  const extra = 0;
+  const totalCleaning = baseCleaning;
   const mortgage = PROPERTIES[propId].mortgage;
 
   const operationalExpenses = expenses
@@ -93,7 +97,8 @@ export function calculateMetrics(
       (e) =>
         e.propertyId === propId &&
         e.month === currentMonth &&
-        e.category !== 'Mortgage',
+        e.category !== 'Mortgage' &&
+        !/clean/i.test(e.category),
     )
     .reduce((sum, e) => sum + e.amount, 0);
 
@@ -104,9 +109,8 @@ export function calculateMetrics(
 
   let dist: OwnerDistribution | null = null;
   if (propId === 'ranch' || propId === 'river') {
-    const basis = revenue - totalCleaning;
-    const mgtFee = basis > 0 ? basis * 0.2 : 0;
-    const leftover = basis - mgtFee - (mortgage + operationalExpenses);
+    const mgtFee = revenue > 0 ? revenue * 0.2 : 0;
+    const leftover = revenue - mgtFee - totalCosts;
     const share = leftover / 2;
     dist = { brandon: mgtFee + share, todd: share, mgtFee };
   }

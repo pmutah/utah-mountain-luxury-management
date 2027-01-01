@@ -51,12 +51,6 @@ const STANDING_MORTGAGE: Record<string, number> = {
   river: 8800,
 };
 
-const CLEANING_FEE: Record<string, number> = {
-  ranch: 350,
-  lindon: 160,
-  river: 600,
-};
-
 function cents(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
@@ -114,9 +108,12 @@ export function houseMonthMath(
   }
 
   const monthRows = expenses.filter((row) => (houseOfStay(row.propertyId) ?? row.propertyId) === propertyId && row.month === month);
-  const cleaningLogged = monthRows.filter((row) => isCleaning(row.category)).reduce((sum, row) => sum + row.amount, 0);
-  const extra = Number(extraCleaningFees[`${propertyId}-${month}`] || 0);
-  const cleaning = (cleaningLogged > 0 ? cleaningLogged : stayCount * (CLEANING_FEE[propertyId] ?? 0)) + extra;
+  // Expenses come from the ledger only. No modeled stays×fee cleaning and no extra-cleaning
+  // setting is added: Ranch Feb 2026 double-counted $922.92 that way ($350 modeled + $572.92
+  // extra) while the real clean-r3 $350 sits in March. `extraCleaningFees` stays in the
+  // signature for callers, but it no longer moves profit.
+  void extraCleaningFees;
+  const cleaning = monthRows.filter((row) => isCleaning(row.category)).reduce((sum, row) => sum + row.amount, 0);
   const mortgage = monthMortgageDollars(propertyId, month, expenses);
   const operating = monthRows
     .filter((row) => !isMortgage(row.category) && !isCleaning(row.category))
@@ -143,16 +140,15 @@ export type HouseOwnerShare = {
 
 /**
  * Partner shares from the same month math as house profit.
- * Ranch and River take the 20% fee on rent after cleaning, then split what remains 50/50.
- * Lindon stays with Brandon and takes no fee.
+ * Ranch and River: fee = 20% of gross host revenue; profit = revenue − fee − all expenses;
+ * Brandon = fee + 50% of profit, Todd = 50% of profit. Lindon is Brandon's alone, no fee.
  */
 export function houseOwnerShare(propertyId: string, math: HouseMonthMath): HouseOwnerShare {
   if (!(SPLIT_HOUSES as readonly string[]).includes(propertyId)) {
     return { brandon: math.profit, todd: null, mgtFee: null };
   }
-  const basis = math.revenue - math.cleaning;
-  const mgtFee = managementFeeRaw(basis);
-  const leftover = basis - mgtFee - (math.mortgage + math.operating);
+  const mgtFee = managementFeeRaw(math.revenue);
+  const leftover = math.revenue - mgtFee - math.expenses;
   const share = leftover / 2;
   return { brandon: cents(mgtFee + share), todd: cents(share), mgtFee: cents(mgtFee) };
 }

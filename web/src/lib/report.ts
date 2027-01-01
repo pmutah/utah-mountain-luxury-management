@@ -228,7 +228,8 @@ function ownerSplit(
   operating: number,
 ): OwnerDistribution | null {
   if (propertyId !== 'ranch' && propertyId !== 'river') return null;
-  const basis = revenue - cleaning;
+  // Fee basis is gross host revenue (Brandon, Jan 1 2027), not revenue less cleaning.
+  const basis = revenue;
   /*
    * The rate comes from `owner-fee.ts`, not from a literal here.
    *
@@ -244,7 +245,7 @@ function ownerSplit(
    * caught by comparing production before and after.
    */
   const mgtFee = managementFeeRaw(basis);
-  const leftover = basis - mgtFee - (mortgage + operating);
+  const leftover = revenue - mgtFee - (cleaning + mortgage + operating);
   const share = leftover / 2;
   // Cents, so a statement or a printed report never shows 1908.3439999999998.
   return { brandon: cents(mgtFee + share), todd: cents(share), mgtFee: cents(mgtFee) };
@@ -326,15 +327,10 @@ function monthPropertyMetrics(
     .filter((e) => (houseOfStay(e.propertyId) ?? e.propertyId) === propertyId && e.month === month && e.category === 'Cleaning')
     .reduce((sum, e) => sum + e.amount, 0);
   const stayCount = checkIns.length;
-  /*
-   * A month with stays but no cleaning receipt falls back to `stays × the house's cleaning fee`. That
-   * is a reasonable **forecast**, and it is what the desk budgets against — but on a partner's
-   * statement it is an estimated cost presented beside real receipts, and it moves the split. February
-   * 2026 is the only month affected today: one Ranch stay, no receipt, so $350 is assumed and about
-   * $35 comes off Todd's share. The number is kept, because silently treating it as $0 would overpay
-   * him on a real cost, but `estimatedCleaning` records it so the statement can say so out loud.
-   */
-  const assumedCleaning = cleaningExpenses > 0 ? 0 : stayCount * PROPERTIES[propertyId].cleaningFee;
+  // Cleaning is ledger-only: no modeled stays×fee estimate is charged (Ranch Feb 2026
+  // double-counted $922.92 that way). estimatedCleaning stays 0.
+  void cleaningExpenses;
+  const assumedCleaning = 0;
   const math = houseMonthMath(propertyId, month, expenses, reservations, extraCleaningFees);
   const cleaning = open ? math.cleaning : 0;
   const mortgage = open ? math.mortgage : 0;
@@ -484,11 +480,13 @@ export function groupExpensesByMonth(
   propertyIds: RentalPropertyId[],
   extraCleaningFees: Record<string, number> = {},
 ): ExpenseMonthGroup[] {
+  void extraCleaningFees;
   const monthSet = new Set(months);
   const idSet = new Set(propertyIds);
   const items = [
     ...expenses.map(toReportExpenseItem).filter((item): item is ReportExpenseItem => item != null),
-    ...extraCleaningItems(months, propertyIds, extraCleaningFees),
+    // Ledger only: extra-cleaning settings are not expense items.
+    ...extraCleaningItems(months, propertyIds, {}),
   ].filter((item) => monthSet.has(item.month) && idSet.has(item.propertyId));
 
   const byMonth = new Map<string, ReportExpenseItem[]>();

@@ -106,7 +106,7 @@ function lindonLeaks(value: unknown): string[] {
   return leaks;
 }
 
-test('Ranch and River take the management fee on rent after cleaning, then split the net in half', () => {
+test('Ranch and River take the management fee on gross host revenue, then split the net in half', () => {
   assert.match(LIB, /from '\.\/owner-fee'/);
   assert.equal(/\*\s*0\.2\b/.test(LIB_CODE), false);
   assert.equal(/\b20\s?%/.test(LIB_CODE), false);
@@ -123,14 +123,14 @@ test('Ranch and River take the management fee on rent after cleaning, then split
   const ranch = partnerWaterfall({ house: 'ranch', ...input });
   const river = partnerWaterfall({ house: 'river', ...input });
 
-  assert.equal(ranch.feeBasisCents, 965_000);
-  assert.equal(ranch.managementFeeCents, 193_000);
-  assert.equal(ranch.managementFeeCents, Math.round(managementFee(9650) * 100));
+  assert.equal(ranch.feeBasisCents, 1_000_000);
+  assert.equal(ranch.managementFeeCents, 200_000);
+  assert.equal(ranch.managementFeeCents, Math.round(managementFee(10000) * 100));
   assert.equal(ranch.reserveCents, 50_000);
-  assert.equal(ranch.netDistributableCents, 622_000);
-  assert.equal(ranch.brandonSplitCents, 311_000);
-  assert.equal(ranch.toddCents, 311_000);
-  assert.equal(ranch.brandonCents, 504_000);
+  assert.equal(ranch.netDistributableCents, 615_000);
+  assert.equal(ranch.brandonSplitCents, 307_500);
+  assert.equal(ranch.toddCents, 307_500);
+  assert.equal(ranch.brandonCents, 507_500);
   assert.equal(ranch.ownership, 'split');
   assert.deepEqual(
     {
@@ -179,7 +179,7 @@ test('an odd distributable cent stays with Brandon so the halves equal the net',
   assert.equal(roundRatio(-1, 2), -1);
 });
 
-test('a loss after a non-positive fee basis splits, and the fee stays zero', () => {
+test('a loss splits, and the fee is on gross revenue even when cleaning exceeds it', () => {
   const loss = partnerWaterfall({
     house: 'river',
     grossCents: 0,
@@ -202,10 +202,10 @@ test('a loss after a non-positive fee basis splits, and the fee stays zero', () 
     utilityCents: 0,
     reservePct: 0,
   });
-  assert.equal(negativeBasis.feeBasisCents, -30_000);
-  assert.equal(negativeBasis.managementFeeCents, 0);
-  assert.equal(negativeBasis.brandonSplitCents, -15_000);
-  assert.equal(negativeBasis.toddCents, -15_000);
+  assert.equal(negativeBasis.feeBasisCents, 10_000);
+  assert.equal(negativeBasis.managementFeeCents, 2_000);
+  assert.equal(negativeBasis.brandonSplitCents, -16_000);
+  assert.equal(negativeBasis.toddCents, -16_000);
 
   const oddLoss = partnerWaterfall({
     house: 'ranch',
