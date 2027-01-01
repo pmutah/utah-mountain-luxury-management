@@ -313,6 +313,20 @@ export function newExpenseId(): string {
 }
 
 const CLEAN_PREFIX = 'clean-';
+const CLEAN_FEE_PREFIX = 'clean-fee-';
+/**
+ * Hospitable's per-cleaning service fee on top of the cleaner's amount
+ * (task payment.service_fee, verified live 2027-01-01): Ranch/River $350
+ * cleans carry $5.00, Lindon $160 cleans carry $2.40. Historical fees
+ * (through Dec 2026) are ledger entries reconciled against Hospitable
+ * tasks, so auto-rows only start with Jan 2027 checkouts — never both.
+ */
+const HOSPITABLE_CLEANING_SERVICE_FEE: Record<string, number> = {
+  ranch: 5,
+  river: 5,
+  lindon: 2.4,
+};
+const SERVICE_FEE_FROM_CHECKOUT = '2027-01-01';
 
 /** One turnover Cleaning expense per stay (what we pay the cleaner). Idempotent. */
 export async function ensureTurnoverCleaningExpenses(
@@ -327,7 +341,9 @@ export async function ensureTurnoverCleaningExpenses(
     (r) => r.status !== 'cancelled' && r.status !== 'blocked' && r.propertyId !== undefined,
   );
 
-  const keepIds = new Set(active.map((r) => `${CLEAN_PREFIX}${r.id}`));
+  const keepIds = new Set(
+    active.flatMap((r) => [`${CLEAN_PREFIX}${r.id}`, `${CLEAN_FEE_PREFIX}${r.id}`]),
+  );
 
   for (const r of active) {
     const house = houseOfStayProperty(r.propertyId) ?? r.propertyId;
@@ -356,10 +372,35 @@ export async function ensureTurnoverCleaningExpenses(
       byId.set(id, { ...prev, ...next });
       written++;
     }
+
+    const serviceFee = HOSPITABLE_CLEANING_SERVICE_FEE[house];
+    if (serviceFee && r.checkOut >= SERVICE_FEE_FROM_CHECKOUT) {
+      const feeId = `${CLEAN_FEE_PREFIX}${r.id}`;
+      const feeNext: ExpenseRecord = {
+        id: feeId,
+        month,
+        propertyId: house as ExpenseRecord['propertyId'],
+        category: 'Other',
+        amount: serviceFee,
+        vendor: 'Hospitable',
+        note: `Hospitable cleaning service fee · ${r.guestName} · checkout ${r.checkOut}`,
+        createdAt: byId.get(feeId)?.createdAt ?? new Date().toISOString(),
+      };
+      const feePrev = byId.get(feeId);
+      if (
+        !feePrev ||
+        feePrev.amount !== feeNext.amount ||
+        feePrev.month !== feeNext.month ||
+        feePrev.note !== feeNext.note
+      ) {
+        byId.set(feeId, { ...feePrev, ...feeNext });
+        written++;
+      }
+    }
   }
 
   const merged = [...byId.values()].filter((e) => {
-    if (!e.id.startsWith(CLEAN_PREFIX)) return true;
+    if (!e.id.startsWith(CLEAN_PREFIX) && !e.id.startsWith(CLEAN_FEE_PREFIX)) return true;
     return keepIds.has(e.id);
   });
 
