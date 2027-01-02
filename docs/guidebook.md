@@ -4,7 +4,7 @@ Public page: /guidebook/ — edit web/public/guidebook/index.html, keep this lis
 
 The public page is an interactive guidebook: category, season, and audience filters, live search, verified YouTube embeds plus Watch cards, and four weekend itineraries.
 
-**Imagery:** Hero, food, fly-fishing, and adventure photos in `web/public/guidebook/img/` (`hero.webp`, `food.webp`, `fishing.webp`, `adventure.webp`) are AI-generated **illustrative imagery**. They are not photographs of Three Waters Lodge, a specific restaurant dish, or a named trail.
+**Imagery:** 82 unique AI-generated illustrative images — hero, 10 section banners, 4 itinerary panels, and one per place card (67) — no image reused. Compressed WebP stored as base64 text in `web/public/guidebook/img/*.b64.txt` (GitHub connector is UTF-8 only), lazy-loaded by IntersectionObserver. Originals in `img/gen/` (untracked). Not photographs of specific restaurants, dishes, or attractions.
 
 **Place count:** 67 (59 original + 8 added January 2027).
 

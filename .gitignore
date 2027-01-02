@@ -17,3 +17,6 @@ web/_worker.bundle
 
 web/.tmp-fn-build/
 uml-data-backups/
+
+web/public/guidebook/img/gen/
+web/public/guidebook/img/*.webp
