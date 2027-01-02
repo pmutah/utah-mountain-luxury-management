@@ -6,3 +6,4 @@
 /houses/* /index.html 200
 /properties /properties/ 301
 /properties/* /index.html 200
+/guidebook /guidebook/ 301

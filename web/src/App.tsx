@@ -682,6 +682,9 @@ function Dashboard() {
             <button type="button" className="uml-nav" data-bot="dock-documents" onClick={() => { setMoreOpen(false); go('report', 'documents'); }}>
               Documents
             </button>
+            <a href="/guidebook/" className="uml-nav" data-bot="dock-guidebook">
+              Guidebook
+            </a>
             <a href="/houses/" className="uml-nav" data-bot="dock-guest-site">
               Guest site
             </a>

@@ -25,4 +25,5 @@
   <url><loc>https://wilhite-portfolio.pages.dev/terms</loc><priority>0.3</priority></url>
   <url><loc>https://wilhite-portfolio.pages.dev/privacy</loc><priority>0.3</priority></url>
   <url><loc>https://wilhite-portfolio.pages.dev/accessibility</loc><priority>0.3</priority></url>
+  <url><loc>https://wilhite-portfolio.pages.dev/guidebook/</loc><priority>0.85</priority></url>
 </urlset>
