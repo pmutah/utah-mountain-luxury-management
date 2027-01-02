@@ -2,6 +2,12 @@
 
 Public page: /guidebook/ — edit web/public/guidebook/index.html, keep this list in sync.
 
+The public page is an interactive guidebook: category, season, and audience filters, live search, verified YouTube embeds plus Watch cards, and four weekend itineraries.
+
+**Imagery:** Hero, food, fly-fishing, and adventure photos in `web/public/guidebook/img/` (`hero.webp`, `food.webp`, `fishing.webp`, `adventure.webp`) are AI-generated **illustrative imagery**. They are not photographs of Three Waters Lodge, a specific restaurant dish, or a named trail.
+
+**Place count:** 67 (59 original + 8 added January 2027).
+
 
 ## Eat & Drink — Sundance & Provo Canyon
 
@@ -9,6 +15,7 @@ Public page: /guidebook/ — edit web/public/guidebook/index.html, keep this lis
 - **Foundry Grill — Sundance** (Sundance) — Hearty ranch-style breakfast, lunch and dinner around a big hearth; famous Sunday brunch. Best group-friendly table near the lodge. https://www.sundanceresort.com/dining/foundry-grill/
 - **The Owl Bar — Sundance** (Sundance) — 21+ bar in a historic cabin; burgers and drinks after skiing or hiking. https://www.google.com/maps/search/?api=1&query=The%20Owl%20Bar%20Sundance%20Resort%20Utah
 - **Sundance Deli** (Sundance) — Sandwiches, wraps and flatbreads for a quick canyon lunch. https://www.google.com/maps/search/?api=1&query=Sundance%20Resort%20Deli%20Utah
+
 
 ## Eat & Drink — Provo
 
@@ -21,6 +28,8 @@ Public page: /guidebook/ — edit web/public/guidebook/index.html, keep this lis
 - **Rockwell Ice Cream** (Downtown Provo · 43 N University Ave) — Small-batch ice cream, open late. https://www.google.com/maps/search/?api=1&query=Rockwell%20Ice%20Cream%20Provo%20Utah
 - **Guru's Cafe** (Downtown Provo · 45 E Center St) — Casual cafe and Sunday brunch. https://www.google.com/maps/search/?api=1&query=Guru%27s%20Cafe%20Provo%20Utah
 - **Brick Oven** (Provo · 111 E 800 N) — Family pizza/pasta institution near BYU — easy with kids. https://www.google.com/maps/search/?api=1&query=Brick%20Oven%20Provo%20Utah
+- **BYU Creamery on Ninth** (Provo · 1209 N 900 E) — BYU campus creamery for ice cream, a grill, and a small grocery — a local stop with kids or after a campus walk. Confirm current hours before you go. https://dining.byu.edu/creamery-on-ninth
+
 
 ## Eat & Drink — Orem, Lindon, Lehi & Park City
 
@@ -30,6 +39,7 @@ Public page: /guidebook/ — edit web/public/guidebook/index.html, keep this lis
 - **Chubby's Cafe** (Pleasant Grove / Lehi area) — Casual burgers and shakes, family friendly. https://www.google.com/maps/search/?api=1&query=Chubby%27s%20Cafe%20Pleasant%20Grove%20Utah
 - **Main Street Park City** (Park City · day trip) — Dozens of restaurants and bars along historic Main Street — make a day of it with the shops and galleries. https://www.google.com/maps/search/?api=1&query=Historic%20Main%20Street%20Park%20City%20Utah
 
+
 ## Coffee, Groceries & Essentials
 
 - **Harmons** (Orem / Lehi area) — Full-service grocery with strong prepared foods — best stock-up before check-in. https://www.google.com/maps/search/?api=1&query=Harmons%20Grocery%20Orem%20Utah
@@ -38,6 +48,7 @@ Public page: /guidebook/ — edit web/public/guidebook/index.html, keep this lis
 - **Trader Joe's** (Orem) — Snacks, wine-adjacent finds and easy group breakfasts. https://www.google.com/maps/search/?api=1&query=Trader%20Joe%27s%20Orem%20Utah
 - **Beaumont Bakery & Cafe** (Provo) — Pastries and coffee downtown. https://www.google.com/maps/search/?api=1&query=Beaumont%20Bakery%20Provo%20Utah
 - **Juice N' Java / local coffee** (Provo) — Check the map for the closest coffee to your house — Utah County has plenty of local shops. https://www.google.com/maps/search/?api=1&query=coffee%20shop%20Provo%20Utah
+
 
 ## On the River & In the Canyon
 
@@ -51,6 +62,10 @@ Public page: /guidebook/ — edit web/public/guidebook/index.html, keep this lis
 - **Sundance Mountain Resort** (Sundance) — Skiing and snowboarding in winter; scenic lift rides, hiking, zipline and mountain biking in summer (seasonal). https://www.sundanceresort.com/
 - **Alpine Loop Scenic Byway** (Sundance to American Fork Canyon) — One of Utah's great fall-color drives (seasonal — closed in winter). https://www.google.com/maps/search/?api=1&query=Alpine%20Loop%20Scenic%20Byway%20Utah
 - **Timpanogos Cave National Monument** (American Fork Canyon) — Ranger-led cave tours in season; tickets sell out — book ahead (seasonal). https://www.google.com/maps/search/?api=1&query=Timpanogos%20Cave%20National%20Monument
+- **Sundance ZipTour** (Sundance) — Guided zipline tour on the Sundance mountain, with long spans and Timpanogos views. Seasonal summer activity — reserve ahead and check current rider requirements. https://www.sundanceresort.com/activities/ziptour/
+- **Provo Canyon Scenic Byway** (US-189 · Provo Canyon) — State scenic byway through Provo Canyon past Bridal Veil Falls and Deer Creek Reservoir toward Heber Valley. The road parallels the Provo River. https://timpanogosarea.udot.utah.gov/recreation/scenic/
+- **Battle Creek Falls** (Pleasant Grove) — Short waterfall hike from the Battle Creek trailhead at the mouth of the canyon. The path steepens near the falls — stay on the established trail. https://www.fs.usda.gov/r04/uinta-wasatch-cache/recreation/trails/battle-creek-trail-050
+
 
 ## ATV, Shooting & Adventure
 
@@ -61,6 +76,8 @@ Public page: /guidebook/ — edit web/public/guidebook/index.html, keep this lis
 - **Ready Gunner** (Orem) — Indoor range with rentals — the pick if you don't own a gun. https://www.google.com/maps/search/?api=1&query=Ready%20Gunner%20Orem%20Utah
 - **Deer Creek Reservoir** (Heber Valley) — Boating, paddleboarding and fishing with Timpanogos views (seasonal rentals). https://www.google.com/maps/search/?api=1&query=Deer%20Creek%20State%20Park%20Utah
 - **Utah Lake State Park** (Provo) — Boating, fishing and sunset views close to town. https://www.google.com/maps/search/?api=1&query=Utah%20Lake%20State%20Park
+- **Tibble Fork Reservoir** (American Fork Canyon) — Alpine reservoir off the Alpine Loop for fishing, hiking, and non-motorized boats. Day-use rules apply; check current road and fire conditions before you go. https://www.fs.usda.gov/r04/uinta-wasatch-cache/recreation/tibble-fork-reservoir-trailhead
+
 
 ## Hot Springs, Heber & Midway
 
@@ -69,6 +86,9 @@ Public page: /guidebook/ — edit web/public/guidebook/index.html, keep this lis
 - **Heber Valley Railroad** (Heber City) — Vintage scenic trains along Deer Creek Reservoir; seasonal themed trains — book ahead. https://www.google.com/maps/search/?api=1&query=Heber%20Valley%20Railroad%20Heber%20City%20Utah
 - **Midway Main Street** (Midway) — Swiss-style town for lunch, shops and a stroll. https://www.google.com/maps/search/?api=1&query=Main%20Street%20Midway%20Utah
 - **Jordanelle Reservoir** (Near Park City) — Boating and beaches in summer (seasonal). https://www.google.com/maps/search/?api=1&query=Jordanelle%20State%20Park%20Utah
+- **Cascade Springs** (Near Midway / Alpine Loop) — Boardwalk loop around artesian springs and travertine pools. Easy walk; fishing and swimming are not allowed. Road access is seasonal. https://www.fs.usda.gov/r04/uinta-wasatch-cache/recreation/cascade-springs
+- **Soldier Hollow Nordic Center** (Midway) — 2002 Olympic Nordic venue above Midway. Winter tubing and cross-country skiing; trails and events in other seasons. Check current offerings before you go. https://utaholympiclegacy.org/location/soldier-hollow
+
 
 ## Day Trips & Family
 
@@ -79,6 +99,7 @@ Public page: /guidebook/ — edit web/public/guidebook/index.html, keep this lis
 - **Loveland Living Planet Aquarium** (Draper) — Sharks, penguins and rainforest — good rainy-day plan. https://www.google.com/maps/search/?api=1&query=Loveland%20Living%20Planet%20Aquarium%20Draper%20Utah
 - **Fall colors — Alpine Loop & Provo Canyon** (Seasonal · late Sep–Oct) — Peak color usually late September into October; drive early to beat crowds. https://www.google.com/maps/search/?api=1&query=Alpine%20Loop%20Utah%20fall%20colors
 - **Snow play at the lodge** (Three Waters Lodge backyard) — In winter the backyard is made for snow play — sled, build, then hot tub and sauna. /houses/river/
+- **Utah Olympic Park** (Park City) — 2002 Winter Games venue with museums, Nordic ski jumps, and a sliding track. Tours and adventure activities are seasonal — confirm what is open. https://utaholympiclegacy.org/location/utah-olympic-park/
 
 ## Celebrations & Groups
 
@@ -88,3 +109,58 @@ Public page: /guidebook/ — edit web/public/guidebook/index.html, keep this lis
 - **White Truffle Catering** (Park City) — Catering and private chef for celebrations. https://www.whitetruffleco.com/
 - **Group idea: clays + dinner** (Wasatch Wing & Clay → Sundance) — Morning sporting clays, afternoon river or hike, Tree Room or Foundry Grill dinner. https://wasatchwingandclay.com/
 - **Group idea: river day** (Provo River) — Book guides for the anglers, Bridal Veil + Sundance lift for everyone else, private chef at the lodge that night. https://www.flyfishpc.com/
+
+## Videos
+
+Verified YouTube embeds (youtube-nocookie):
+- Provo Canyon — https://www.youtube.com/watch?v=iIXjSc7-ctk (Hoosier Tim's Travel Videos)
+- Bridal Veil Falls — https://www.youtube.com/watch?v=OXw5nvGPuTA (Hoosier Tim's Travel Videos)
+- Provo River fish survey — https://www.youtube.com/watch?v=IXTYXKbRegc (FOX 13 News Utah)
+- The Tree Room at Sundance — https://www.youtube.com/watch?v=OQFsh8esurw (Sundance Mountain Resort)
+- Alpine Loop Scenic Byway — https://www.youtube.com/watch?v=m8mMGljtFcc (Exploratory Glory)
+- Wasatch fall colors — https://www.youtube.com/watch?v=uv1jBZzz-Dg (At Home In Wild Spaces)
+
+Watch cards (YouTube search, no embed):
+- Sundance skiing — https://www.youtube.com/results?search_query=Sundance+Mountain+Resort+skiing+Utah
+- Sundance ZipTour — https://www.youtube.com/results?search_query=Sundance+Resort+ZipTour+zipline
+- Homestead Crater — https://www.youtube.com/results?search_query=Homestead+Crater+Midway+Utah
+- American Fork Canyon UTV — https://www.youtube.com/results?search_query=American+Fork+Canyon+UTV+side+by+side+Utah
+- Utah Olympic Park — https://www.youtube.com/results?search_query=Utah+Olympic+Park+Park+City
+- Park City Main Street — https://www.youtube.com/results?search_query=Historic+Main+Street+Park+City+Utah
+- Heber Valley Railroad — https://www.youtube.com/results?search_query=Heber+Valley+Railroad+Utah
+- Fly fishing Provo River — https://www.youtube.com/results?search_query=Provo+River+fly+fishing+Utah
+
+## Itineraries
+
+### Celebration weekend (60th birthday style)
+
+- **Day 1 · Arrive & settle:** Stock the kitchen at Harmons before the 4:00 PM check-in. Easy first dinner at Foundry Grill — Sundance, group-friendly, hearth tables. Evening at the lodge: hot tub and sauna, no glass, shower first.
+- **Day 2 · Canyon & a proper dinner:** Morning at Bridal Veil Falls, then the Provo Canyon Scenic Byway. Scenic time at Sundance Mountain Resort; optional Owl Bar afterward. Celebration dinner: reserve The Tree Room, or book a private chef at the lodge (Rebekah's Kitchen, Park City Elite Private Chefs, Get Chef G, or White Truffle Catering).
+- **Day 3 · Soak, stroll, send-off:** Soak at The Crater at Homestead in Midway; stroll Midway Main Street. If the group still wants a toast, Rodizio Grill or Communal in Provo. Check-out by 11:00 AM.
+
+### Family weekend (Kids, grandparents, easy wins)
+
+- **Day 1 · Town & treats:** Walk Provo City Center Temple and downtown, then Brick Oven for pizza. Ice cream at Rockwell Ice Cream or BYU Creamery on Ninth. If weather turns, Loveland Living Planet Aquarium in Draper.
+- **Day 2 · Big family day:** Thanksgiving Point in Lehi: gardens, Butterfly Biosphere, and museums. Or stay closer: Battle Creek Falls in Pleasant Grove, then Chubby's Cafe. Evening back at the house — cook from a Harmons or Costco run.
+- **Day 3 · Canyon classic:** Bridal Veil Falls and the Provo River Parkway. Heber Valley Railroad if trains are running; otherwise Deer Creek Reservoir views. Winter extra: snow play at the lodge, then hot tub.
+
+### Winter ski weekend (Snow, soak, repeat)
+
+- **Day 1 · Sundance day:** Ski or ride at Sundance Mountain Resort. Lunch at Sundance Deli or Foundry Grill; après at The Owl Bar. Night soak at the lodge.
+- **Day 2 · Heber Valley snow:** Soldier Hollow Nordic Center for tubing or cross-country skiing. Utah Olympic Park museums and winter activities if you want a Park City day. Warm up at The Crater at Homestead; dinner on Park City Main Street or Midway Main Street.
+- **Day 3 · Slow morning:** Snow play at the lodge backyard. Sunday brunch: Foundry Grill or Guru's Cafe — many independents close Sundays. Check-out by 11:00 AM.
+
+### Summer river weekend (Water, trails, long light)
+
+- **Day 1 · River day:** Provo River fly fishing at the lodge — Utah license required age 12+. Book Provo River Fly Fishing Guides, Park City Fly Fishing Guides, or Wild Utah Fly Fishing. Walk or bike the Provo River Parkway; sunset at Utah Lake State Park.
+- **Day 2 · Heights & water:** Sundance ZipTour if the group wants adrenaline; Stewart Falls if you want a hike. Deer Creek Reservoir for boats or paddleboards; Heber Valley Railroad along the shore. Group idea already in this guide: river day, then a private chef at the lodge.
+- **Day 3 · Loop & springs:** Alpine Loop Scenic Byway with a stop at Cascade Springs or Tibble Fork Reservoir. Timpanogos Cave if tickets are available — book ahead. Casual last meal: Sundance Deli or R&R BBQ pickup.
+
+## Good to know
+
+- Check-in from 4:00 PM, check-out by 11:00 AM.
+- Three Waters Lodge has 2 EV chargers.
+- Hot tub & sauna: shower first, no glass, replace the cover; do not add chemicals.
+- River House is on septic — toilet paper only.
+- Many independent Utah restaurants close on Sundays.
+- Emergency: 911. Utah Valley Hospital, 1034 N 500 W, Provo.
